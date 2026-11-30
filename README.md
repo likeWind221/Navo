@@ -184,16 +184,17 @@ Guardrails exercised: forbidden-replan, stale-connect
 
 - 所有状态只在内存中，持久化属于 Phase 10。
 - 节点完成由 Human 确认，尚无自动 Evidence / Verification；Replanning 由 Main 在 Human 启动的 Turn 中完成。
-- 同一场景的真实模型验收仍在进行中，见 [_docs/bug-plan.md](_docs/bug-plan.md)。
+- 同一场景的真实模型验收仍在进行中，见 [Bug tracker](docs/Bugs.md)。
 - 桌面端可创建、列出和打开项目（项目公共接口 F9.9 已交付）；项目内 Main 对话与 Roadmap 视图尚未接入。
 
 ### 文档
 
-- [PRD](_docs/00-navo-prd.md)
-- [后端计划](_docs/backend-plan.md)
-- [前端计划](_docs/frontend-plan.md)
-- [Bug 跟踪](_docs/bug-plan.md)
-- [文档索引](_docs/index.md)
+- [PRD](docs/PRD.md)
+- [系统设计](docs/SystemDesign.md)
+- [代码地图](docs/CodeMap.md)
+- [开发待办](docs/Plan.md)
+- [Bug 跟踪](docs/Bugs.md)
+- [文档索引](docs/README.md)
 
 ## English
 
@@ -242,9 +243,9 @@ See [scripts/demo.ts](scripts/demo.ts), [scripts/demo/script.ts](scripts/demo/sc
 
 - State is in memory only; persistence is Phase 10.
 - Completion is Human-confirmed; there is no automatic Evidence / Verification yet, and replanning happens in Human-started Main turns.
-- Real-model acceptance of the same scenario is still in progress; see [_docs/bug-plan.md](_docs/bug-plan.md).
+- Real-model acceptance of the same scenario is still in progress; see [Bug tracker](docs/Bugs.md).
 - The desktop app can create, list and open projects (project public API delivered in F9.9); in-project Main chat and Roadmap views are not wired yet.
 
 ### Docs
 
-[PRD](_docs/00-navo-prd.md) · [Backend plan](_docs/backend-plan.md) · [Frontend plan](_docs/frontend-plan.md) · [Bug tracker](_docs/bug-plan.md) · [Doc index](_docs/index.md)
+[PRD](docs/PRD.md) · [System design](docs/SystemDesign.md) · [Code map](docs/CodeMap.md) · [Plan](docs/Plan.md) · [Bug tracker](docs/Bugs.md) · [Doc index](docs/README.md)
