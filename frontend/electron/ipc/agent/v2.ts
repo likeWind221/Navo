@@ -31,7 +31,7 @@ interface ActiveTurn {
   readonly controller: AbortController;
   timedOut: boolean;
   turnId: string | undefined;
-  readonly timeout: NodeJS.Timeout;
+  readonly timeout: ReturnType<typeof setTimeout>;
 }
 
 export class AgentTurnV2Controller {

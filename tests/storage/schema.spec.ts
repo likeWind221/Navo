@@ -42,6 +42,7 @@ function snapshot(path: string) {
 
 function downgrade(path: string) {
   rawSql(path, `BEGIN;
+    DROP TABLE node_runs;
     DROP TABLE graph_evidence; DROP TABLE graph_relations; DROP TABLE graph_entities; DROP TABLE graph_builds; ${DROP_CHUNK_STORAGE}
     DROP TABLE resource_index_builds;
     DROP TABLE library_folders;
@@ -124,7 +125,7 @@ for (const version of [2, 3, 4, 5, 6]) {
     const ctx = await app(path);
     const project = ctx.projects.create({ name: "Preserved", goal: null });
     await close(ctx);
-    rawSql(path, `DROP TABLE graph_evidence; DROP TABLE graph_relations; DROP TABLE graph_entities; DROP TABLE graph_builds;
+    rawSql(path, `DROP TABLE node_runs; DROP TABLE graph_evidence; DROP TABLE graph_relations; DROP TABLE graph_entities; DROP TABLE graph_builds;
       ${DROP_CHUNK_STORAGE} ${version < 6 ? "DROP TABLE resource_index_builds;" : LEGACY_CHUNK_SCHEMA}
       ${version < 5 ? "DROP TABLE library_folders;" : ""}
       ${version < 4 ? "DROP TABLE resource_content;" : ""}
@@ -151,7 +152,7 @@ it("upgrades schema v8 with the ordinary Session catalog and migrates standalone
   ctx.sessions.append({ type: "user-message", sessionId,
     data: { message: { id: createMessageId("schema-v8-message"), role: "user", content: [{ type: "text", text: "old" }] } } });
   await close(ctx);
-  rawSql(path, `${DROP_CHUNK_STORAGE} ${LEGACY_CHUNK_SCHEMA} DROP TABLE ordinary_sessions; PRAGMA user_version = 8;`);
+  rawSql(path, `${DROP_CHUNK_STORAGE} ${LEGACY_CHUNK_SCHEMA} DROP TABLE node_runs; DROP TABLE ordinary_sessions; PRAGMA user_version = 8;`);
   const upgraded = await app(path);
   expect(upgraded.sessionDirectory.list({ query: "", status: "all", limit: 50 }).entries)
     .toMatchObject([{ sessionId: String(sessionId), title: "Untitled conversation" }]);

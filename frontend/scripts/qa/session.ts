@@ -12,7 +12,8 @@ import type {
 import { resolveHostLaunchConfig } from "../../electron/host/launch.js";
 import { KernelHostProcess } from "../../electron/host/process.js";
 import { registerProjectIpc } from "../../electron/ipc/project.js";
-import { registerSessionContextIpc, SessionContextController } from "../../electron/ipc/session-context.js";
+import { registerSessionContextIpc } from "../../electron/ipc/session-context.js";
+import { SessionContextController } from "../../electron/ipc/session-context/controller.js";
 import type {
   DesktopSessionApi,
   DesktopSessionEvent,

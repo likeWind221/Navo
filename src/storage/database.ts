@@ -19,17 +19,20 @@ import { retrievalTransaction, type RetrievalTransaction } from "./retrieval.js"
 import { ordinarySessionTransaction, type OrdinarySessionTransaction } from "./ordinary.js";
 import { chunkTransaction, type ChunkTransaction } from "./chunks.js";
 import { lexicalTransaction, type LexicalTransaction } from "./lexical.js";
+import { nodeRunStorage } from "./runs.js";
 
 export class StorageService extends Service {
   private readonly db: DatabaseSync;
   private readonly closing = new Set<() => Promise<void>>();
   readonly recovery: RecoveryPlan;
+  readonly nodeRuns: ReturnType<typeof nodeRunStorage>;
   private pending: (() => void)[] | undefined;
   private readonly transaction: StorageTransaction;
 
   constructor(ctx: Context, config: StorageConfig) {
     super(ctx, "storage");
     this.db = openDatabase(config.path);
+    this.nodeRuns = nodeRunStorage(this.db);
     this.ctx.effect(() => async () => {
       await Promise.all([...this.closing].map(work => work()));
       if (this.db.isOpen) this.db.close();

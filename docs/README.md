@@ -18,6 +18,7 @@
 - [会话上下文与压缩](Notes/SessionContext.md)
 - [资料库、检索与 RAG](Notes/ResourceRetrieval.md)
 - [后端公共交接、MCP 与模型用量](Notes/BackendIntegration.md)
+- [Fastify HTTP 层与 Web／桌面复用](Notes/HttpHost.md)
 - [模型协议与账号接入](Notes/ModelIntegration.md)
 - [桌面设计与实现](Notes/Desktop.md)
 - [Bug 排查与复验](Notes/BugInvestigations.md)

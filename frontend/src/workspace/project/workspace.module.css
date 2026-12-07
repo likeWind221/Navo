@@ -39,6 +39,7 @@
 .messages { flex: 1; min-height: 0; overflow: auto; padding: 22px 22px 18px; }
 .liveConversation { flex: 1; min-height: 0; overflow: hidden; }
 .nodeWorkspace { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.panel[hidden], .nodeWorkspace[hidden] { display: none; }
 .nodeChat { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .nodeConversation { position: relative; flex: 1; min-height: 0; }
 .panel[data-full="true"] .messages, .panel[data-full="true"] .composer { width: min(760px, calc(100% - 32px)); align-self: center; }

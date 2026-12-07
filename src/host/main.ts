@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { DeepSeekAdapter } from "../llm/adapters/deepseek.js";
 import { agentTurnMethod, agentTurnV2Method, sessionCommandMethod, StreamRpcRouter, StreamRpcServer } from "../../rpc/index.js";
 import { createApp } from "../app.js";
@@ -18,18 +19,32 @@ import { createAgentTurnHandler } from "./turn.js";
 import { createAgentTurnV2Handler } from "./turn/v2.js";
 import { acquireHostLock } from "./lock.js";
 import { createEmbeddingProvider } from "../embedding/provider.js";
+import { startConfiguredHttpHost } from "../http/launch.js";
 
-export async function runKernelHost(): Promise<void> {
+export interface KernelHostOptions {
+  readonly httpOnly?: boolean;
+  readonly signal?: AbortSignal;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly startHttp?: (ctx: Awaited<ReturnType<typeof createApp>>, router: StreamRpcRouter) => Promise<KernelHttpSurface>;
+}
+
+export interface KernelHttpSurface {
+  close(): Promise<void>;
+  announce?(): void;
+}
+
+export async function runKernelHost(options: KernelHostOptions = {}): Promise<void> {
   const release = await acquireHostLock();
   try {
-    await serveKernelHost();
+    await serveKernelHost(options);
   } finally {
     await release();
   }
 }
 
-async function serveKernelHost(): Promise<void> {
-  const config = resolveKernelHostConfig();
+async function serveKernelHost(options: KernelHostOptions): Promise<void> {
+  const env = options.env ?? process.env;
+  const config = resolveKernelHostConfig(env);
   const mainAdapter = createMainAdapter(config);
   const graphAdapter = config.graph === undefined ? undefined : createGraphAdapter(config.graph.adapter, config, mainAdapter);
   const fileEnvironment = config.file === undefined
@@ -62,7 +77,44 @@ async function serveKernelHost(): Promise<void> {
   const unregisterMain = ctx.llm.registerAdapter(config.provider, mainAdapter.adapter);
   const unregisterGraph = graphAdapter === undefined ? undefined
     : ctx.llm.registerAdapter(config.graph!.model.provider, graphAdapter.adapter);
-  const transport = new StdioRpcServerTransport(process.stdin, process.stdout);
+  const router = createHostRouter(ctx, config);
+  const transport = options.httpOnly ? undefined : new StdioRpcServerTransport(process.stdin, process.stdout);
+  const stdio = transport === undefined ? undefined : new StreamRpcServer(transport, router);
+  const lifetime = Promise.withResolvers<void>();
+  const stop = (): void => {
+    lifetime.resolve();
+    void stdio?.dispose();
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  options.signal?.addEventListener("abort", stop, { once: true });
+  if (options.signal?.aborted) stop();
+  let http: KernelHttpSurface | undefined;
+  try {
+    if (options.signal?.aborted) return;
+    http = await (options.startHttp?.(ctx, router) ?? startConfiguredHttpHost(ctx, options.httpOnly
+      ? { ...env, NAVO_HTTP_PORT: env.NAVO_HTTP_PORT ?? "3340" } : env));
+    if (options.signal?.aborted) return;
+    process.stderr.write("[kernel-host] ready\n");
+    http?.announce?.();
+    await (stdio === undefined ? lifetime.promise : stdio.serve());
+  } finally {
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+    options.signal?.removeEventListener("abort", stop);
+    try {
+      await http?.close();
+    } finally {
+      await ctx.resourceGraph.stop();
+      unregisterGraph?.();
+      unregisterMain();
+      await ctx.fiber.dispose();
+      await transport?.close();
+    }
+  }
+}
+
+function createHostRouter(ctx: Awaited<ReturnType<typeof createApp>>, config: KernelHostConfig): StreamRpcRouter {
   const router = new StreamRpcRouter();
   router.register(agentTurnMethod, createAgentTurnHandler(ctx, config.agent));
   router.register(agentTurnV2Method, createAgentTurnV2Handler(ctx, config.agent));
@@ -70,22 +122,7 @@ async function serveKernelHost(): Promise<void> {
   registerProjectMethods(router, ctx);
   registerResourceMethods(router, ctx);
   registerSessionMethods(router, ctx);
-  const server = new StreamRpcServer(transport, router);
-  const stop = (): void => { void server.dispose(); };
-  process.once("SIGINT", stop);
-  process.once("SIGTERM", stop);
-  process.stderr.write("[kernel-host] ready\n");
-  try {
-    await server.serve();
-  } finally {
-    process.removeListener("SIGINT", stop);
-    process.removeListener("SIGTERM", stop);
-    await ctx.resourceGraph.stop();
-    unregisterGraph?.();
-    unregisterMain();
-    await ctx.fiber.dispose();
-    await transport.close();
-  }
+  return router;
 }
 
 interface AdapterHandle {
@@ -135,16 +172,18 @@ function normalizeUrl(value: string): string {
 }
 
 if (isDirectExecution(import.meta.url)) {
-  void runKernelHost().catch((error: unknown) => {
+  void runKernelHost({ httpOnly: process.argv.includes("--http-only") }).catch((error: unknown) => {
     process.stderr.write(`[kernel-host] fatal: ${safeErrorMessage(error)}\n`);
     process.exitCode = 1;
   });
 }
 
-function isDirectExecution(moduleUrl: string): boolean {
+export function isDirectExecution(moduleUrl: string): boolean {
   const entry = process.argv[1];
-  return entry !== undefined && new URL(moduleUrl).pathname.toLowerCase()
-    .endsWith(entry.replace(/\\/g, "/").toLowerCase());
+  if (entry === undefined) return false;
+  const candidate = pathToFileURL(entry).href;
+  return process.platform === "win32" ? moduleUrl.toLowerCase() === candidate.toLowerCase()
+    : moduleUrl === candidate;
 }
 
 function safeErrorMessage(error: unknown): string {

@@ -16,8 +16,11 @@
     "types": ["node", "electron-vite/node"]
   },
   "include": [
+    "../src/tools/builtins/fetch/output/gfm.d.ts",
     "shared/**/*.ts",
     "electron/**/*.ts",
+    "scripts/web.ts",
+    "scripts/web/**/*.ts",
     "scripts/qa/chat.ts",
     "scripts/qa/roadmap.ts",
     "scripts/qa/autorun.ts",

@@ -5,6 +5,7 @@ import { RpcError, StreamRpcClient } from "../../../rpc/index.js";
 import type { RpcMethod, RpcStreamOptions } from "../../../rpc/index.js";
 import { HostStderrMonitor } from "./process/stderr.js";
 import { StdioRpcClientTransport } from "./process/stdio.js";
+import type { HttpHostConnection } from "../../shared/http.js";
 
 const DEFAULT_START_TIMEOUT_MS = 10_000;
 const DEFAULT_STOP_TIMEOUT_MS = 5_000;
@@ -28,6 +29,7 @@ export class KernelHostProcess {
   private startPromise: Promise<StreamRpcClient> | undefined;
   private closePromise: Promise<void> | undefined;
   private exitPromise: Promise<void> | undefined;
+  private httpOrigin: string | undefined;
 
   constructor(
     private readonly config: KernelHostLaunchConfig,
@@ -38,8 +40,20 @@ export class KernelHostProcess {
     if (this.closePromise !== undefined) {
       return Promise.reject(new RpcError("connection-closed", "Kernel Host is stopping"));
     }
-    this.startPromise ??= Promise.resolve().then(() => this.spawnAndWaitUntilReady());
+    this.startPromise ??= Promise.resolve().then(() => {
+      if (this.closePromise !== undefined) {
+        throw new RpcError("connection-closed", "Kernel Host is stopping");
+      }
+      return this.spawnAndWaitUntilReady();
+    });
     return this.startPromise;
+  }
+
+  async httpConnection(): Promise<HttpHostConnection> {
+    await this.start();
+    const token = this.config.env.NAVO_HTTP_TOKEN;
+    if (this.httpOrigin === undefined || token === undefined) throw new Error("HTTP Host did not become ready.");
+    return { origin: this.httpOrigin, token };
   }
 
   async *stream<TInput, TOutput>(
@@ -85,7 +99,7 @@ export class KernelHostProcess {
       const timeout = setTimeout(
         () => {
           fail(new Error("Kernel Host did not become ready before the startup timeout"));
-          child.kill("SIGTERM");
+          void this.close().catch(() => undefined);
         },
         this.config.startTimeoutMs ?? DEFAULT_START_TIMEOUT_MS,
       );
@@ -93,7 +107,11 @@ export class KernelHostProcess {
         readyMarker: this.config.readyMarker,
         ...(this.config.secrets === undefined ? {} : { secrets: this.config.secrets }),
         onReady: () => succeed(),
-        onLog: this.writeLog,
+        onLog: line => {
+          const origin = /^\[navo-http\] (http:\/\/127\.0\.0\.1:\d+)$/.exec(line)?.[1];
+          if (origin !== undefined && this.httpOrigin === undefined && !settled) this.httpOrigin = origin;
+          this.writeLog(line);
+        },
       });
       child.stderr.on("data", (chunk: Buffer) => monitor.push(chunk));
       child.stderr.once("end", () => monitor.finish());

@@ -15,17 +15,21 @@ import { createSessionCommandHandler } from "../../src/host/command.js";
 import { registerProjectMethods } from "../../src/host/project.js";
 import { registerResourceMethods } from "../../src/host/resource.js";
 import { registerSessionMethods } from "../../src/host/session.js";
+import { isDirectExecution } from "../../src/host/main.js";
+import type { KernelHostOptions, KernelHttpSurface } from "../../src/host/main.js";
 import {
   createMockAgentTurnHandler,
   resolveMockAgentTurnConfig,
 } from "../../src/host/turn/mock.js";
 import { createAgentTurnV2Handler } from "../../src/host/turn/v2.js";
 import { StdioRpcServerTransport } from "../../src/host/stdio.js";
+import { startConfiguredHttpHost } from "../../src/http/launch.js";
 
-async function main(): Promise<void> {
-  const config = resolveMockAgentTurnConfig(process.env, () => process.exit(23));
-  const home = process.env.NAVO_HOME?.trim();
-  const mode = process.env.NAVO_MOCK_LLM_MODE ?? "completed";
+export async function runMockHost(options: KernelHostOptions = {}): Promise<void> {
+  const env = options.env ?? process.env;
+  const config = resolveMockAgentTurnConfig(env, () => process.exit(23));
+  const home = env.NAVO_HOME?.trim();
+  const mode = env.NAVO_MOCK_LLM_MODE ?? "completed";
   const contextModel = mode === "session-context"
     ? {
         provider: "mock",
@@ -40,8 +44,8 @@ async function main(): Promise<void> {
     node: { session: { model: contextModel } },
     ...(mode === "session-context" ? { agent: { model: contextModel, toolNames: [] } } : {}),
   });
-  const unregister = ctx.llm.registerAdapter("mock", createMockLlmAdapter(process.env));
-  const transport = new StdioRpcServerTransport(process.stdin, process.stdout);
+  const unregister = ctx.llm.registerAdapter("mock", createMockLlmAdapter(env));
+  const transport = options.httpOnly ? undefined : new StdioRpcServerTransport(process.stdin, process.stdout);
   const router = new StreamRpcRouter();
   router.register(agentTurnMethod, createMockAgentTurnHandler(config));
   router.register(agentTurnV2Method, createAgentTurnV2Handler(ctx, {
@@ -51,23 +55,38 @@ async function main(): Promise<void> {
   registerProjectMethods(router, ctx);
   registerResourceMethods(router, ctx);
   registerSessionMethods(router, ctx);
-  const server = new StreamRpcServer(transport, router);
-  const stop = (): void => { void server.dispose(); };
+  const server = transport === undefined ? undefined : new StreamRpcServer(transport, router);
+  const lifetime = Promise.withResolvers<void>();
+  const stop = (): void => {
+    lifetime.resolve();
+    void server?.dispose();
+  };
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
-  process.stderr.write("[mock-kernel-host] ready\n");
+  options.signal?.addEventListener("abort", stop, { once: true });
+  let http: KernelHttpSurface | undefined;
   try {
-    await server.serve();
+    if (options.signal?.aborted) return;
+    http = await (options.startHttp?.(ctx, router) ?? startConfiguredHttpHost(ctx, env));
+    if (options.signal?.aborted) return;
+    process.stderr.write("[mock-kernel-host] ready\n");
+    http?.announce?.();
+    await (server === undefined ? lifetime.promise : server.serve());
   } finally {
     process.removeListener("SIGINT", stop);
     process.removeListener("SIGTERM", stop);
-    unregister();
-    await ctx.fiber.dispose();
-    await transport.close();
+    options.signal?.removeEventListener("abort", stop);
+    try {
+      await http?.close();
+    } finally {
+      unregister();
+      await ctx.fiber.dispose();
+      await transport?.close();
+    }
   }
 }
 
-void main().catch((error: unknown) => {
+if (isDirectExecution(import.meta.url)) void runMockHost().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : "Unknown Mock Host failure";
   process.stderr.write(`[mock-kernel-host] fatal: ${message}\n`);
   process.exitCode = 1;
