@@ -5,8 +5,8 @@ import type { RpcMethod, RpcStreamOptions } from "../../../../../rpc/index.js";
 import type { DesktopSessionEvent } from "../../../../shared/session.js";
 import {
   SessionContextController,
-} from "../../session-context.js";
-import type { SessionContextHost, SessionContextTarget } from "../../session-context.js";
+} from "../controller.js";
+import type { SessionContextHost, SessionContextTarget } from "../controller.js";
 
 const snapshot = {
   sessionId: "session-1",

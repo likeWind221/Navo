@@ -34,6 +34,8 @@ docs/                 产品、设计、待办和主题笔记
 | 想找什么 | 从这里读 |
 | --- | --- |
 | RPC 请求、响应与流式传输 | [协议](../rpc/protocol.ts) · [客户端](../rpc/stream/client.ts) · [服务端](../rpc/stream/server.ts) · [Host stdio](../src/host/stdio.ts) |
+| HTTP 节点执行、进度和取消 | [HTTP 入口](../src/http/server.ts) · [运行服务](../src/project/runs.ts) · [运行存储](../src/storage/runs.ts) · [Web／桌面共用客户端](../frontend/src/workspace/http/client.ts) |
+| Web／Electron 共用工作区 | [React 入口](../frontend/src/App.tsx) · [Web 工作区适配](../frontend/src/workspace/web/bridge.ts) · [本机流式 RPC](../src/http/workspace.ts) · [Host 路由](../src/host/main.ts) |
 | 桌面公开 API 到 Host | [preload](../frontend/electron/preload.ts) · [桌面契约](../frontend/shared) · [主进程](../frontend/electron/main.ts) · [IPC](../frontend/electron/ipc) · [Host 子进程](../frontend/electron/host/process.ts) |
 | Renderer 入口与工作区 | [React 入口](../frontend/src/main.tsx) · [应用装配](../frontend/src/App.tsx) · [工作区外壳](../frontend/src/workspace/Shell.tsx) · [普通会话](../frontend/src/workspace/Chat.tsx) |
 | 项目页面、节点和资料库 | [项目详情](../frontend/src/workspace/project/Detail.tsx) · [项目交互状态](../frontend/src/workspace/project/runtime.ts) · [节点页面](../frontend/src/workspace/project/Node.tsx) · [资料库](../frontend/src/workspace/project/resource/Library.tsx) |

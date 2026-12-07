@@ -12,7 +12,7 @@
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "dev:web": "vite --host 127.0.0.1",
+    "dev:web": "node --import tsx scripts/web.ts",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "test": "vitest run",

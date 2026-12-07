@@ -7,6 +7,10 @@ import { ProjectDetail } from "./workspace/project/Detail";
 import { ProjectNotice } from "./workspace/project/Notice";
 import { useProjects } from "./workspace/project/hook";
 import { ProjectRuntime } from "./workspace/project/runtime.js";
+import { HttpWorkspace } from "./workspace/http/Workspace.js";
+import { nodeRouteParams, updateNodeRoute } from "./workspace/http/route.js";
+import { createWebWorkspace } from "./workspace/web/bridge.js";
+import { useLocalPaths } from "./workspace/web/Paths.js";
 
 const DesignSample = import.meta.env.DEV
   ? lazy(() => import("./preview/Sample"))
@@ -33,28 +37,65 @@ export function App(): React.JSX.Element {
       </Suspense>
     );
   }
-  return <DesktopWorkspace />;
+  return window.desktop === undefined ? <LocalWebWorkspace /> : <Workspace api={window.desktop} />;
 }
 
-function DesktopWorkspace(): React.JSX.Element {
-  const api = window.desktop?.project;
-  const session = window.desktop?.session;
-  const runtime = useMemo(() => new ProjectRuntime(api, session), [api, session]);
+type WorkspaceApi = Pick<Window["desktop"], "agent" | "project" | "resource" | "session">;
+
+function LocalWebWorkspace(): React.JSX.Element {
+  const { pick, dialog } = useLocalPaths();
+  const api = useMemo(() => createWebWorkspace(pick), [pick]);
+
+  return <>
+    <Workspace api={api} />
+    {dialog}
+  </>;
+}
+
+function Workspace({ api }: { api: WorkspaceApi }): React.JSX.Element {
+  const [httpView, setHttpView] = useState(() => {
+    const params = nodeRouteParams();
+    return params.get("view") === "node-runs" || (window.desktop === undefined && params.has("project"));
+  });
+
+  function backToWorkspace(): void {
+    updateNodeRoute(params => {
+      params.delete("view");
+      params.delete("project");
+      params.delete("node");
+    });
+    setHttpView(false);
+  }
+
+  async function chooseNodeFiles(): Promise<readonly string[]> {
+    const result = await api.resource.chooseFiles();
+    if (result.type === "failed") throw new Error(result.failure.message);
+    return result.value.map(file => file.path);
+  }
+
+  return httpView
+    ? <HttpWorkspace connect={window.desktop?.httpConnection} chooseFiles={chooseNodeFiles}
+      onBack={backToWorkspace} />
+    : <AgentWorkspace api={api} />;
+}
+
+function AgentWorkspace({ api }: { api: WorkspaceApi }): React.JSX.Element {
+  const { agent, project, resource, session } = api;
+  const runtime = useMemo(() => new ProjectRuntime(project, session), [project, session]);
   useEffect(() => {
     runtime.connect();
     return () => runtime.disconnect();
   }, [runtime]);
-  const resource = window.desktop?.resource;
-  const projects = useProjects(api);
+  const projects = useProjects(project);
   const [creating, setCreating] = useState(false);
   const [openRequest, setOpenRequest] = useState<{ readonly id: string } | null>(null);
   const entries: WorkspaceEntry[] = [
-    { id: "current", title: "当前会话", kind: "session", content: <ChatWorkspace /> },
-    ...projects.state.projects.map((project): WorkspaceEntry => ({
-      id: projectEntryId(project.projectId),
-      title: project.name,
+    { id: "current", title: "当前会话", kind: "session", content: <ChatWorkspace api={agent} /> },
+    ...projects.state.projects.map((entry): WorkspaceEntry => ({
+      id: projectEntryId(entry.projectId),
+      title: entry.name,
       kind: "project",
-      content: <ProjectDetail api={api} runtime={runtime} resource={resource} projectId={project.projectId} />,
+      content: <ProjectDetail api={project} runtime={runtime} resource={resource} projectId={entry.projectId} />,
     })),
   ];
 
@@ -70,7 +111,7 @@ function DesktopWorkspace(): React.JSX.Element {
       notice={{ project: <ProjectNotice state={projects.state} onRetry={() => void projects.reload()} /> }}
       openRequest={openRequest}
     />
-    {creating && <ProjectCreate api={api} create={projects.create} onCreated={created} onClose={() => setCreating(false)} />}
+    {creating && <ProjectCreate api={project} create={projects.create} onCreated={created} onClose={() => setCreating(false)} />}
   </>;
 }
 

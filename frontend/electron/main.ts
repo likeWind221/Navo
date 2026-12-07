@@ -1,12 +1,14 @@
 import { join } from "node:path";
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { externalHref } from "../shared/link.js";
+import { HTTP_HOST_CONNECTION_CHANNEL } from "../shared/http.js";
 import { KernelHostProcess } from "./host/process.js";
-import { resolveHostLaunchConfig } from "./host/launch.js";
+import { resolveHttpHostLaunchConfig } from "./host/launch.js";
 import { AgentCommandController } from "./ipc/command/controller.js";
 import { AgentTurnV2Controller } from "./ipc/agent/v2.js";
 import { cancelAgentSessionOwner, registerAgentSessionIpc } from "./ipc/session.js";
-import { registerSessionContextIpc, SessionContextController } from "./ipc/session-context.js";
+import { registerSessionContextIpc } from "./ipc/session-context.js";
+import { SessionContextController } from "./ipc/session-context/controller.js";
 import { registerProjectIpc } from "./ipc/project.js";
 import { ProjectController } from "./ipc/project/controller.js";
 import { registerResourceIpc } from "./ipc/resource.js";
@@ -77,7 +79,15 @@ if (!hasSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
-    kernelHost = new KernelHostProcess(resolveHostLaunchConfig({ appPath: app.getAppPath() }));
+    const rendererUrl = process.env.ELECTRON_RENDERER_URL;
+    const origin = rendererUrl === undefined ? "null" : new URL(rendererUrl).origin;
+    const host = kernelHost = new KernelHostProcess(resolveHttpHostLaunchConfig({ appPath: app.getAppPath() }, origin));
+    ipcMain.handle(HTTP_HOST_CONNECTION_CHANNEL, event => {
+      if (event.senderFrame !== event.sender.mainFrame || BrowserWindow.fromWebContents(event.sender) === null) {
+        throw new Error("HTTP Host connection is only available to the application window.");
+      }
+      return host.httpConnection();
+    });
     agentTurns = new AgentTurnV2Controller(kernelHost);
     agentCommands = new AgentCommandController(kernelHost);
     sessionContext = new SessionContextController(kernelHost);
@@ -105,15 +115,18 @@ if (!hasSingleInstanceLock) {
     unregisterProjectIpc?.();
     unregisterSessionContextIpc?.();
     unregisterResourceIpc?.();
+    ipcMain.removeHandler(HTTP_HOST_CONNECTION_CHANNEL);
     agentTurns?.dispose();
     agentCommands?.dispose();
     sessionContext?.dispose();
     resources?.dispose();
     projects?.dispose();
-    void kernelHost.close().finally(() => app.quit());
+    void kernelHost.close().catch((error: unknown) => {
+      console.error("[electron-main] Host shutdown failed", error);
+    }).finally(() => app.quit());
   });
 
   app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    app.quit();
   });
 }

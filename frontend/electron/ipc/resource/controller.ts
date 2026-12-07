@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { RpcError } from "../../../../rpc/errors.js";
 import type { RpcMethod, RpcStreamOptions } from "../../../../rpc/index.js";
 import {
@@ -116,7 +115,7 @@ export class ResourceController {
     } catch {
       return failed("invalid-input", "The resource request is invalid");
     }
-    const stream: ActiveStream = { subscriptionId: randomUUID(), kind, target,
+    const stream: ActiveStream = { subscriptionId: crypto.randomUUID(), kind, target,
       controller: new AbortController(), cancelled: false };
     this.streams.set(stream.subscriptionId, stream);
     void this.run(stream, method, input);

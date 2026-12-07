@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { RpcError } from "../../../../rpc/errors.js";
 import { projectFollowMethod, projectTurnMethod } from "../../../../rpc/project.js";
 import type { ProjectFollowV1, ProjectRefInput, ProjectTurnInput } from "../../../../rpc/project.js";
@@ -64,7 +63,7 @@ export class ProjectController {
     try { input = method.parseInput(candidate); } catch { return failed("invalid-input", "The project request is invalid"); }
     const value = input as ProjectTurnInput | ProjectRefInput;
     const turnInput = kind === "turn" ? value as ProjectTurnInput : undefined;
-    const operation: ActiveOperation = { id: randomUUID(), projectId: value.projectId, target, controller: new AbortController(), kind, cancelled: false,
+    const operation: ActiveOperation = { id: crypto.randomUUID(), projectId: value.projectId, target, controller: new AbortController(), kind, cancelled: false,
       ...(turnInput === undefined ? {} : { requestId: turnInput.requestId }) };
     this.operations.set(operation.id, operation);
     void this.run(operation, method, input);

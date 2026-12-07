@@ -4,6 +4,8 @@
 
 ## 当前状态
 
+- [ ] BUG-050：本机 Web 显示「后端未连接」。已修复浏览器请求调用，隔离 Host 的浏览器复验通过，待当前 head CI 与合并。见[本机 Web 工作区连接](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch)。
+
 - [ ] BUG-049：用户报告 Node 对话记录再次变空；已接入 Node 会话定位及有效历史，前端检查通过，实际现场和桌面验收由用户进行，见 [199](Notes/BugInvestigations.md#bugfix-bug-049-node-history)。
 
 - [ ] BUG-048：Node 未提交作业时错误出现验收卡片；用户明确要求仅在 LLM 通过提交工具交作业后显示。已修正显示条件，待真实桌面验收与 CI，见 [197](Notes/BugInvestigations.md#bugfix-bug-048-node-review)。
@@ -91,6 +93,7 @@
 
 | ID | 优先级 / 所属端 | 现象与影响 | 证据与归因状态 | 关闭条件 | 笔记 |
 |---|---|---|---|---|---|
+| BUG-050 | P1 / Web 工作区 | 项目列表显示后端未连接，普通会话请求也会受影响 | 同源接口返回 200 时浏览器仍复现。修复原生 fetch 的调用上下文后，两项浏览器复验通过 | 浏览器读取项目列表并收到普通会话回复，定向回归和当前 head CI 通过并合并 | [本机已修复](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch) |
 | BUG-049 | P1 / 前端会话 | Node 对话区域为空，无法查看此前记录 | 用户截图；已接入项目会话恢复 RPC 和已有 Session 历史接口，前端 209 项测试、类型检查和构建通过；未读取现场历史 | 正确定位已存在 Node 会话并展示有效历史，区分尚未建立与不可读，验证刷新、重启及新消息衔接和真实现场；完整验证与当前 head CI 通过 | [199：待用户桌面验收](Notes/BugInvestigations.md#bugfix-bug-049-node-history) |
 | BUG-048 | P1 / 前端 | 未提交作业的 Node 错误显示验收卡片，退回按钮不可用 | 前端曾将 reviewPending 当作展示条件；后端 reviewPending 不等于提交作业。用户明确验收卡片须等待提交工具，已改为要求 submitted 状态及作业数据 | 未提交及普通回合结束不展示，成功提交后在回复下方展示并可验收；完成真实桌面验收及当前 head CI | [197：待验收](Notes/BugInvestigations.md#bugfix-bug-048-node-review) |
 | BUG-047 | P1 / 前端会话 | 前端刷新或重启后 Main 对话不显示 | 用户报告刷新或重启后出现；已接入 Session 有效历史读取及重试，前端 202 测试、类型检查和构建通过；现场数据是否可读取尚未验证 | 使用已有 Main 会话读取并展示实际保留的有效历史，覆盖刷新、重启、历史与新消息衔接及失败提示；真实现场复验、本机完整验证与当前 head CI 通过 | [196：待实际复验](Notes/BugInvestigations.md#bugfix-bug-047-main-history) |

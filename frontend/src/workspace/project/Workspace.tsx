@@ -20,16 +20,32 @@ import { useResourceOperations } from "./resource/operations";
 
 type Message = { role: "user" | "assistant"; text: string };
 
-export function ProjectWorkspace({ detail: initialDetail, api, resource, runtime, demo, previewControls }: { readonly detail: ProjectDetailV1; readonly api?: DesktopProjectApi | undefined; readonly resource?: DesktopResourceApi | undefined; readonly runtime?: ProjectRuntime | undefined; readonly demo?: MapGraph; readonly previewControls?: ReactNode }): React.JSX.Element {
+interface NodePanels {
+  readonly initialNodeId: string | null;
+  readonly onSelect: (nodeId: string | null) => void;
+  readonly render: (node: NodeV1) => ReactNode;
+}
+
+export function ProjectWorkspace({ detail: initialDetail, api, resource, runtime, demo, previewControls, nodePanels }: {
+  readonly detail: ProjectDetailV1;
+  readonly api?: DesktopProjectApi | undefined;
+  readonly resource?: DesktopResourceApi | undefined;
+  readonly runtime?: ProjectRuntime | undefined;
+  readonly demo?: MapGraph;
+  readonly previewControls?: ReactNode;
+  readonly nodePanels?: NodePanels;
+}): React.JSX.Element {
   const projectRuntime = useMemo(() => runtime ?? new ProjectRuntime(api), [runtime, api]);
   const [snapshot, setSnapshot] = useState(() => projectRuntime.snapshot(initialDetail.project.projectId, initialDetail));
-  const detail = snapshot.detail ?? initialDetail;
+  const usesDesktopRuntime = nodePanels === undefined;
+  const detail = usesDesktopRuntime ? snapshot.detail ?? initialDetail : initialDetail;
   useEffect(() => runtime === undefined ? () => projectRuntime.disconnect() : undefined, [projectRuntime, runtime]);
   useEffect(() => {
+    if (!usesDesktopRuntime) return;
     return projectRuntime.subscribe(initialDetail.project.projectId, initialDetail, () => {
       setSnapshot(projectRuntime.snapshot(initialDetail.project.projectId, initialDetail));
     });
-  }, [projectRuntime, initialDetail]);
+  }, [projectRuntime, initialDetail, usesDesktopRuntime]);
   const graph = useMemo<MapGraph>(() => demo ?? {
     nodes: detail.roadmap?.nodes.map(node => ({ id: node.nodeId, title: node.title, note: node.description, status: statusLabels[node.status], requirement: node.requirement })) ?? [],
     edges: detail.roadmap?.edges ?? [],
@@ -39,9 +55,11 @@ export function ProjectWorkspace({ detail: initialDetail, api, resource, runtime
   const resourceOperations = useResourceOperations(resource, project.projectId);
   const [showDemo, setShowDemo] = useState(Boolean(demo));
   const planned = nodes.length > 0 && (demo ? showDemo : true);
-  const [active, setActive] = useState("main");
-  const [opened, setOpened] = useState<string[]>([]);
-  const [visible, setVisible] = useState(true);
+  const initialNode = nodes.find(item => item.id === nodePanels?.initialNodeId);
+  const [active, setActive] = useState(() => initialNode?.id ?? "main");
+  const [opened, setOpened] = useState<string[]>(() => initialNode === undefined ? [] : [initialNode.id]);
+  const [visible, setVisible] = useState(() => nodePanels === undefined || initialNode !== undefined ||
+    (typeof window !== "undefined" && !window.matchMedia("(max-width: 820px)").matches));
   const [full, setFull] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const resourceButton = useRef<HTMLButtonElement>(null);
@@ -69,13 +87,18 @@ export function ProjectWorkspace({ detail: initialDetail, api, resource, runtime
 
   function openNode(id: string): void {
     setOpened(previous => previous.includes(id) ? previous : [...previous, id]);
-    setActive(id);
+    select(id);
     setVisible(true);
+  }
+
+  function select(id: string): void {
+    setActive(id);
+    nodePanels?.onSelect(id === "main" ? null : id);
   }
 
   function closeNode(id: string): void {
     setOpened(previous => previous.filter(value => value !== id));
-    if (active === id) setActive("main");
+    if (active === id) select("main");
   }
 
   function openReview(current: NodeV1): void {
@@ -133,11 +156,11 @@ export function ProjectWorkspace({ detail: initialDetail, api, resource, runtime
       <span className={styles.dragHint}>左键旋转 · 滚轮缩放 · 右键平移</span>
     </footer>
     {!visible && <button className={styles.restore} aria-label="展开会话面板" onClick={() => setVisible(true)}><Icon name="chat" /><span>{title}</span><Icon name="chevron" /></button>}
-    {visible && <aside className={styles.panel} data-full={full} aria-label="项目会话面板">
+    {(visible || nodePanels !== undefined) && <aside className={styles.panel} hidden={!visible} data-full={full} aria-label="项目会话面板">
       <nav className={styles.rail} aria-label="项目内会话">
-        <button className={styles.mainButton} aria-label="切换到 Main" aria-pressed={active === "main"} onClick={() => setActive("main")}>Main</button>
+        <button className={styles.mainButton} aria-label="切换到 Main" aria-pressed={active === "main"} onClick={() => select("main")}>Main</button>
         {opened.map(id => <div key={id} className={styles.railNode} data-active={active === id}>
-          <button title={nodes.find(item => item.id === id)?.title} aria-label={`切换到 ${nodes.find(item => item.id === id)?.title}`} onClick={() => setActive(id)}>Node {String(nodes.findIndex(item => item.id === id) + 1).padStart(2, "0")}</button>
+          <button title={nodes.find(item => item.id === id)?.title} aria-label={`切换到 ${nodes.find(item => item.id === id)?.title}`} onClick={() => select(id)}>Node {String(nodes.findIndex(item => item.id === id) + 1).padStart(2, "0")}</button>
           <button className={styles.closeNode} aria-label={`关闭 ${nodes.find(item => item.id === id)?.title}`} onClick={() => closeNode(id)}><Icon name="close" /></button>
         </div>)}
         <div className={styles.railTools}>
@@ -158,7 +181,10 @@ export function ProjectWorkspace({ detail: initialDetail, api, resource, runtime
           {demo && nodes.length > 0 && !node && !planned && <button className={styles.planButton} onClick={() => setShowDemo(true)}>生成示例路线 <Icon name="arrow" /></button>}
           {node && <div className={styles.nodeHint}>原型仅展示交互，不启动 Agent 或修改节点状态。</div>}
         </div>}
-        {!demo && selectedNode && detail.roadmap && <div className={styles.nodeWorkspace}>
+        {nodePanels !== undefined && detail.roadmap?.nodes.filter(item => opened.includes(item.nodeId)).map(item =>
+          <div key={item.nodeId} className={styles.nodeWorkspace} hidden={active !== item.nodeId}>{nodePanels.render(item)}</div>
+        )}
+        {nodePanels === undefined && !demo && selectedNode && detail.roadmap && <div className={styles.nodeWorkspace}>
           <div className={styles.nodeChat}>
             <div className={styles.nodeConversation}>
               <ProjectConversation key={`node-${selectedNode.nodeId}`} runtime={projectRuntime} projectId={project.projectId} detail={detail} target={target} reviewTarget={reviewTarget}
@@ -174,7 +200,9 @@ export function ProjectWorkspace({ detail: initialDetail, api, resource, runtime
             </div>
           </div>
         </div>}
-        {!demo && !selectedNode && <div className={styles.liveConversation}><ProjectConversation key="main" runtime={projectRuntime} projectId={project.projectId} detail={detail} target={target} /></div>}
+        {!demo && !selectedNode && (nodePanels === undefined
+          ? <div className={styles.liveConversation}><ProjectConversation key="main" runtime={projectRuntime} projectId={project.projectId} detail={detail} target={target} /></div>
+          : <div className={styles.messages}><p>从路线图打开节点并开始执行。Main 对话可在桌面工作区使用。</p></div>)}
         {!demo ? null : <div className={styles.composer}>
           <textarea aria-label={`${title} 草稿`} placeholder={node ? "补充这个节点的要求…" : "与 Main 讨论目标与路线…"} value={drafts[active] ?? ""} onChange={event => setDrafts(previous => ({ ...previous, [active]: event.target.value }))} />
           <div><span>{demo ? "原型演示 · 不调用模型" : "草稿 · 对话发送即将开放"}</span><button aria-label={demo ? "发送示例消息" : "发送消息"} disabled={!demo || !drafts[active]?.trim()} onClick={send}><Icon name="arrow" /></button></div>

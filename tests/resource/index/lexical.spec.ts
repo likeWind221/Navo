@@ -75,6 +75,7 @@ it("migrates a v9 Chunk with a saved vector and graph evidence without rebuildin
     ${DROP_CHUNK_STORAGE}
     ${LEGACY_CHUNK_SCHEMA}
     INSERT INTO resource_chunks SELECT * FROM old_chunks;
+    DROP TABLE node_runs;
     PRAGMA user_version = 9;
     COMMIT;
   `);

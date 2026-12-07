@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ProjectCreate } from "../Create.js";
 import { ProjectDetailView } from "../Detail.js";
 import { ProjectNotice } from "../Notice.js";
+import { ProjectWorkspace } from "../Workspace.js";
+import type { ProjectDetailV1 } from "../../../../../rpc/project.js";
 
 const project = {
   projectId: "project-1",
@@ -15,18 +17,20 @@ const project = {
   createdAt: "2026-10-08T00:00:00.000Z",
 };
 
+const plannedDetail: ProjectDetailV1 = { project, main: { sessionId: "s-1", turnActive: false }, roadmap: {
+  revision: 1, edges: [], nodes: [{
+    nodeId: "real-node", revision: 1, requirement: "required", status: "idle", title: "真实任务", description: "现有快照中的节点",
+    acceptanceCriteria: [], hasSession: false, turnActive: false,
+    actions: { run: true, complete: false, skip: false, rework: false, review: false },
+    confirmation: null, submission: null, pendingFeedback: null, review: null, reworkCount: 0, reviewPending: false,
+  }],
+} };
+
 describe("ProjectDetailView", () => {
   it("renders islands from the existing roadmap snapshot without enabling demo controls", () => {
     const markup = renderToStaticMarkup(<ProjectDetailView onRetry={vi.fn()} state={{
       status: "ready",
-      detail: { project, main: { sessionId: "s-1", turnActive: false }, roadmap: {
-        revision: 1, edges: [], nodes: [{
-          nodeId: "real-node", revision: 1, requirement: "required", status: "idle", title: "真实任务", description: "现有快照中的节点",
-          acceptanceCriteria: [], hasSession: false, turnActive: false,
-          actions: { run: true, complete: false, skip: false, rework: false, review: false },
-          confirmation: null, submission: null, pendingFeedback: null, review: null, reworkCount: 0, reviewPending: false,
-        }],
-      } },
+      detail: plannedDetail,
     }} />);
     expect(markup).toContain('data-node-id="real-node"');
     expect(markup).toContain("真实任务");
@@ -85,6 +89,31 @@ describe("ProjectDetailView", () => {
     expect(markup).not.toContain("尚未规划");
     expect(markup).not.toContain("5 个节点");
     expect(markup).toContain("输入你想探索的问题");
+  });
+});
+
+describe("ProjectWorkspace with HTTP node panels", () => {
+  it("opens a linked node in the shared map and panel", () => {
+    const render = vi.fn(node => <span>HTTP run panel for {node.nodeId}</span>);
+    const markup = renderToStaticMarkup(<ProjectWorkspace detail={plannedDetail} nodePanels={{
+      initialNodeId: "real-node", onSelect: vi.fn(), render,
+    }} />);
+
+    expect(markup).toMatch(/data-node-id="real-node"[^>]*data-selected="true"/);
+    expect(markup).toContain('aria-label="切换到 真实任务"');
+    expect(markup).toContain("HTTP run panel for real-node");
+    expect(markup).not.toContain("输入你想探索的问题");
+  });
+
+  it("keeps the roadmap available for a stale node link", () => {
+    const render = vi.fn();
+    const markup = renderToStaticMarkup(<ProjectWorkspace detail={plannedDetail} nodePanels={{
+      initialNodeId: "removed-node", onSelect: vi.fn(), render,
+    }} />);
+
+    expect(markup).toContain('data-node-id="real-node"');
+    expect(markup).toContain('data-panel="false"');
+    expect(render).not.toHaveBeenCalled();
   });
 });
 

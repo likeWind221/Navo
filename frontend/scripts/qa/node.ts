@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import { app, BrowserWindow } from "electron";
 import type { ProjectDetailV1, ProjectListV1 } from "../../../rpc/project.js";
 import { registerProjectIpc } from "../../electron/ipc/project.js";
-import { registerSessionContextIpc, SessionContextController } from "../../electron/ipc/session-context.js";
+import { registerSessionContextIpc } from "../../electron/ipc/session-context.js";
+import { SessionContextController } from "../../electron/ipc/session-context/controller.js";
 import { ProjectController } from "../../electron/ipc/project/controller.js";
 import { ControlledProjectHost } from "./controlled.js";
 

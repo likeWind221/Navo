@@ -31,7 +31,8 @@ import { HOST_LOCK_TARGET } from "../../src/host/lock.js";
 import { registerContentCrashTests } from "./process/content.js";
 import { registerAssetCrashTests, type HostProcessPhase } from "./process/interruption.js";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { runKernelHost } from "../../src/host/main.js";
 
 const PROCESS_TEST_TIMEOUT_MS = 20_000;
 const PROCESS_WAIT_MS = 15_000;
@@ -42,6 +43,39 @@ if (!["all", "normal", "crash-pr", "crash-full"].includes(mode)) {
 }
 
 if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle", { timeout: PROCESS_TEST_TIMEOUT_MS }, () => {
+  it("serves HTTP independently from the stdio Host lifecycle", async () => {
+    const home = await mkdtemp(join(tmpdir(), "navo-http-only-home-"));
+    const token = "http-only-test-token-0123456789abcdef";
+    const lifetime = new AbortController();
+    let output = "";
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(chunk => {
+      output += String(chunk);
+      return true;
+    });
+    vi.stubEnv("NAVO_HOME", home);
+    vi.stubEnv("LLM_PROVIDER", "qwen");
+    vi.stubEnv("NAVO_HTTP_TOKEN", token);
+    vi.stubEnv("NAVO_HTTP_PORT", "0");
+    let startError: unknown;
+    const serving = runKernelHost({ httpOnly: true, signal: lifetime.signal }).catch((error: unknown) => {
+      startError = error;
+    });
+    try {
+      await waitUntil(() => startError !== undefined || output.includes("[kernel-host] ready"));
+      if (startError !== undefined) throw startError;
+      const address = /\[navo-http\] (http:\/\/127\.0\.0\.1:\d+)/.exec(output)?.[1];
+      const result = await fetch(`${address}/api/v1/projects`, { headers: { authorization: `Bearer ${token}` } });
+      expect(await result.json()).toEqual({ projects: [] });
+    } finally {
+      lifetime.abort();
+      try { await serving; } finally {
+        stderr.mockRestore();
+        vi.unstubAllEnvs();
+        await rm(home, { recursive: true, force: true });
+      }
+    }
+  });
+
   it("rejects a second real Host across NAVO_HOME values before opening its database", async () => {
     const base = await mkdtemp(join(tmpdir(), "navo-process-exclusive-"));
     const first = startHost("src/host/main.ts", { NAVO_HOME: join(base, "one") });
@@ -89,17 +123,28 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
 
   it("starts the real Host without exposing configuration on stdout and exits on stdin EOF", async () => {
     const home = await mkdtemp(join(tmpdir(), "navo-process-home-"));
-    const child = startHost("src/host/main.ts", { NAVO_HOME: home });
+    const token = "real-host-test-token-012345678901";
+    const child = startHost("src/host/main.ts", {
+      NAVO_HOME: home, NAVO_HTTP_PORT: "0", NAVO_HTTP_TOKEN: token,
+    });
     const stderr = capture(child.stderr);
     const stdout = capture(child.stdout);
-    await waitUntil(() => stderr.value.includes("[kernel-host] ready"));
-
-    child.stdin.end();
-    await expect(exitOf(child)).resolves.toEqual({ code: 0, signal: null });
-    expect(stdout.value).toBe("");
-    expect(stderr.value).not.toContain("LLM_API_KEY");
-    expect(stderr.value).not.toContain("ExperimentalWarning");
-    await rm(home, { recursive: true, force: true });
+    try {
+      await waitUntil(() => stderr.value.includes("[kernel-host] ready"));
+      const origin = /\[navo-http\] (http:\/\/127\.0\.0\.1:\d+)/.exec(stderr.value)?.[1];
+      expect(origin).toBeDefined();
+      const response = await fetch(`${origin}/api/v1/projects`, { headers: { authorization: `Bearer ${token}` } });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ projects: [] });
+      expect(stdout.value).toBe("");
+      expect(stderr.value).not.toContain(token);
+      expect(stderr.value).not.toContain("LLM_API_KEY");
+      expect(stderr.value).not.toContain("ExperimentalWarning");
+    } finally {
+      child.stdin.end();
+      await expect(exitOf(child), stderr.value).resolves.toEqual({ code: 0, signal: null });
+      await rm(home, { recursive: true, force: true });
+    }
   });
 
   it("restores Projects and Workspace bindings after the real Host restarts", async () => {

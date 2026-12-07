@@ -38,7 +38,8 @@ describe("resolveHostLaunchConfig", () => {
 
     expect(config.command).toBe("node");
     expect(config.args).toEqual([
-      expect.stringMatching(/node_modules[\\/]tsx[\\/]dist[\\/]cli\.mjs$/),
+      "--import",
+      "tsx",
       expect.stringMatching(/scripts[\\/]host[\\/]mock\.ts$/),
     ]);
     expect(config.env).not.toHaveProperty("ELECTRON_RUN_AS_NODE");
@@ -75,7 +76,8 @@ describe("resolveHostLaunchConfig", () => {
     });
 
     expect(config.args).toEqual([
-      expect.stringMatching(/Navo[\\/]node_modules[\\/]tsx[\\/]dist[\\/]cli\.mjs$/),
+      "--import",
+      "tsx",
       expect.stringMatching(/Navo[\\/]scripts[\\/]host[\\/]mock\.ts$/),
     ]);
   });

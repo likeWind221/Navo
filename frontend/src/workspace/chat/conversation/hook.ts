@@ -88,7 +88,7 @@ export function useAgentConversation(
       dispatch({
         type: "turn-command-failed",
         requestId,
-        failure: commandFailure("bridge-unavailable", "Agent 仅在桌面应用中可用"),
+        failure: commandFailure("bridge-unavailable", "Agent Host 未连接"),
       });
       return true;
     }

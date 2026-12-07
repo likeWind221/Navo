@@ -1,0 +1,31 @@
+.connection {
+  width: min(380px, 100%);
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+  text-align: left;
+}
+.connection h1 { margin: 0 0 18px; color: var(--text); font-size: 20px; }
+.connection button {
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+.connection button { background: var(--accent-strong); color: white; }
+.link { padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--accent-strong); text-align: left; font-size: 12px; }
+.link:hover { background: var(--surface-muted); }
+.notice { padding: 10px; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.nodeChat { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.nodeChat .history { position: static; padding: 18px; }
+.nodeChat .input { position: static; width: min(860px, 100%); transform: none; justify-self: center; padding: 0 14px 14px; }
+.history ul { padding-left: 18px; font-size: 12px; }
+.output { margin-bottom: 16px; overflow-wrap: anywhere; }
+.runStatus { color: var(--text-secondary); font-size: 12px; }
+.runStatus code { display: block; margin-top: 4px; font-size: 11px; }
+.input .attach { margin-left: auto; background: var(--surface-muted); color: var(--accent-strong); }
+.input .attach > svg { transform: none; }
+.input .attach:hover:not(:disabled) { background: var(--surface-hover); }
