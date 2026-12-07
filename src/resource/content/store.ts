@@ -6,6 +6,7 @@ import type { ProjectStore } from "../../project/store.js";
 import type { ResourceService } from "../service.js";
 import type { ContentExtraction } from "./extraction.js";
 import type { ContentError } from "./errors.js";
+import { currentChunkSource, prepareContentChunks } from "./chunks.js";
 
 export class ResourceContentStore {
   constructor(private readonly storage: StorageService, private readonly resources: ResourceService,
@@ -57,6 +58,8 @@ export class ResourceContentStore {
         } else if (row.status === "processing") {
           tx.bumpCatalogVersion(projectId);
           tx.putResourceContent(pendingContent(projectId, resourceId, resource.assetGeneration));
+        } else if (row.source_asset_generation === resource.assetGeneration) {
+          prepareContentChunks(tx, row, resource.type);
         }
       }
     });
@@ -64,6 +67,24 @@ export class ResourceContentStore {
 
   pending(): readonly ResourceContentRecord[] {
     return this.storage.atomic(tx => tx.listResourceContent()).filter(row => row.status === "pending" && this.projects.get(createProjectId(row.project_id)) !== undefined);
+  }
+
+  indexReadyChunks(): void {
+    const rows = this.storage.atomic(tx => tx.listResourceContent());
+    for (const row of rows) {
+      if (row.status === "ready") this.indexLexical(createProjectId(row.project_id), createResourceId(row.resource_id));
+    }
+  }
+
+  indexLexical(projectId: ProjectId, resourceId: ResourceId): void {
+    const content = this.get(projectId, resourceId);
+    if (content?.status !== "ready") return;
+    this.storage.atomic(tx => {
+      const setId = tx.getChunkSet(currentChunkSource(content));
+      if (setId === undefined || tx.hasLexicalIndex(setId)) return;
+      tx.indexLexicalSet(setId, tx.listChunkSet(setId));
+      tx.bumpCatalogVersion(projectId);
+    });
   }
 
   claim(row: ResourceContentRecord, attemptId: string): boolean {
@@ -76,17 +97,18 @@ export class ResourceContentStore {
 
   finish(row: ResourceContentRecord, attemptId: string, result: ContentExtraction | ContentError | "shutdown"): boolean {
     return this.storage.atomic(tx => {
-      if (result !== "shutdown") {
-        const resource = this.resources.get(createProjectId(row.project_id), createResourceId(row.resource_id));
-        if (resource?.assetGeneration !== row.source_asset_generation) return false;
-      }
+      const resource = this.resources.get(createProjectId(row.project_id), createResourceId(row.resource_id));
+      if (result !== "shutdown" && resource?.assetGeneration !== row.source_asset_generation) return false;
       const base = pendingContent(row.project_id, row.resource_id, row.source_asset_generation);
       const record: ResourceContentRecord = result === "shutdown" ? base
         : "code" in result ? { ...base, status: "failed", error_code: result.code, error_message: result.message.slice(0, 1000) }
           : result.status === "metadata_only" ? { ...base, status: "metadata_only" }
             : { ...base, status: "ready", body: result.body, page_map_json: JSON.stringify(result.pageMap), extractor_version: result.extractorVersion };
       const changed = tx.finishResourceContent(record, attemptId);
-      if (changed) tx.bumpCatalogVersion(row.project_id);
+      if (changed) {
+        if (resource !== undefined) prepareContentChunks(tx, record, resource.type);
+        tx.bumpCatalogVersion(row.project_id);
+      }
       return changed;
     });
   }

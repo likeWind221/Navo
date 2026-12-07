@@ -29,7 +29,7 @@ const schema: JsonObject = {
 export function createSearchResourcesTool(ctx: Context): ToolDefinition {
   return {
     name: SEARCH_RESOURCES_TOOL_NAME,
-    description: "Find a topic or evidence in visible Resources using existing hybrid semantic and relationship retrieval. Returns original snippets, locations, match types and available relationship evidence. Empty results mean no matches; retrieval failures are errors. Use fetch_resource with a returned Resource ID for original text or more context. No discovery step is required when known information is sufficient or a valid Resource ID is already known.",
+    description: "Find a topic or evidence in visible Resources. Returns original snippets, locations and match types. Empty results mean no matches; retrieval failures are errors. Use fetch_resource with a returned Resource ID for original text or more context. No discovery step is required when known information is sufficient or a valid Resource ID is already known.",
     parameters: schema,
     async execute(arguments_, execution) {
       try {

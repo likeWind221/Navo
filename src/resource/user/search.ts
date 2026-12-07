@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Service, type Context } from "cordis";
 import type { ProjectId } from "../../brand/ids.js";
+import { currentChunkSource } from "../content/chunks.js";
 import { ResourceIndexError } from "../index/errors.js";
 import { insideFolder, normalizeLibraryPath } from "../library.js";
+import type { ProjectResource } from "../model.js";
 import { ResourceError } from "../errors.js";
 import type { RetrievalResult } from "../retrieval/types.js";
 
@@ -71,7 +73,6 @@ interface SearchOperation {
 interface SearchIdentity {
   readonly catalogVersion: number;
   readonly indexConfiguration: string;
-  readonly graphConfiguration: string;
 }
 
 const DEFAULT_LIMIT = 20;
@@ -83,7 +84,7 @@ const TOKEN_VERSION = 1;
 const MAX_PUBLIC_HEADING_CHARS = 512;
 
 export class UserResourceSearch extends Service {
-  static inject = ["storage", "userResources", "retrieval", "resourceIndex", "resourceGraph"];
+  static inject = ["storage", "userResources", "retrieval", "resourceIndex"];
   private readonly operations = new Map<string, SearchOperation>();
 
   constructor(ctx: Context) { super(ctx, "userResourceSearch"); }
@@ -116,7 +117,6 @@ export class UserResourceSearch extends Service {
 
     const allScope = () => this.ctx.userResources.listForSearch(input.projectId);
     const searchScope = () => searchableResources(this.ctx, allScope(), folder);
-    const initial = allScope();
     const searchable = searchScope();
     const initialIdentity = this.identity(input.projectId);
     let results: readonly RetrievalResult[] = [];
@@ -138,7 +138,7 @@ export class UserResourceSearch extends Service {
     if (!sameIdentity(initialIdentity, currentIdentity)) {
       throw new ResourceError("search-changed", "The search scope changed; start a new search.");
     }
-    const availability = summarize(this.ctx, input.projectId, allScope(), folder);
+    const availability = summarize(this.ctx, allScope(), folder);
     status ??= deriveStatus(results, availability);
     let errorCode: UserSearchResult["errorCode"] = null;
     if (status === "retrieval-unavailable") errorCode = "index-unavailable";
@@ -167,7 +167,6 @@ export class UserResourceSearch extends Service {
     return {
       catalogVersion: this.ctx.storage.atomic(tx => tx.getCatalogVersion(projectId)),
       indexConfiguration: this.ctx.resourceIndex.configurationKey(),
-      graphConfiguration: this.ctx.resourceGraph.configurationKey(),
     };
   }
 
@@ -216,8 +215,7 @@ function decodeToken(value: string): { readonly operationId: string } | undefine
 }
 
 function sameIdentity(left: SearchIdentity, right: SearchIdentity): boolean {
-  return left.catalogVersion === right.catalogVersion && left.indexConfiguration === right.indexConfiguration
-    && left.graphConfiguration === right.graphConfiguration;
+  return left.catalogVersion === right.catalogVersion && left.indexConfiguration === right.indexConfiguration;
 }
 
 function deriveStatus(results: readonly RetrievalResult[], availability: UserSearchAvailability): UserSearchResult["status"] {
@@ -229,27 +227,32 @@ function deriveStatus(results: readonly RetrievalResult[], availability: UserSea
   return "no-results";
 }
 
-function summarize(ctx: Context, projectId: ProjectId,
-  resources: readonly import("../model.js").ProjectResource[], folder: string | null): UserSearchAvailability {
+function summarize(ctx: Context, resources: readonly ProjectResource[], folder: string | null): UserSearchAvailability {
   const result = { searchable: 0, pending: 0, failed: 0, unindexed: 0 };
   for (const resource of resources) {
     if (folder !== null && !insideFolder(resource.libraryPath, folder)) continue;
-    const content = ctx.content.status(projectId, resource.id);
-    if (content?.status === "pending" || content?.status === "processing" || content?.status === "metadata_only") { result.pending++; continue; }
-    if (content?.status === "failed") { result.failed++; continue; }
-    if (content === undefined) { result.pending++; continue; }
-    const index = ctx.resourceIndex.currentStatus(projectId, resource.id);
-    if (index.status === "active") result.searchable++;
-    else if (index.status === "failed") result.failed++;
-    else result.unindexed++;
+    result[searchAvailability(ctx, resource)]++;
   }
   return result;
 }
 
-function searchableResources(ctx: Context, resources: readonly import("../model.js").ProjectResource[], folder: string | null) {
+function searchableResources(ctx: Context, resources: readonly ProjectResource[], folder: string | null) {
   return resources.filter(resource => (folder === null || insideFolder(resource.libraryPath, folder))
-    && ctx.content.status(resource.projectId, resource.id)?.status === "ready"
-    && ctx.resourceIndex.currentStatus(resource.projectId, resource.id).status === "active");
+    && searchAvailability(ctx, resource) === "searchable");
+}
+
+function searchAvailability(ctx: Context, resource: ProjectResource): keyof UserSearchAvailability {
+  const content = ctx.content.status(resource.projectId, resource.id);
+  if (content?.status === "failed") return "failed";
+  if (content?.status !== "ready" || content.source_asset_generation !== resource.assetGeneration) return "pending";
+  const index = ctx.resourceIndex.currentStatus(resource.projectId, resource.id);
+  if (index.status === "active") return "searchable";
+  const hasLexicalIndex = ctx.storage.atomic(tx => {
+    const setId = tx.getChunkSet(currentChunkSource(content));
+    return setId !== undefined && tx.hasLexicalIndex(setId);
+  });
+  if (hasLexicalIndex) return "searchable";
+  return index.status === "failed" ? "failed" : "unindexed";
 }
 
 function projectResult(result: RetrievalResult): UserSearchItem {
@@ -259,7 +262,7 @@ function projectResult(result: RetrievalResult): UserSearchItem {
       text: chunk.text, startOffsetUtf16: chunk.startOffsetUtf16, endOffsetUtf16: chunk.endOffsetUtf16,
       headingPath: chunk.headingPath.map(heading => heading.length > MAX_PUBLIC_HEADING_CHARS
         ? `${heading.slice(0, MAX_PUBLIC_HEADING_CHARS - 3)}...` : heading), pages: chunk.pages, fusionScore: chunk.fusionScore, rank: chunk.rank,
-      assetGeneration: chunk.assetGeneration, matches: chunk.matches })) };
+      assetGeneration: chunk.assetGeneration, matches: chunk.matches.filter(match => match !== "bm25") })) };
 }
 
 function compareResults(left: UserSearchItem, right: UserSearchItem): number {

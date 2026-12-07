@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import type { StoredChunk } from "./chunks.js";
 
 export type IndexBuildStatus = "building" | "active" | "failed" | "superseded";
 
@@ -24,17 +25,8 @@ export interface ResourceIndexBuildRecord {
   readonly updated_at: string;
 }
 
-export interface ResourceChunkRecord {
-  readonly chunk_id: string;
+export interface ResourceChunkRecord extends StoredChunk {
   readonly build_id: string;
-  readonly ordinal: number;
-  readonly text: string;
-  readonly embedding_text: string;
-  readonly start_offset_utf16: number;
-  readonly end_offset_utf16: number;
-  readonly heading_path_json: string;
-  readonly structure: string;
-  readonly page_map_json: string;
   readonly embedding: Uint8Array | null;
 }
 
@@ -54,7 +46,7 @@ export interface ActiveChunkRecord extends ResourceChunkRecord {
 export interface ResourceIndexTransaction {
   getIndexBuild(buildId: string): ResourceIndexBuildRecord | undefined;
   listIndexBuilds(status?: IndexBuildStatus): readonly ResourceIndexBuildRecord[];
-  createIndexBuild(build: ResourceIndexBuildRecord, chunks: readonly ResourceChunkRecord[]): void;
+  createIndexBuild(build: ResourceIndexBuildRecord, chunkIds: readonly string[]): void;
   listBuildChunks(buildId: string): readonly ResourceChunkRecord[];
   listPendingChunks(buildId: string, limit: number): readonly ResourceChunkRecord[];
   writeChunkEmbeddings(buildId: string, values: readonly { readonly chunkId: string; readonly embedding: Uint8Array }[]): boolean;
@@ -79,7 +71,7 @@ export interface ActiveChunkQuery {
   readonly limit: number;
 }
 
-export const RESOURCE_INDEX_SCHEMA = `
+export const RESOURCE_INDEX_BUILD_SCHEMA = `
 CREATE TABLE resource_index_builds (
   build_id TEXT PRIMARY KEY CHECK (length(trim(build_id)) > 0),
   project_id TEXT NOT NULL CHECK (length(trim(project_id)) > 0),
@@ -104,6 +96,9 @@ CREATE TABLE resource_index_builds (
 CREATE INDEX resource_index_builds_by_resource ON resource_index_builds (project_id, resource_id, created_at);
 CREATE UNIQUE INDEX resource_index_one_active ON resource_index_builds (project_id, resource_id) WHERE status = 'active';
 CREATE UNIQUE INDEX resource_index_one_building ON resource_index_builds (project_id, resource_id) WHERE status = 'building';
+`;
+
+export const LEGACY_CHUNK_SCHEMA = `
 CREATE TABLE resource_chunks (
   chunk_id TEXT PRIMARY KEY CHECK (length(trim(chunk_id)) > 0),
   build_id TEXT NOT NULL REFERENCES resource_index_builds(build_id) ON DELETE CASCADE,
@@ -125,8 +120,8 @@ const buildColumns = ["build_id", "project_id", "resource_id", "source_asset_gen
   "embedding_provider", "embedding_model", "embedding_revision", "embedding_dimension", "document_template_version",
   "query_template_version", "vector_encoding_version", "expected_chunk_count", "attempt_count", "error_code", "error_message",
   "created_at", "updated_at"] as const;
-const chunkColumns = ["chunk_id", "build_id", "ordinal", "text", "embedding_text", "start_offset_utf16", "end_offset_utf16",
-  "heading_path_json", "structure", "page_map_json", "embedding"] as const;
+const buildChunks = `SELECT c.*, v.build_id, v.embedding FROM resource_chunk_vectors v
+  JOIN resource_chunks c ON c.chunk_id = v.chunk_id WHERE v.build_id = ?`;
 
 export function resourceIndexTransaction(db: DatabaseSync): ResourceIndexTransaction {
   return {
@@ -138,26 +133,26 @@ export function resourceIndexTransaction(db: DatabaseSync): ResourceIndexTransac
         ? db.prepare("SELECT * FROM resource_index_builds ORDER BY created_at, build_id").all()
         : db.prepare("SELECT * FROM resource_index_builds WHERE status = ? ORDER BY created_at, build_id").all(status)) as unknown as ResourceIndexBuildRecord[];
     },
-    createIndexBuild(build, chunks) {
+    createIndexBuild(build, chunkIds) {
       db.prepare(`INSERT INTO resource_index_builds (${buildColumns.join(",")}) VALUES (${buildColumns.map(() => "?").join(",")})`)
         .run(...buildColumns.map(key => build[key]) as SQLInputValue[]);
-      const insert = db.prepare(`INSERT INTO resource_chunks (${chunkColumns.join(",")}) VALUES (${chunkColumns.map(() => "?").join(",")})`);
-      for (const chunk of chunks) insert.run(...chunkColumns.map(key => chunk[key]) as SQLInputValue[]);
+      const insert = db.prepare("INSERT INTO resource_chunk_vectors(build_id, chunk_id) VALUES (?, ?)");
+      for (const chunkId of chunkIds) insert.run(build.build_id, chunkId);
     },
     listBuildChunks(buildId) {
-      return db.prepare("SELECT * FROM resource_chunks WHERE build_id = ? ORDER BY ordinal").all(buildId) as unknown as ResourceChunkRecord[];
+      return db.prepare(`${buildChunks} ORDER BY c.ordinal`).all(buildId) as unknown as ResourceChunkRecord[];
     },
     listPendingChunks(buildId, limit) {
-      return db.prepare("SELECT * FROM resource_chunks WHERE build_id = ? AND embedding IS NULL ORDER BY ordinal LIMIT ?")
+      return db.prepare(`${buildChunks} AND v.embedding IS NULL ORDER BY c.ordinal LIMIT ?`)
         .all(buildId, limit) as unknown as ResourceChunkRecord[];
     },
     writeChunkEmbeddings(buildId, values) {
       if (values.length === 0) return true;
       const placeholders = values.map(() => "?").join(",");
-      const available = db.prepare(`SELECT count(*) AS count FROM resource_chunks WHERE build_id = ? AND embedding IS NULL AND chunk_id IN (${placeholders})`)
+      const available = db.prepare(`SELECT count(*) AS count FROM resource_chunk_vectors WHERE build_id = ? AND embedding IS NULL AND chunk_id IN (${placeholders})`)
         .get(buildId, ...values.map(value => value.chunkId));
       if (Number(available?.count) !== values.length || new Set(values.map(value => value.chunkId)).size !== values.length) return false;
-      const update = db.prepare("UPDATE resource_chunks SET embedding = ? WHERE build_id = ? AND chunk_id = ? AND embedding IS NULL");
+      const update = db.prepare("UPDATE resource_chunk_vectors SET embedding = ? WHERE build_id = ? AND chunk_id = ? AND embedding IS NULL");
       for (const value of values) update.run(value.embedding, buildId, value.chunkId);
       return true;
     },
@@ -179,7 +174,7 @@ export function resourceIndexTransaction(db: DatabaseSync): ResourceIndexTransac
       const content = db.prepare("SELECT status, source_asset_generation FROM resource_content WHERE project_id = ? AND resource_id = ?")
         .get(build.project_id, build.resource_id);
       if (content?.status !== "ready" || content.source_asset_generation !== build.source_asset_generation) return false;
-      const count = db.prepare("SELECT count(*) AS total, sum(embedding IS NULL) AS pending, min(length(embedding)) AS minimum, max(length(embedding)) AS maximum FROM resource_chunks WHERE build_id = ?")
+      const count = db.prepare("SELECT count(*) AS total, sum(embedding IS NULL) AS pending, min(length(embedding)) AS minimum, max(length(embedding)) AS maximum FROM resource_chunk_vectors WHERE build_id = ?")
         .get(buildId);
       const bytes = build.embedding_dimension * 4;
       if (Number(count?.total) !== build.expected_chunk_count || Number(count?.pending ?? 0) !== 0
@@ -192,14 +187,15 @@ export function resourceIndexTransaction(db: DatabaseSync): ResourceIndexTransac
     listActiveChunks(input) {
       if (input.resourceIds.length === 0) return [];
       const placeholders = input.resourceIds.map(() => "?").join(",");
-      return db.prepare(`SELECT c.*, b.project_id, b.resource_id, b.source_asset_generation, b.embedding_provider,
+      return db.prepare(`SELECT c.*, b.build_id, v.embedding, b.project_id, b.resource_id, b.source_asset_generation, b.embedding_provider,
           b.embedding_model, b.embedding_revision, b.embedding_dimension, b.document_template_version,
           b.query_template_version, b.vector_encoding_version
-        FROM resource_chunks c JOIN resource_index_builds b ON b.build_id = c.build_id
+        FROM resource_index_builds b JOIN resource_chunk_vectors v ON v.build_id = b.build_id
+        JOIN resource_chunks c ON c.chunk_id = v.chunk_id
         WHERE b.status = 'active' AND b.project_id = ? AND b.resource_id IN (${placeholders})
           AND b.embedding_provider = ? AND b.embedding_model = ? AND b.embedding_revision IS ?
           AND b.embedding_dimension = ? AND b.document_template_version = ? AND b.query_template_version = ?
-          AND b.vector_encoding_version = ? AND c.embedding IS NOT NULL AND c.chunk_id > ?
+          AND b.vector_encoding_version = ? AND v.embedding IS NOT NULL AND c.chunk_id > ?
         ORDER BY c.chunk_id LIMIT ?`).all(input.projectId, ...input.resourceIds, input.provider, input.model, input.revision,
           input.dimension, input.documentTemplateVersion, input.queryTemplateVersion, input.encodingVersion,
           input.afterChunkId ?? "", input.limit) as unknown as ActiveChunkRecord[];

@@ -17,6 +17,8 @@ import { resourceIndexTransaction, type ResourceIndexTransaction } from "./index
 import { resourceCatalogTransaction, type ResourceCatalogTransaction } from "./catalog.js";
 import { retrievalTransaction, type RetrievalTransaction } from "./retrieval.js";
 import { ordinarySessionTransaction, type OrdinarySessionTransaction } from "./ordinary.js";
+import { chunkTransaction, type ChunkTransaction } from "./chunks.js";
+import { lexicalTransaction, type LexicalTransaction } from "./lexical.js";
 
 export class StorageService extends Service {
   private readonly db: DatabaseSync;
@@ -145,7 +147,7 @@ export interface StorageConfig {
   readonly path: string;
 }
 
-export interface StorageTransaction extends FileOperationTransaction, ResourceContentTransaction, LibraryFolderTransaction, ResourceIndexTransaction, GraphTransaction, RetrievalTransaction, ResourceCatalogTransaction, OrdinarySessionTransaction {
+export interface StorageTransaction extends FileOperationTransaction, ResourceContentTransaction, LibraryFolderTransaction, ResourceIndexTransaction, GraphTransaction, RetrievalTransaction, ResourceCatalogTransaction, OrdinarySessionTransaction, ChunkTransaction, LexicalTransaction {
   appendEvents(append: EventAppend): void;
   hasEvents(domain: EventDomain, ownerId: string): boolean;
   bindWorkspace(binding: WorkspaceBindingRecord): void;
@@ -182,6 +184,8 @@ function createTransaction(db: DatabaseSync): StorageTransaction {
     ...resourceContentTransaction(db),
     ...libraryFolderTransaction(db),
     ...resourceIndexTransaction(db),
+    ...chunkTransaction(db),
+    ...lexicalTransaction(db),
     ...resourceCatalogTransaction(db),
     ...graphTransaction(db),
     ...retrievalTransaction(db),

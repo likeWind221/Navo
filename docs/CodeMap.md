@@ -25,8 +25,8 @@ docs/                 产品、设计、待办和主题笔记
 | 一次模型与工具循环 | [Agent Runtime](../src/agent/runtime.ts) · [模型请求](../src/agent/request.ts) · [LLM 服务](../src/llm/service.ts) · [工具服务](../src/tools/service.ts) |
 | 项目 Main、Node、审查和自动推进 | [项目运行](../src/project/runtime.ts) · [Node 装配](../src/node/plugin.ts) · [审查](../src/project/review.ts) · [自动运行](../src/project/autorun.ts) |
 | 领域状态和数据库 | [项目](../src/project/store.ts) · [路线](../src/roadmap/store.ts) · [节点](../src/node/store.ts) · [会话](../src/session/store.ts) · [SQLite](../src/storage/database.ts) |
-| 资料导入、索引和图谱 | [资料服务](../src/resource/service.ts) · [正文处理](../src/resource/content.ts) · [索引处理](../src/resource/index.ts) · [图谱入口](../src/resource/graph.ts) |
-| Agent 和用户如何搜索资料 | [Agent 工具](../src/tools/builtins/resource/search.ts) · [用户搜索](../src/resource/user/search.ts) · [共用检索](../src/resource/retrieval.ts) · [Host 用户搜索](../src/host/resource/search.ts) |
+| 资料导入、索引和图谱 | [资料服务](../src/resource/service.ts) · [正文处理](../src/resource/content.ts) · [正文片段](../src/resource/content/chunks.ts) · [词法索引](../src/storage/lexical.ts) · [向量构建](../src/resource/index.ts) · [图谱入口](../src/resource/graph.ts) |
+| Agent 和用户如何搜索资料 | [Agent 工具](../src/tools/builtins/resource/search.ts) · [用户搜索](../src/resource/user/search.ts) · [共用检索](../src/resource/retrieval.ts) · [BM25 查询](../src/storage/retrieval.ts) · [Host 用户搜索](../src/host/resource/search.ts) |
 | 会话历史、订阅与压缩 | [Host 历史](../src/host/session/history.ts) · [Host 订阅](../src/host/session/follow.ts) · [压缩命令](../src/command/compact.ts) |
 
 ## 跨进程与前端入口

@@ -2,7 +2,7 @@ import { Context } from "cordis";
 import { afterEach, expect, it } from "vitest";
 import { StorageService } from "../../src/storage/database.js";
 import type { FileOperation } from "../../src/storage/operations.js";
-import { rawSql, removeRoots, temporaryDatabase } from "../helpers/storage.js";
+import { DROP_CHUNK_STORAGE, rawSql, removeRoots, temporaryDatabase } from "../helpers/storage.js";
 
 const contexts: Context[] = [];
 const roots: string[] = [];
@@ -30,7 +30,9 @@ it("upgrades v2 once and provides operation CRUD and pending queries on the exis
   const first = await open(path);
   first.storage.atomic(tx => tx.appendEvents({ domain: "session", ownerId: "ordinary", projectId: null, firstSeq: 1, events: [{ existing: true }] }));
   await first.fiber.dispose();
-  rawSql(path, "DROP TABLE graph_evidence; DROP TABLE graph_relations; DROP TABLE graph_entities; DROP TABLE graph_builds; DROP TABLE resource_chunks; DROP TABLE resource_index_builds; DROP TABLE library_folders; DROP TABLE resource_content; DROP TABLE resource_file_operations; PRAGMA user_version = 2;");
+  rawSql(path, `DROP TABLE graph_evidence; DROP TABLE graph_relations; DROP TABLE graph_entities; DROP TABLE graph_builds;
+    ${DROP_CHUNK_STORAGE} DROP TABLE resource_index_builds; DROP TABLE library_folders; DROP TABLE resource_content;
+    DROP TABLE resource_file_operations; PRAGMA user_version = 2;`);
   const ctx = await open(path);
   expect(ctx.storage.loadEvents("session").get("ordinary")?.events).toEqual([{ existing: true }]);
   const record = operation();

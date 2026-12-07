@@ -6,7 +6,6 @@ export interface RetrievalRequest extends IndexSearchRequest {
   readonly folder?: string;
   readonly mode?: "hybrid" | "vector";
   readonly vectorTopK?: number;
-  readonly maxHops?: number;
 }
 
 export interface RetrievalResult {
@@ -46,7 +45,7 @@ export interface RelationPath {
   }[];
 }
 
-export type RetrievalRoute = "vector" | "entity" | "graph";
+export type RetrievalRoute = "vector" | "entity" | "graph" | "bm25";
 
 export interface RankedChunk {
   readonly chunkId: string;

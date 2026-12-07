@@ -92,8 +92,9 @@ async function main(): Promise<void> {
     validateAnswer(runtime.app, a.node.id, first, originalIds);
     assert(first.succeeded.some(call => call.name === "search_resources"));
     const searches = first.succeeded.filter(call => call.name === "search_resources").map(call => JSON.parse(call.result));
-    assert(searches.some(result => result.resources.some((resource: { snippets: { paths: unknown[] }[] }) =>
-      resource.snippets.some(snippet => snippet.paths.length > 0))), "Task search did not expose real graph evidence");
+    assert(searches.some(result => result.resources.some((resource: { resource_id: string; snippets: unknown[] }) =>
+      originalIds.some(id => id === resource.resource_id) && resource.snippets.length > 0)),
+    "Task search did not return source snippets");
     const comparison = await materialize(a.node.id, "comparison.md");
     assert.equal(runtime.app.resources.getVisible(projectId, comparison.id, { kind: "node", nodeId: b.node.id }), undefined);
     const reviewA = await run("review-a", () => runtime.app.projectRuntime.startReview({ projectId: projectId!, nodeId: a.node.id,

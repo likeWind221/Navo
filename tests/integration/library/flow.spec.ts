@@ -39,7 +39,8 @@ it("completes a cross-document task with Main rework, directed Node handoff and 
     const search = JSON.parse(resultText(request, "search-a"));
     expect(search.status).toBe("found");
     expect(search.resources.map((value: { name: string }) => value.name)).toEqual(expect.arrayContaining(["measurements.md", "constraints.md"]));
-    expect(JSON.stringify(search)).toContain("COMPARED_WITH");
+    expect(JSON.stringify(search)).toContain('"bm25"');
+    expect(JSON.stringify(search)).not.toContain("COMPARED_WITH");
     return call("read-measurements", "fetch_resource", { resource_id: w.source("measurements.md").id });
   }), step(request => {
     expect(resultText(request, "read-measurements")).toContain("Atlas score: 82");
