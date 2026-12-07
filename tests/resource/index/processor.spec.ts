@@ -93,26 +93,28 @@ describe("Resource index lifecycle and semantic search", () => {
 
   it("resumes a current building generation and skips already persisted vectors", async () => {
     const initial = await fixture(undefined, true);
-    await writeFile(join(initial.root, "resume.md"), "resume body", "utf8");
+    await writeFile(join(initial.root, "resume.md"), `${"resume evidence ".repeat(65)}\n\n${"more details ".repeat(75)}`, "utf8");
     const resource = await initial.ctx.resources.publish({ projectId: initial.project.id, owner: { kind: "main" },
       sourceRef: "resume.md", name: "Resume", description: "", type: "text/markdown" });
     await initial.ctx.content.idle();
     const provider = new MockEmbedding();
     const now = new Date().toISOString();
-    initial.ctx.storage.atomic(tx => tx.createIndexBuild({
-      build_id: "resume-build", project_id: initial.project.id, resource_id: resource.id,
-      source_asset_generation: resource.assetGeneration, status: "building", chunker_version: CHUNKER_VERSION,
-      embedding_provider: provider.id, embedding_model: provider.model, embedding_revision: provider.revision,
-      embedding_dimension: provider.dimension, document_template_version: provider.documentTemplateVersion,
-      query_template_version: provider.queryTemplateVersion, vector_encoding_version: VECTOR_ENCODING_VERSION,
-      expected_chunk_count: 2, attempt_count: 1, error_code: null, error_message: null, created_at: now, updated_at: now,
-    }, [
-      { chunk_id: "resume-build:00000000", build_id: "resume-build", ordinal: 0, text: "resume", embedding_text: "resume",
-        start_offset_utf16: 0, end_offset_utf16: 6, heading_path_json: "[]", structure: "paragraph", page_map_json: "[]",
-        embedding: encodeVector([0, 1], 2) },
-      { chunk_id: "resume-build:00000001", build_id: "resume-build", ordinal: 1, text: " body", embedding_text: " body",
-        start_offset_utf16: 6, end_offset_utf16: 11, heading_path_json: "[]", structure: "paragraph", page_map_json: "[]", embedding: null },
-    ]));
+    const chunks = initial.ctx.storage.atomic(tx => tx.listChunkSet(tx.getChunkSet({
+      project_id: initial.project.id, resource_id: resource.id, source_asset_generation: resource.assetGeneration,
+      chunker_version: CHUNKER_VERSION,
+    })!));
+    expect(chunks).toHaveLength(2);
+    initial.ctx.storage.atomic(tx => {
+      tx.createIndexBuild({
+        build_id: "resume-build", project_id: initial.project.id, resource_id: resource.id,
+        source_asset_generation: resource.assetGeneration, status: "building", chunker_version: CHUNKER_VERSION,
+        embedding_provider: provider.id, embedding_model: provider.model, embedding_revision: provider.revision,
+        embedding_dimension: provider.dimension, document_template_version: provider.documentTemplateVersion,
+        query_template_version: provider.queryTemplateVersion, vector_encoding_version: VECTOR_ENCODING_VERSION,
+        expected_chunk_count: 2, attempt_count: 1, error_code: null, error_message: null, created_at: now, updated_at: now,
+      }, chunks.map(chunk => chunk.chunk_id));
+      tx.writeChunkEmbeddings("resume-build", [{ chunkId: chunks[0]!.chunk_id, embedding: encodeVector([0, 1], 2) }]);
+    });
     await close(initial.ctx);
 
     const resumed = await createApp({ storage: { path: initial.path }, embedding: provider,
@@ -120,7 +122,7 @@ describe("Resource index lifecycle and semantic search", () => {
     contexts.push(resumed);
     await resumed.resourceIndex.idle();
     expect(provider.embedMany).toHaveBeenCalledTimes(1);
-    expect(provider.embedMany.mock.calls[0]?.[0].inputs).toEqual([" body"]);
+    expect(provider.embedMany.mock.calls[0]?.[0].inputs).toEqual([chunks[1]!.embedding_text]);
     expect(resumed.resourceIndex.status(initial.project.id, resource.id)).toMatchObject({ status: "active", buildId: "resume-build" });
   });
 
@@ -135,17 +137,21 @@ describe("Resource index lifecycle and semantic search", () => {
     await initial.ctx.content.idle();
     const provider = new MockEmbedding();
     const now = new Date().toISOString();
-    initial.ctx.storage.atomic(tx => tx.createIndexBuild({
-      build_id: "old-build", project_id: initial.project.id, resource_id: resource.id,
-      source_asset_generation: resource.assetGeneration, status, chunker_version: CHUNKER_VERSION,
-      embedding_provider: provider.id, embedding_model: provider.model, embedding_revision: provider.revision,
-      embedding_dimension: provider.dimension, document_template_version: provider.documentTemplateVersion,
-      query_template_version: provider.queryTemplateVersion, vector_encoding_version: VECTOR_ENCODING_VERSION,
-      expected_chunk_count: 1, attempt_count: 1, error_code: null, error_message: null, created_at: now, updated_at: now,
-      [version]: "old-version",
-    }, [{ chunk_id: "old-build:00000000", build_id: "old-build", ordinal: 0, text: "old chunk", embedding_text: "old chunk",
-      start_offset_utf16: 0, end_offset_utf16: 9, heading_path_json: "[]", structure: "paragraph", page_map_json: "[]",
-      embedding: encodeVector([1, 0], 2) }]));
+    initial.ctx.storage.atomic(tx => {
+      const setId = tx.getChunkSet({ project_id: initial.project.id, resource_id: resource.id,
+        source_asset_generation: resource.assetGeneration, chunker_version: CHUNKER_VERSION })!;
+      const [chunk] = tx.listChunkSet(setId);
+      tx.createIndexBuild({
+        build_id: "old-build", project_id: initial.project.id, resource_id: resource.id,
+        source_asset_generation: resource.assetGeneration, status, chunker_version: CHUNKER_VERSION,
+        embedding_provider: provider.id, embedding_model: provider.model, embedding_revision: provider.revision,
+        embedding_dimension: provider.dimension, document_template_version: provider.documentTemplateVersion,
+        query_template_version: provider.queryTemplateVersion, vector_encoding_version: VECTOR_ENCODING_VERSION,
+        expected_chunk_count: 1, attempt_count: 1, error_code: null, error_message: null, created_at: now, updated_at: now,
+        [version]: "old-version",
+      }, [chunk!.chunk_id]);
+      tx.writeChunkEmbeddings("old-build", [{ chunkId: chunk!.chunk_id, embedding: encodeVector([1, 0], 2) }]);
+    });
     await close(initial.ctx);
 
     provider.embedMany.mockImplementation(async ({ inputs }) => {

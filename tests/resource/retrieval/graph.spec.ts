@@ -3,6 +3,7 @@ import { graphSearch } from "../../../src/resource/retrieval/graph.js";
 import { fuseRanks } from "../../../src/resource/retrieval/fusion.js";
 import type { GraphSnapshot } from "../../../src/resource/graph/read.js";
 import { createResourceId } from "../../../src/brand/ids.js";
+import { CHUNKER_VERSION } from "../../../src/resource/index/chunker.js";
 import { cleanup, fixture, publish } from "../graph/fixture.js";
 
 afterEach(cleanup);
@@ -34,9 +35,10 @@ describe("Local graph retrieval", () => {
       { id: "b", name: "Bob", type: "Person", chunkIds: [] },
     ], relations: [{ source: "a", target: "b", type: "KNOWS", chunkId: chunks[0]!.id }] }));
     const resource = await publish(ctx, project.id, workspace);
-    const results = await ctx.retrieval.search({ projectId: project.id, viewer: { kind: "main" }, query: "Alice" });
-    expect(results[0]!.chunks.flatMap(chunk => chunk.paths).some(path => path.entities[1]!.name === "Bob")).toBe(true);
-    expect(results[0]!.chunks[0]!.paths[0]!.relations[0]!.evidence[0]!.resourceId).toBe(resource.id);
+    const graph = ctx.resourceGraph.read(project.id, { kind: "main" });
+    const paths = graphSearch(graph, "Alice", new Set(), 2).flatMap(hit => hit.paths);
+    const path = paths.find(candidate => candidate.entities[1]?.name === "Bob")!;
+    expect(path.relations[0]!.evidence[0]!.resourceId).toBe(resource.id);
   });
 
   it("returns a two-document two-hop path with original directed edges and current evidence", async () => {
@@ -49,27 +51,26 @@ describe("Local graph retrieval", () => {
     });
     const first = await publish(ctx, project.id, workspace, "founder.md", "Alice founded Acme.");
     const second = await publish(ctx, project.id, workspace, "funding.md", "Acme funds Lab.");
-    const request = { projectId: project.id, viewer: { kind: "main" } as const, query: "Alice", maxHops: 2 };
-    const results = await ctx.retrieval.search(request);
-    const paths = results.flatMap(hit => hit.chunks.flatMap(chunk => chunk.paths));
+    const viewer = { kind: "main" } as const;
+    const graph = ctx.resourceGraph.read(project.id, viewer);
+    const paths = graphSearch(graph, "Alice", new Set(), 2).flatMap(hit => hit.paths);
     const path = paths.find(path => path.relations.length === 2 && path.entities[0]!.name === "Alice")!;
     expect(path.entities.map(entity => entity.name)).toEqual(["Alice", "Acme", "Lab"]);
     expect(path.relations.map(edge => edge.type)).toEqual(["FOUNDED", "FUNDS"]);
     expect(path.relations.map(edge => edge.direction)).toEqual(["outgoing", "outgoing"]);
     expect(path.relations.map(edge => edge.evidence[0]!.resourceId)).toEqual([first.id, second.id]);
-    const source = results.find(result => result.resourceId === second.id)!.chunks[0]!;
-    expect(source.matches).toContain("graph");
-    expect(source.text.slice(source.startOffsetUtf16, source.endOffsetUtf16)).toBe("Acme funds Lab.");
-    expect(source.assetGeneration).toBe(second.assetGeneration);
-    const one = await ctx.retrieval.search({ ...request, maxHops: 1 });
-    expect(one.flatMap(hit => hit.chunks.flatMap(chunk => chunk.paths)).every(path => path.relations.length <= 1)).toBe(true);
-    const zero = await ctx.retrieval.search({ ...request, maxHops: 0 });
-    expect(zero.flatMap(hit => hit.chunks.flatMap(chunk => chunk.paths))).toEqual([]);
+    const evidence = path.relations[1]!.evidence[0]!;
+    const source = ctx.storage.atomic(tx => tx.getSearchChunk(project.id, evidence.chunkId, CHUNKER_VERSION));
+    expect(source).toMatchObject({ text: "Acme funds Lab.", source_asset_generation: second.assetGeneration });
+    const one = graphSearch(graph, "Alice", new Set(), 1);
+    expect(one.flatMap(hit => hit.paths).every(path => path.relations.length <= 1)).toBe(true);
+    const zero = graphSearch(graph, "Alice", new Set(), 0);
+    expect(zero.flatMap(hit => hit.paths)).toEqual([]);
 
     ctx.resources.createUserFolder(project.id, "Restricted");
     ctx.resources.organizeUserResource({ projectId: project.id, resourceId: second.id,
       expectedRevision: second.revision, folder: "Restricted" });
-    const scoped = await ctx.retrieval.search({ ...request, resourceIds: [first.id] });
+    const scoped = graphSearch(ctx.resourceGraph.read(project.id, viewer, [first.id]), "Alice", new Set(), 2);
     expect(JSON.stringify(scoped)).not.toContain(second.id);
     expect(JSON.stringify(scoped)).not.toContain('"Lab"');
   });
@@ -87,11 +88,11 @@ describe("Local graph retrieval", () => {
     ctx.resources.setAccess({ projectId: project.id, resourceId: visible.id, actor: { kind: "main" },
       expectedRevision: visible.revision, access: { kind: "public" } });
     const node = ctx.nodes.create({ projectId: project.id, objective: { title: "Reader", description: "Read", acceptanceCriteria: ["Read"] } });
-    const results = await ctx.retrieval.search({ projectId: project.id, viewer: { kind: "node", nodeId: node.node.id }, query: "Alice" });
-    expect(results.map(result => result.resourceId)).toEqual([visible.id]);
-    expect(JSON.stringify(results)).not.toContain(secret.id);
-    expect(JSON.stringify(results)).not.toContain("SECRET");
-    expect(results.flatMap(result => result.chunks.flatMap(chunk => chunk.paths))).toEqual([]);
+    const graph = ctx.resourceGraph.read(project.id, { kind: "node", nodeId: node.node.id });
+    expect(graph.entities.flatMap(entity => entity.evidence).map(evidence => evidence.resourceId)).toEqual([visible.id, visible.id]);
+    expect(JSON.stringify(graph)).not.toContain(secret.id);
+    expect(JSON.stringify(graph)).not.toContain("SECRET");
+    expect(graphSearch(graph, "Alice", new Set(), 2).flatMap(hit => hit.paths)).toEqual([]);
   });
 
   it("bounds cycles and hops, supports reverse traversal and avoids partial-name seeds", () => {

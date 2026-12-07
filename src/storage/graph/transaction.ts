@@ -32,7 +32,8 @@ export function graphTransaction(db: DatabaseSync): GraphTransaction {
     writeGraphBatch(buildId, start, end, graph) {
       const build = readBuild(buildId);
       if (build?.status !== "building" || build.next_ordinal !== start || !current(build)) return false;
-      const chunks = db.prepare("SELECT chunk_id FROM resource_chunks WHERE build_id = ? AND ordinal >= ? AND ordinal < ? ORDER BY ordinal")
+      const chunks = db.prepare(`SELECT c.chunk_id FROM resource_chunk_vectors v JOIN resource_chunks c ON c.chunk_id = v.chunk_id
+        WHERE v.build_id = ? AND c.ordinal >= ? AND c.ordinal < ? ORDER BY c.ordinal`)
         .all(build.source_build_id, start, end);
       if (end <= start || chunks.length !== end - start) return false;
       const allowed = new Set(chunks.map(chunk => chunk.chunk_id));

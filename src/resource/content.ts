@@ -41,6 +41,8 @@ export class ContentProcessor extends Service {
     if (this.shutdown.signal.aborted) return;
     this.started = true;
     this.schedule();
+    try { this.store.indexReadyChunks(); }
+    catch { this.diagnose(); }
   }
 
   notify(projectId: ProjectId, resourceId: ResourceId): void {
@@ -154,6 +156,7 @@ export class ContentProcessor extends Service {
     if (this.shutdown.signal.aborted) return;
     if (this.store.finish(row, attemptId, result)) {
       this.ctx.emit("resource/content-changed", projectId, resourceId);
+      if ("status" in result && result.status === "ready") this.store.indexLexical(projectId, resourceId);
     }
     await this.resources.recover();
   }

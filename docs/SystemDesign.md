@@ -42,9 +42,9 @@ window.desktop -> Electron preload -> IPC -> Electron main
 
 1. **会话回合。** 用户提交输入，Host 验证请求并解析会话身份，Agent Runtime 组装上下文、调用模型和工具、保存回合结果。桌面通过公开流观察过程。历史、会话快照与实时事件共同支持关闭重开后的恢复。
 2. **项目任务。** Main 围绕项目目标规划路线，Node 在自己的会话执行并提交，Main 审查后根据结论推进或返工。项目和节点状态由后端管理，桌面用快照及订阅更新视图。自动运行的调度与暂停由项目侧服务负责。
-3. **资料查找。** 导入后提取正文，为可索引内容生成片段和向量，并按配置抽取实体与关系。项目检索先限定可见资源，再结合向量候选与图谱候选，校验当前正文代次，最后按资料归并带原文位置的片段。Main / Node 调用资料工具，用户问题搜索使用 Host 的公开接口。
+3. **资料查找。** 导入后按正文代次保存片段，词法索引和向量构建各自使用同一批片段 ID。项目检索先限定可见资源，在其中计算 BM25 统计并按片段 ID 融合词法与向量候选，交付前校验当前正文代次并按资料归并。未配置 Embedding 时，混合搜索可独立使用词法索引。Main / Node 调用资料工具，用户问题搜索使用 Host 的公开接口。图谱扩展在 F13.7c 接入。
 
-当前检索链路以 [代码入口](../src/resource/retrieval.ts) 和[已交付记录](Notes/BugInvestigations.md#bugfix-bug-027-029-retrieval) 为准。BM25、重排和改造后的图谱扩展已排入 [F13.7](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)。桌面接入状态和验收按[前端待办](Plan.md#前端)记录。
+当前检索链路见[代码入口](../src/resource/retrieval.ts)与 [F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)。桌面接入状态和验收按[前端待办](Plan.md#前端)记录。
 
 ## 设计演进
 

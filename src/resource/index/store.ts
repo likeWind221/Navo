@@ -3,7 +3,7 @@ import type { EmbeddingProvider } from "../../embedding/types.js";
 import type { StorageService } from "../../storage/database.js";
 import type { ResourceChunkRecord, ResourceIndexBuildRecord } from "../../storage/indexing.js";
 import type { ResourceContentRecord } from "../../storage/content.js";
-import type { TextChunk } from "./chunker.js";
+import { currentChunkSource } from "../content/chunks.js";
 import { CHUNKER_VERSION } from "./chunker.js";
 import { decodeVector, VECTOR_ENCODING_VERSION } from "./vector.js";
 
@@ -14,17 +14,20 @@ export class ResourceIndexStore {
     return this.storage.atomic(tx => tx.listIndexBuilds(status));
   }
 
-  prepare(content: ResourceContentRecord, chunks: readonly TextChunk[], provider: EmbeddingProvider): ResourceIndexBuildRecord | undefined {
+  prepare(content: ResourceContentRecord, provider: EmbeddingProvider): ResourceIndexBuildRecord | undefined {
     return this.storage.atomic(tx => {
       const existing = tx.listIndexBuilds().find(build => build.project_id === content.project_id && build.resource_id === content.resource_id
         && (build.status === "building" || build.status === "active") && compatible(build, content, provider));
       if (existing?.status === "active") return undefined;
       if (existing !== undefined) return existing;
+      const setId = tx.getChunkSet(currentChunkSource(content));
+      if (setId === undefined) return undefined;
+      const chunks = tx.listChunkSet(setId);
       for (const build of tx.listIndexBuilds("building")) {
         if (build.project_id === content.project_id && build.resource_id === content.resource_id) tx.supersedeIndexBuild(build.build_id);
       }
       const build = buildRecord(content, chunks.length, provider);
-      tx.createIndexBuild(build, chunks.map(chunk => chunkRecord(build.build_id, chunk)));
+      tx.createIndexBuild(build, chunks.map(chunk => chunk.chunk_id));
       tx.bumpCatalogVersion(content.project_id);
       return build;
     });
@@ -114,11 +117,4 @@ function buildRecord(content: ResourceContentRecord, count: number, provider: Em
     embedding_dimension: provider.dimension, document_template_version: provider.documentTemplateVersion,
     query_template_version: provider.queryTemplateVersion, vector_encoding_version: VECTOR_ENCODING_VERSION,
     expected_chunk_count: count, attempt_count: 0, error_code: null, error_message: null, created_at: now, updated_at: now };
-}
-
-function chunkRecord(buildId: string, chunk: TextChunk): ResourceChunkRecord {
-  return { chunk_id: `${buildId}:${String(chunk.ordinal).padStart(8, "0")}`, build_id: buildId, ordinal: chunk.ordinal,
-    text: chunk.text, embedding_text: chunk.embeddingText, start_offset_utf16: chunk.startOffsetUtf16,
-    end_offset_utf16: chunk.endOffsetUtf16, heading_path_json: JSON.stringify(chunk.headingPath), structure: chunk.structure,
-    page_map_json: JSON.stringify(chunk.pages), embedding: null };
 }

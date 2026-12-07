@@ -27,11 +27,12 @@ it.each(["empty", "embedding-unconfigured", "index-stale", "index-failed"] as co
     const nodeId = createNode(w);
     if (variant === "empty") vi.spyOn(w.app.indexSearch, "search").mockResolvedValueOnce([]);
     else vi.spyOn(w.app.indexSearch, "search").mockRejectedValueOnce(new ResourceIndexError(variant, "private provider diagnostics"));
-    const report = variant === "empty" ? "No matching evidence was returned; this does not prove the library has no answer. Human input required."
+    const expectsEmpty = variant === "empty" || variant === "embedding-unconfigured";
+    const report = expectsEmpty ? "No matching evidence was returned; this does not prove the library has no answer. Human input required."
       : `Retrieval failed with ${variant}; this is not an empty search. Human input required.`;
-    w.enqueue(call("query", "search_resources", { query: "unrecorded deployment throughput" }), step(request => {
+    w.enqueue(call("query", "search_resources", { query: "unrecorded throughput" }), step(request => {
       const result = resultText(request, "query");
-      if (variant === "empty") expect(JSON.parse(result)).toEqual({ status: "empty", resources: [] });
+      if (expectsEmpty) expect(JSON.parse(result)).toEqual({ status: "empty", resources: [] });
       else {
         expect(result).toContain(variant);
         expect(result).not.toContain('"status":"empty"');

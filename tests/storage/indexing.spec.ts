@@ -1,7 +1,8 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 import { StorageService } from "../../src/storage/database.js";
-import type { ResourceIndexBuildRecord, ResourceChunkRecord } from "../../src/storage/indexing.js";
+import type { ResourceIndexBuildRecord } from "../../src/storage/indexing.js";
+import type { StoredChunk } from "../../src/storage/chunks.js";
 
 const contexts: Context[] = [];
 afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose())); });
@@ -13,14 +14,17 @@ describe("resource index storage", () => {
     await ctx.plugin(StorageService, { path: ":memory:" });
     ctx.storage.atomic(tx => tx.putResourceContent(content(1)));
     const first = build("first", 1, 1);
-    ctx.storage.atomic(tx => tx.createIndexBuild(first, [chunk("first", 0)]));
+    ctx.storage.atomic(tx => {
+      tx.insertChunkSet("set", first, [chunk(0)]);
+      tx.createIndexBuild(first, ["set:0"]);
+    });
     expect(ctx.storage.atomic(tx => tx.publishIndexBuild("first"))).toBe(false);
-    expect(ctx.storage.atomic(tx => tx.writeChunkEmbeddings("first", [{ chunkId: "first:0", embedding: new Uint8Array(8) }]))).toBe(true);
+    expect(ctx.storage.atomic(tx => tx.writeChunkEmbeddings("first", [{ chunkId: "set:0", embedding: new Uint8Array(8) }]))).toBe(true);
     expect(ctx.storage.atomic(tx => tx.publishIndexBuild("first"))).toBe(true);
 
     const second = build("second", 1, 1);
-    ctx.storage.atomic(tx => tx.createIndexBuild(second, [chunk("second", 0)]));
-    expect(ctx.storage.atomic(tx => tx.writeChunkEmbeddings("second", [{ chunkId: "second:0", embedding: new Uint8Array(8) }]))).toBe(true);
+    ctx.storage.atomic(tx => tx.createIndexBuild(second, ["set:0"]));
+    expect(ctx.storage.atomic(tx => tx.writeChunkEmbeddings("second", [{ chunkId: "set:0", embedding: new Uint8Array(8) }]))).toBe(true);
     expect(ctx.storage.atomic(tx => tx.publishIndexBuild("second"))).toBe(true);
     expect(ctx.storage.atomic(tx => tx.listIndexBuilds()).map(row => [row.build_id, row.status]))
       .toEqual([["first", "superseded"], ["second", "active"]]);
@@ -31,11 +35,14 @@ describe("resource index storage", () => {
     contexts.push(ctx);
     await ctx.plugin(StorageService, { path: ":memory:" });
     const first = build("first", 1, 2);
-    ctx.storage.atomic(tx => tx.createIndexBuild(first, [chunk("first", 0), chunk("first", 1)]));
+    ctx.storage.atomic(tx => {
+      tx.insertChunkSet("set", first, [chunk(0), chunk(1)]);
+      tx.createIndexBuild(first, ["set:0", "set:1"]);
+    });
     expect(() => ctx.storage.atomic(tx => tx.createIndexBuild(build("second", 1, 0), [])))
       .toThrow(expect.objectContaining({ code: "ERR_SQLITE_ERROR" }));
     expect(ctx.storage.atomic(tx => tx.writeChunkEmbeddings("first", [
-      { chunkId: "first:0", embedding: new Uint8Array(8) },
+      { chunkId: "set:0", embedding: new Uint8Array(8) },
       { chunkId: "missing", embedding: new Uint8Array(8) },
     ]))).toBe(false);
     expect(ctx.storage.atomic(tx => tx.listPendingChunks("first", 10))).toHaveLength(2);
@@ -56,8 +63,8 @@ function build(id: string, generation: number, count: number): ResourceIndexBuil
     error_message: null, created_at: `2026-10-23T00:00:0${id === "first" ? "0" : "1"}.000Z`, updated_at: "2026-10-23T00:00:00.000Z" };
 }
 
-function chunk(buildId: string, ordinal: number): ResourceChunkRecord {
-  return { chunk_id: `${buildId}:${ordinal}`, build_id: buildId, ordinal, text: `text ${ordinal}`, embedding_text: `text ${ordinal}`,
+function chunk(ordinal: number): StoredChunk {
+  return { chunk_id: `set:${ordinal}`, ordinal, text: `text ${ordinal}`, embedding_text: `text ${ordinal}`,
     start_offset_utf16: ordinal * 6, end_offset_utf16: ordinal * 6 + 6, heading_path_json: "[]", structure: "paragraph",
-    page_map_json: "[]", embedding: null };
+    page_map_json: "[]" };
 }

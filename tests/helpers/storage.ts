@@ -7,6 +7,15 @@ import type { Context } from "cordis";
 
 import { StorageService } from "../../src/storage/database.js";
 
+export const DROP_CHUNK_STORAGE = `
+  DROP TABLE resource_lexical_terms;
+  DROP TABLE resource_lexical_lengths;
+  DROP TABLE resource_lexical_sets;
+  DROP TABLE resource_chunk_vectors;
+  DROP TABLE resource_chunks;
+  DROP TABLE resource_chunk_sets;
+`;
+
 export const MEMORY_STORAGE = { path: ":memory:" } as const;
 
 export async function memoryStorage(ctx: Context): Promise<void> {

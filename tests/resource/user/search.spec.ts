@@ -159,14 +159,17 @@ it("bounds long Markdown headings only in the User projection", async () => {
   expect(result.results[0]?.chunks[0]?.headingPath[0]?.endsWith("...")).toBe(true);
 });
 
-it("distinguishes embedding configuration from an empty result", async () => {
+it("uses lexical retrieval without Embedding and reports genuine misses as empty", async () => {
   const { ctx, project, root } = await fixture();
   await writeFile(join(root, "search.md"), "searchable", "utf8");
   await ctx.resources.publish({ projectId: project.id, owner: { kind: "main" }, sourceRef: "search.md",
     name: "Search", description: "Search", type: "text/markdown" });
   await ctx.content.idle();
-  const unavailable = await ctx.userResources.search({ projectId: project.id, query: "search" }, new AbortController().signal);
-  expect(unavailable).toMatchObject({ status: "retrieval-unavailable", errorCode: "embedding-unconfigured", availability: { searchable: 0, unindexed: 1 } });
+  const match = await ctx.userResources.search({ projectId: project.id, query: "searchable" }, new AbortController().signal);
+  expect(parseResourceSearchResult(match)).toMatchObject({ status: "ready", errorCode: null, availability: { searchable: 1, unindexed: 0 },
+    results: [{ name: "Search", chunks: [{ matches: [], text: "searchable" }] }] });
+  const miss = await ctx.userResources.search({ projectId: project.id, query: "search" }, new AbortController().signal);
+  expect(miss).toMatchObject({ status: "no-results", errorCode: null, availability: { searchable: 1, unindexed: 0 } });
 
   const emptyProject = ctx.projects.create({ name: "Empty", goal: null });
   const empty = await ctx.userResources.search({ projectId: emptyProject.id, query: "unmatched" }, new AbortController().signal);

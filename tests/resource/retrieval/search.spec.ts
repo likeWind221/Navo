@@ -3,26 +3,45 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, close, fixture, open, adapter, publish, settle } from "../graph/fixture.js";
 import { createApp } from "../../../src/app.js";
+import { EmbeddingError } from "../../../src/embedding/errors.js";
+import { parseResourceSearchResult } from "../../../rpc/resource/search/validation.js";
 import { contexts } from "../graph/fixture.js";
 
 afterEach(cleanup);
 
 describe("Scoped hybrid retrieval", () => {
-  it("matches exact graph entity names without keyword or vector hits", async () => {
-    const { ctx, project, workspace } = await fixture(chunks => ({ entities: [
-      { id: "a", name: "Navo", type: "Project", chunkIds: [chunks[0]!.id] },
-      { id: "b", name: "知识图谱", type: "Topic", chunkIds: [chunks[0]!.id] },
-    ], relations: [] }));
-    const resource = await publish(ctx, project.id, workspace, "entities.md", "Navo uses 知识图谱.");
-    vi.spyOn(ctx.indexSearch, "search").mockResolvedValue([]);
-    const search = (query: string) => ctx.retrieval.search({ projectId: project.id, viewer: { kind: "main" }, query });
-    for (const query of ["What is NAVO?", "知识图谱如何使用？"]) {
-      const hits = await search(query);
-      expect(hits.map(hit => hit.resourceId)).toEqual([resource.id]);
-      expect(hits[0]!.chunks[0]!.matches).toEqual(["entity"]);
-    }
-    expect(await search("Navos")).toEqual([]);
-    expect(await search("nonexistent")).toEqual([]);
+  it("fuses vector and lexical candidates without reading the graph in either search entry point", async () => {
+    const { ctx, project, workspace } = await fixture(chunks => ({
+      entities: chunks.filter(chunk => chunk.text.includes("Shared evidence"))
+        .map(chunk => ({ id: "bug", name: "BUG-049", type: "Bug", chunkIds: [chunk.id] })),
+      relations: [],
+    }));
+    const shared = await publish(ctx, project.id, workspace, "shared.md", "Shared evidence on BUG-049.");
+    const exact = await publish(ctx, project.id, workspace, "exact.md", "The exact ID is BUG-049.");
+    const request = { projectId: project.id, viewer: { kind: "main" } as const, query: "BUG-049" };
+    const vectors = await ctx.indexSearch.search({ ...request, resourceIds: [shared.id] });
+    const [exactChunk] = await ctx.indexSearch.search({ ...request, resourceIds: [exact.id] });
+    vi.spyOn(ctx.indexSearch, "search").mockResolvedValue(vectors);
+    vi.spyOn(ctx.indexSearch, "searchUser").mockResolvedValue(vectors);
+    const readGraph = vi.spyOn(ctx.resourceGraph, "read");
+    const readUserGraph = vi.spyOn(ctx.resourceGraph, "readUser");
+
+    const results = await ctx.retrieval.search({ ...request, resourceIds: [shared.id, exact.id] });
+    expect(results.map(result => result.resourceId)).toEqual([shared.id, exact.id]);
+    expect(results[0]!.chunks).toMatchObject([{ chunkId: vectors[0]!.chunkId, matches: ["vector", "bm25"], paths: [] }]);
+    expect(results[1]!.chunks).toMatchObject([{ chunkId: exactChunk!.chunkId, matches: ["bm25"], paths: [] }]);
+
+    const vectorOnly = await ctx.retrieval.search({ ...request, mode: "vector" });
+    expect(vectorOnly.map(result => result.resourceId)).toEqual([shared.id]);
+
+    const user = await ctx.userResources.search({ projectId: project.id, query: request.query, limit: 10 },
+      new AbortController().signal);
+    expect(parseResourceSearchResult(user).results).toMatchObject([
+      { resourceId: shared.id, chunks: [{ matches: ["vector"] }] },
+      { resourceId: exact.id, chunks: [{ matches: [], text: "The exact ID is BUG-049." }] },
+    ]);
+    expect(readGraph).not.toHaveBeenCalled();
+    expect(readUserGraph).not.toHaveBeenCalled();
   });
 
   it("groups repeated matching chunks by Resource and honors descendant folders and explicit Resource scope", async () => {
@@ -47,21 +66,21 @@ describe("Scoped hybrid retrieval", () => {
     expect(await ctx.retrieval.search({ ...request, folder: "Paper" })).toEqual([]);
   });
 
-  it("keeps vector and graph results independent of private and other-project corpora", async () => {
+  it("keeps retrieval results independent of private and other-project corpora", async () => {
     const { ctx, project, workspace, root } = await fixture();
     const node = ctx.nodes.create({ projectId: project.id, objective: { title: "Reader", description: "Read", acceptanceCriteria: ["Read"] } });
     const shared = await publish(ctx, project.id, workspace, "shared.md", "apple evidence");
     ctx.resources.setAccess({ projectId: project.id, resourceId: shared.id, actor: { kind: "main" },
       expectedRevision: shared.revision, access: { kind: "public" } });
-    const request = { projectId: project.id, viewer: { kind: "node", nodeId: node.node.id } as const, query: "apple", mode: "vector" as const };
+    const request = { projectId: project.id, viewer: { kind: "node", nodeId: node.node.id } as const, query: "apple" };
     const before = await ctx.retrieval.search(request);
+    expect(before[0]?.chunks[0]?.matches).toEqual(["vector", "bm25"]);
     await publish(ctx, project.id, workspace, "secret.md", "apple apple secret evidence");
     const other = ctx.projects.create({ name: "Other", goal: null });
     await mkdir(join(root, "other"));
     await ctx.projectWorkspaces.create(other.id, join(root, "other"));
     await publish(ctx, other.id, join(root, "other"), "foreign.md", "apple secret foreign");
     expect(await ctx.retrieval.search(request)).toEqual(before);
-    expect(JSON.stringify(await ctx.retrieval.search({ ...request, mode: "hybrid" }))).not.toContain("secret");
   });
 
   it("returns current evidence after a replacement while vector retrieval was pending, and excludes deleted sources", async () => {
@@ -122,23 +141,37 @@ describe("Scoped hybrid retrieval", () => {
   it("retrieves the same evidence from persisted chunks after reopening", async () => {
     const { ctx, project, workspace, path } = await fixture(undefined, { persistent: true });
     await publish(ctx, project.id, workspace, "persist.md", "persistent apple evidence");
-    const request = { projectId: project.id, viewer: { kind: "main" } as const, query: "apple", mode: "vector" as const };
+    const request = { projectId: project.id, viewer: { kind: "main" } as const, query: "apple" };
     const before = await ctx.retrieval.search(request);
+    expect(before[0]?.chunks[0]?.matches).toEqual(["vector", "bm25"]);
     await close(ctx);
     const reopened = await open(path, adapter());
     await settle(reopened);
     expect(await reopened.retrieval.search(request)).toEqual(before);
   });
 
-  it("requires the embedding provider for both supported modes", async () => {
+  it("recalls lexical evidence without Embedding while keeping vector-only mode strict", async () => {
     const { ctx, project, workspace, path } = await fixture(undefined, { persistent: true });
     await publish(ctx, project.id, workspace, "persist.md", "persistent apple evidence");
     await close(ctx);
     const reopened = await createApp({ storage: { path }, node: { session: { model: { provider: "mock", model: "test" } } } });
     contexts.push(reopened);
     const request = { projectId: project.id, viewer: { kind: "main" } as const, query: "apple" };
-    await expect(reopened.retrieval.search(request)).rejects.toMatchObject({ code: "embedding-unconfigured" });
+    await expect(reopened.retrieval.search(request)).resolves.toMatchObject([
+      { chunks: [{ matches: ["bm25"], text: "persistent apple evidence" }] },
+    ]);
     await expect(reopened.retrieval.search({ ...request, mode: "vector" })).rejects.toMatchObject({ code: "embedding-unconfigured" });
+  });
+
+  it("returns lexical evidence during an Embedding outage and reports the error when no evidence matched", async () => {
+    const { ctx, project, workspace } = await fixture();
+    await publish(ctx, project.id, workspace, "report.md", "搜索 ＢＵＧ-049");
+    const outage = new EmbeddingError("request-failed", "Unavailable");
+    vi.spyOn(ctx.indexSearch, "search").mockRejectedValue(outage);
+    const request = { projectId: project.id, viewer: { kind: "main" } as const, query: "搜索 BUG-049" };
+    await expect(ctx.retrieval.search(request)).resolves.toMatchObject([{ chunks: [{ matches: ["bm25"] }] }]);
+    await expect(ctx.retrieval.search({ ...request, query: "unmatched" })).rejects.toBe(outage);
+    await expect(ctx.retrieval.search({ ...request, mode: "vector" })).rejects.toBe(outage);
   });
 
   it("selects a global Chunk budget before grouping and preserves ranks across Resources", async () => {
@@ -172,7 +205,7 @@ describe("Scoped hybrid retrieval", () => {
     expect((await ctx.retrieval.search({ ...request, topK: 1 })).flatMap(group => group.chunks)).toHaveLength(1);
   });
 
-  it.each([{ query: " " }, { query: "x".repeat(4097) }, { topK: 0 }, { maxHops: 3 }, { vectorTopK: 0 }, { vectorTopK: 101 }, { mode: "keyword" as never }])("rejects invalid query options %j", async options => {
+  it.each([{ query: " " }, { query: "x".repeat(4097) }, { topK: 0 }, { vectorTopK: 0 }, { vectorTopK: 101 }, { mode: "keyword" as never }])("rejects invalid query options %j", async options => {
     const { ctx, project } = await fixture();
     await expect(ctx.retrieval.search({ projectId: project.id, viewer: { kind: "main" }, query: "Alice", ...options }))
       .rejects.toMatchObject({ code: "invalid-query" });

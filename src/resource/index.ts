@@ -4,7 +4,7 @@ import { EmbeddingError } from "../embedding/errors.js";
 import { createProjectId, createResourceId, type ProjectId, type ResourceId } from "../brand/ids.js";
 import type { ResourceContentRecord } from "../storage/content.js";
 import type { ResourceIndexBuildRecord } from "../storage/indexing.js";
-import { CHUNKER_VERSION, chunkText } from "./index/chunker.js";
+import { CHUNKER_VERSION } from "./index/chunker.js";
 import { compatible, ResourceIndexStore } from "./index/store.js";
 import { encodeVector, VECTOR_ENCODING_VERSION } from "./index/vector.js";
 
@@ -127,18 +127,17 @@ export class ResourceIndexProcessor extends Service {
     for (const build of this.store.recoverable(provider)) {
       const content = this.current(build);
       if (content === undefined) this.store.supersede(build.build_id);
-      else if (!this.isBlocked(build.project_id, build.resource_id, build.source_asset_generation)) await this.run(build, content);
+      else if (!this.isBlocked(build.project_id, build.resource_id, build.source_asset_generation)) await this.run(build);
     }
-    while (!this.shutdown.signal.aborted) {
-      const content = this.ctx.storage.atomic(tx => tx.listResourceContent()).find(row => row.status === "ready"
-        && !this.isBlocked(row.project_id, row.resource_id, row.source_asset_generation) && this.needsBuild(row, provider));
-      if (content === undefined) return;
+    const rows = this.ctx.storage.atomic(tx => tx.listResourceContent());
+    for (const content of rows) {
+      if (this.shutdown.signal.aborted) return;
+      if (content.status !== "ready" || this.isBlocked(content.project_id, content.resource_id, content.source_asset_generation)
+        || !this.needsBuild(content, provider)) continue;
       const resource = this.ctx.resources.get(createProjectId(content.project_id), createResourceId(content.resource_id));
-      if (resource?.assetGeneration !== content.source_asset_generation || content.body === null) continue;
-      const pageMap = parsePageMap(content.page_map_json);
-      const chunks = chunkText({ text: content.body, type: resource.type, pageMap });
-      const build = this.store.prepare(content, chunks, provider);
-      if (build !== undefined) await this.run(build, content);
+      if (resource?.assetGeneration !== content.source_asset_generation) continue;
+      const build = this.store.prepare(content, provider);
+      if (build !== undefined) await this.run(build);
     }
   }
 
@@ -148,7 +147,7 @@ export class ResourceIndexProcessor extends Service {
       && compatible(build, content, provider));
   }
 
-  private async run(build: ResourceIndexBuildRecord, content: ResourceContentRecord): Promise<void> {
+  private async run(build: ResourceIndexBuildRecord): Promise<void> {
     const provider = this.provider!;
     const controller = new AbortController();
     this.active = { build, controller };
@@ -201,13 +200,6 @@ export class ResourceIndexProcessor extends Service {
 }
 
 function identity(projectId: string, resourceId: string): string { return JSON.stringify([projectId, resourceId]); }
-function parsePageMap(value: string | null): readonly { readonly page: number; readonly start: number; readonly end: number }[] {
-  if (value === null) return [];
-  const parsed: unknown = JSON.parse(value);
-  if (!Array.isArray(parsed) || parsed.some(page => typeof page !== "object" || page === null || !("page" in page) || !("start" in page) || !("end" in page)
-    || !Number.isSafeInteger(page.page) || !Number.isSafeInteger(page.start) || !Number.isSafeInteger(page.end))) throw new Error("Stored page map is invalid.");
-  return parsed as readonly { readonly page: number; readonly start: number; readonly end: number }[];
-}
 
 declare module "cordis" {
   interface Context { resourceIndex: ResourceIndexProcessor }

@@ -29,10 +29,7 @@ describe("Resource discovery integration", () => {
     const result = await callResourceTool(ctx, node.sessionId, "search_resources", { query: "Alice" });
     expect(resourceArtifact(result)).toMatchObject({ status: "found", resources: [{ resource_id: visible.id,
       snippets: [expect.objectContaining({ text: expect.stringContaining("Alice"), headingPath: ["Evidence"],
-        matches: expect.arrayContaining(["vector", "entity", "graph"]),
-        paths: expect.arrayContaining([expect.objectContaining({ relations: [expect.objectContaining({
-          evidence: [expect.objectContaining({ resourceId: visible.id })],
-        })] })]),
+        matches: ["vector", "bm25"], paths: [],
       })] }] });
     for (const value of [secret.id, "SecretName", "SECRET_EDGE"]) {
       expect(resourceResultText(result)).not.toContain(value);
@@ -49,7 +46,7 @@ describe("Resource discovery integration", () => {
     expect(ctx.resources.get(project.id, secret.id)).toMatchObject({ name: "secret.md", access: { kind: "private" }, revision: 1 });
   });
 
-  it("applies folder scope to results and paths, excludes other Projects, and rechecks a revoked grant", async () => {
+  it("scopes results by folder and Project and rechecks a revoked grant", async () => {
     const { ctx, project, workspace, root } = await fixture();
     const first = await publish(ctx, project.id, workspace, "first.md");
     const second = await publish(ctx, project.id, workspace, "second.md");
@@ -81,15 +78,15 @@ describe("Resource discovery integration", () => {
       .toEqual({ status: "empty", resources: [] });
   });
 
-  it("reports a real missing Embedding configuration as failure, and a zero-visible scope as empty", async () => {
+  it("searches indexed terms without Embedding and keeps a zero-visible scope empty", async () => {
     const { ctx, project, workspace, path } = await fixture(undefined, { persistent: true });
     await publish(ctx, project.id, workspace);
     const node = bindResourceNode(ctx, project.id);
     await close(ctx);
     const app = await createApp({ storage: { path }, node: { session: { model: { provider: "mock", model: "test" } } } });
     contexts.push(app);
-    expect(await callResourceTool(app, project.mainSessionId, "search_resources", { query: "Alice" }))
-      .toMatchObject({ kind: "failure", failure: { modelMessage: "Resource search failed (embedding-unconfigured)." } });
+    expect(resourceArtifact(await callResourceTool(app, project.mainSessionId, "search_resources", { query: "Alice" })))
+      .toMatchObject({ status: "found", resources: [{ snippets: [{ matches: ["bm25"] }] }] });
     expect(resourceArtifact(await callResourceTool(app, node.sessionId, "search_resources", { query: "Alice" })))
       .toEqual({ status: "empty", resources: [] });
   });

@@ -7,11 +7,14 @@ import { RESOURCE_CONTENT_SCHEMA } from "./content.js";
 import { FILE_OPERATIONS_SCHEMA } from "./operations.js";
 import { StorageError } from "./errors.js";
 import { LIBRARY_FOLDERS_SCHEMA } from "./folders.js";
-import { RESOURCE_INDEX_SCHEMA } from "./indexing.js";
+import { LEGACY_CHUNK_SCHEMA, RESOURCE_INDEX_BUILD_SCHEMA } from "./indexing.js";
+import { CHUNK_SET_SCHEMA, CHUNK_TABLE_SCHEMA, CHUNK_VECTOR_SCHEMA } from "./chunks.js";
+import { LEXICAL_SCHEMA } from "./lexical.js";
+import { migrateChunkStorage } from "./chunks/migration.js";
 import { RESOURCE_CATALOG_SCHEMA } from "./catalog.js";
 import { ORDINARY_SESSION_SCHEMA } from "./ordinary.js";
 
-export const STORAGE_SCHEMA_VERSION = 9;
+export const STORAGE_SCHEMA_VERSION = 10;
 export const STORAGE_APPLICATION_ID = 0x4e41564f;
 
 export const EVENT_HISTORY_QUERY =
@@ -33,7 +36,11 @@ const SCHEMA = `${EVENTS_SCHEMA}
 ${FILE_OPERATIONS_SCHEMA}
 ${RESOURCE_CONTENT_SCHEMA}
 ${LIBRARY_FOLDERS_SCHEMA}
-${RESOURCE_INDEX_SCHEMA}
+${RESOURCE_INDEX_BUILD_SCHEMA}
+${CHUNK_SET_SCHEMA}
+${CHUNK_TABLE_SCHEMA}
+${CHUNK_VECTOR_SCHEMA}
+${LEXICAL_SCHEMA}
 ${GRAPH_SCHEMA}
 ${RESOURCE_CATALOG_SCHEMA}
 ${ORDINARY_SESSION_SCHEMA}
@@ -72,6 +79,9 @@ function configureDatabase(db: DatabaseSync, path: string): void {
     throw new StorageError("storage-unavailable", `Navo database at "${path}" could not enable WAL.`);
   }
   db.exec("PRAGMA synchronous = FULL");
+  const originalVersion = Number(pragma(db, "user_version", "user_version"));
+  const migratingChunks = originalVersion >= 1 && originalVersion < 10;
+  if (migratingChunks) db.exec("PRAGMA foreign_keys = OFF");
   db.exec("BEGIN IMMEDIATE");
   try {
     const version = pragma(db, "user_version", "user_version");
@@ -84,10 +94,12 @@ function configureDatabase(db: DatabaseSync, path: string): void {
         throw unsupported(path, "has an unversioned schema or a foreign application id");
       }
       db.exec(SCHEMA);
-    } else if (![1, 2, 3, 4, 5, 6, 7, 8, STORAGE_SCHEMA_VERSION].includes(Number(version)) || applicationId !== STORAGE_APPLICATION_ID) {
+    } else if (![1, 2, 3, 4, 5, 6, 7, 8, 9, STORAGE_SCHEMA_VERSION].includes(Number(version)) || applicationId !== STORAGE_APPLICATION_ID) {
       throw unsupported(path, `has schema ${String(version)} / application id ${String(applicationId)}`);
     } else {
       const requiredTables = [...REQUIRED_TABLES, ...(Number(version) >= 3 ? ["resource_file_operations"] : []), ...(Number(version) >= 4 ? ["resource_content"] : []), ...(Number(version) >= 5 ? ["library_folders"] : []), ...(Number(version) >= 6 ? ["resource_index_builds", "resource_chunks"] : []), ...(Number(version) >= 7 ? ["graph_builds", "graph_entities", "graph_relations", "graph_evidence"] : []), ...(Number(version) >= 8 ? ["resource_catalog_versions"] : []), ...(Number(version) >= 9 ? ["ordinary_sessions"] : [])];
+      if (Number(version) >= 10) requiredTables.push("resource_chunk_sets", "resource_chunk_vectors", "resource_lexical_sets",
+        "resource_lexical_lengths", "resource_lexical_terms");
       const tables = db.prepare(
         `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN (${requiredTables.map(() => "?").join(", ")})`,
       ).all(...requiredTables);
@@ -107,15 +119,23 @@ function configureDatabase(db: DatabaseSync, path: string): void {
       }
       if (Number(version) < 4) db.exec(`${RESOURCE_CONTENT_SCHEMA} PRAGMA user_version = 4;`);
       if (Number(version) < 5) db.exec(`${LIBRARY_FOLDERS_SCHEMA} PRAGMA user_version = 5;`);
-      if (Number(version) < 6) db.exec(`${RESOURCE_INDEX_SCHEMA} PRAGMA user_version = 6;`);
+      if (Number(version) < 6) db.exec(`${RESOURCE_INDEX_BUILD_SCHEMA}${LEGACY_CHUNK_SCHEMA} PRAGMA user_version = 6;`);
       if (Number(version) < 7) db.exec(`${GRAPH_SCHEMA} PRAGMA user_version = 7;`);
       if (Number(version) < 8) db.exec(`${RESOURCE_CATALOG_SCHEMA} PRAGMA user_version = 8;`);
       if (Number(version) < 9) db.exec(`${ORDINARY_SESSION_SCHEMA} PRAGMA user_version = 9;`);
+      if (Number(version) < 10) {
+        migrateChunkStorage(db);
+        if (db.prepare("PRAGMA foreign_key_check").get() !== undefined) {
+          throw unsupported(path, "has invalid references after migrating Chunk storage");
+        }
+      }
     }
     db.exec("COMMIT");
   } catch (error: unknown) {
     if (db.isTransaction) db.exec("ROLLBACK");
     throw error;
+  } finally {
+    if (migratingChunks) db.exec("PRAGMA foreign_keys = ON");
   }
 }
 
