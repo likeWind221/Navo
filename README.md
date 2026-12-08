@@ -10,17 +10,19 @@ Navo Discover 是本地优先的个性化内容发现与知识管理助手。它
 
 ### 运行当前演示
 
-需要 Node.js 24 或更新版本与 pnpm 10。在仓库根目录安装依赖，再选择 Web 或 Electron 启动。
+需要 Node.js 24 或更新版本与 pnpm 10.33。在仓库根目录安装本机应用的两个模块，再选择 Web 或 Electron 启动。
 
 ```sh
-pnpm install
-pnpm -C frontend install
+pnpm -C Discover install --frozen-lockfile
+pnpm -C Frontend install --frozen-lockfile
 pnpm web
 # Electron
-pnpm -C frontend dev
+pnpm -C Frontend dev
 ```
 
 当前主页使用固定的小红书示例笔记，可按关键词筛选、预览条目并切换缓存示例。真实账号授权、来源查询与本地持久化缓存见 [F1 待办](docs/Plan.md#f1-discover-feed)。
+
+构建后可用 `pnpm web --built` 启动静态 Web，或用 `pnpm -C Frontend preview` 启动 Electron 预览。构建命令为 `pnpm -C Frontend build`，本机应用只依赖 Discover 与 Frontend。
 
 ### 开发文档
 
@@ -34,6 +36,6 @@ Navo Discover is a local-first assistant for personalized content discovery and 
 
 The first release targets Xiaohongshu for on-demand account authorization, note search, local deduplication, and offline browsing of cached items. Interest settings, rule-based recommendations, saving, and feedback round out the initial Feed. Douyin is the next priority, with scope subject to authorization and query capabilities. The initial Feed requires neither a Navo account nor a model API key. Optional cloud sync is planned for a later phase.
 
-Use Node.js 24 or later and pnpm 10. After installing dependencies as shown above, run `pnpm web` or `pnpm -C frontend dev` from the repository root. The current demo filters and previews bundled Xiaohongshu examples and shows a sample cache view. See the [F1 plan](docs/Plan.md#f1-discover-feed) for the live integration and persistent cache.
+Use Node.js 24 or later and pnpm 10.33. After installing dependencies as shown above, run `pnpm web` or `pnpm -C Frontend dev` from the repository root. The current demo filters and previews bundled Xiaohongshu examples and shows a sample cache view. See the [F1 plan](docs/Plan.md#f1-discover-feed) for the live integration and persistent cache.
 
 Branch from `dev` and target `dev` in development PRs. See the [documentation index](docs/README.md) for current docs and the Research Workspace and Agent framework history.

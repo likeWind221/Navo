@@ -1,0 +1,50 @@
+{
+  "name": "navo-discover",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local Navo Discover Host and domain services.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "node --import tsx src/host/main.ts",
+    "demo": "tsx scripts/demo.ts",
+    "chatgpt": "tsx scripts/chatgpt.ts",
+    "host": "node --import tsx src/host/main.ts",
+    "host:http": "node --import tsx src/host/main.ts",
+    "host:mock": "node --import tsx scripts/host/mock.ts",
+    "web": "node --import tsx scripts/web/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:real": "tsx scripts/real.ts"
+  },
+  "dependencies": {
+    "@joplin/turndown-plugin-gfm": "1.0.67",
+    "@modelcontextprotocol/client": "2.4.0",
+    "cordis": "4.0.0-rc.9",
+    "fastify": "5.12.8",
+    "ipaddr.js": "2.5.0",
+    "jose": "6.2.12",
+    "pdfjs-dist": "6.4.299",
+    "proper-lockfile": "4.1.2",
+    "turndown": "7.2.4",
+    "undici": "8.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "@types/proper-lockfile": "4.1.4",
+    "@types/turndown": "5.0.6",
+    "tsx": "4.23.12",
+    "typescript": "7.0.2",
+    "vitest": "4.1.11"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

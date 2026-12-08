@@ -34,6 +34,23 @@ jobs:
       - name: Report documentation-only changes
         if: steps.changes.outputs.docs_only == 'true'
         run: Write-Output 'Documentation-only changes; code checks were not run.'
+      - name: Verify module directory casing
+        if: steps.changes.outputs.docs_only != 'true'
+        shell: pwsh
+        run: |
+          $paths = @(git ls-files)
+          foreach ($module in 'Discover', 'Frontend', 'Cloud') {
+            if ($paths -cnotcontains "$module/package.json") {
+              throw "Missing case-sensitive Git path $module/package.json"
+            }
+          }
+          if ($paths -cmatch '^(frontend|Frontend-case-tmp)/') {
+            throw 'Found an obsolete Frontend directory in Git.'
+          }
+          $directories = @(Get-ChildItem -Directory -Name)
+          if ($directories -cnotcontains 'Frontend') {
+            throw 'Windows checkout did not create the exact Frontend directory.'
+          }
       - uses: pnpm/action-setup@v4
         if: steps.changes.outputs.docs_only != 'true'
       - uses: actions/setup-node@v4
@@ -42,29 +59,41 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: |
-            pnpm-lock.yaml
-            frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-        if: steps.changes.outputs.docs_only != 'true'
-      - run: pnpm -C frontend install --frozen-lockfile
-        if: steps.changes.outputs.docs_only != 'true'
-      - run: pnpm typecheck
-        if: steps.changes.outputs.docs_only != 'true'
-      - name: Verify shared workspace
+            Discover/pnpm-lock.yaml
+            Frontend/pnpm-lock.yaml
+            Cloud/pnpm-lock.yaml
+      - name: Install module dependencies
         if: steps.changes.outputs.docs_only != 'true'
         run: |
-          pnpm -C frontend typecheck
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          pnpm -C frontend test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          pnpm -C frontend build
-      - name: Run normal tests
-        run: node scripts/ci/retry.mjs --maxWorkers=4
+          foreach ($module in 'Discover', 'Frontend', 'Cloud') {
+            pnpm -C $module install --frozen-lockfile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Verify Discover build and types
         if: steps.changes.outputs.docs_only != 'true'
+        working-directory: Discover
+        run: |
+          pnpm typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm build
+      - name: Verify Frontend and Cloud
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          foreach ($module in 'Frontend', 'Cloud') {
+            foreach ($check in 'typecheck', 'test', 'build') {
+              pnpm -C $module $check
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+      - name: Run normal Discover tests
+        if: steps.changes.outputs.docs_only != 'true'
+        working-directory: Discover
+        run: node scripts/ci/retry.mjs --maxWorkers=4
         env:
           NAVO_TEST_MODE: normal
-      - name: Run crash recovery tests
-        run: node scripts/ci/retry.mjs tests/host/process.spec.ts --maxWorkers=1
+      - name: Run Discover crash recovery tests
         if: steps.changes.outputs.docs_only != 'true'
+        working-directory: Discover
+        run: node scripts/ci/retry.mjs tests/host/process.spec.ts --maxWorkers=1
         env:
           NAVO_TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && 'crash-full' || 'crash-pr' }}

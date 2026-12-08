@@ -4,11 +4,19 @@
 
 ## 当前系统
 
-当前 React 应用的默认入口是 Discover 示例页。Web 与 Electron 的启动链路沿用本机 Fastify Host。示例页在 Renderer 中筛选固定的小红书数据，展示笔记详情、搜索空状态和缓存示例。真实平台授权、查询及本地 Feed 持久化属于 [F1](Plan.md#f1-discover-feed)。
+当前 React 应用的默认入口是 Discover 示例页。Web 与 Electron 由 Discover 的本机 Fastify Host 提供页面和 API。示例页在 Renderer 中筛选固定的小红书数据，展示笔记详情、搜索空状态和缓存示例。真实平台授权、查询及本地 Feed 持久化属于 [F1](Plan.md#f1-discover-feed)。
 
 ```text
-Web / Electron -> React App -> Discover -> bundled Xiaohongshu examples
+Web command / Electron -> Discover Host -> Frontend React -> bundled Xiaohongshu examples
 ```
+
+### 模块与启动路径
+
+- `Discover/` 管理 Node.js Host 进程、本机存储、后端脚本和验证。组合入口在同一个回环地址提供页面和 API。Host 将运行中实例发布到 `NAVO_HOME/workspace.json`，探测时校对实例标识。兼容已有的 `NAVO_HOME` 查询、数据库及实例发现格式。见 [启动入口](../Discover/scripts/web/main.ts)。
+- `Frontend/` 提供 Vite 开发资源、Electron 构建的 `out/renderer` 和窗口。开发资源由 Frontend 的 Vite 适配器挂载到同一个 HTTP server，构建资源由 Host 静态分发。Electron 用外部 Node 调用 Discover 的 CLI，收到地址后打开窗口。退出时，只有自行启动的 Host 收到携带启动密钥的关闭请求。见 [页面适配](../Frontend/scripts/web/vite.ts)与[桌面启动](../Frontend/electron/host/window.ts)。
+- `Cloud/` 提供独立的包、构建和验证入口。本机启动链仅使用 Discover 与 Frontend。见 [Cloud 包](../Cloud/package.json)。
+
+`Discover/shared/` 保存既有 HTTP 类型、校验与客户端，以及本机启动所需的公开参数、地址和控制端点。根包转发旧的本机开发命令，各模块独立安装和验证。
 
 ### 现存 Research Workspace 运行链路
 
@@ -44,11 +52,11 @@ Browser / Electron window
 2. **项目任务。** Main 围绕项目目标规划路线，Node 在自己的会话执行并提交，Main 审查后根据结论推进或返工。项目和节点状态由后端管理，共用界面用快照及订阅更新视图。Node 通过运行 ID 查询快照、按序号补读事件及显式取消。自动运行的调度与暂停由项目侧服务负责。
 3. **资料查找。** 导入后按正文代次保存片段，词法索引和向量构建各自使用同一批片段 ID。项目检索先限定可见资源，在其中计算 BM25 统计并按片段 ID 融合词法与向量候选，交付前校验当前正文代次并按资料归并。未配置 Embedding 时，混合搜索可独立使用词法索引。Main / Node 调用资料工具，用户问题搜索使用 Host 的公开接口。图谱扩展在 F13.7c 接入。
 
-检索入口和旧工作区的桌面交付记录见 [检索实现](../src/resource/retrieval.ts)、[F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)和[历史前端计划](Notes/PlanningHistory.md#frontend-plan)。
+检索入口和旧工作区的桌面交付记录见 [检索实现](../Discover/src/resource/retrieval.ts)、[F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)和[历史前端计划](Notes/PlanningHistory.md#frontend-plan)。
 
 ## 目标架构
 
-[重构计划](Plan.md#navo-discover-重构) 将仓库拆为三个可独立构建、类型检查和测试的模块。Web 与 Electron 共用 React 页面，通过公开 HTTP 契约调用本机 Discover。首版内容发现由 Frontend 与 Discover 完成。
+首版由 Frontend 与 Discover 完成来源查询和本机内容处理。模块在首版及后续同步阶段的职责如下。
 
 ```text
 Frontend -> local HTTP -> Discover -> authorized content sources
