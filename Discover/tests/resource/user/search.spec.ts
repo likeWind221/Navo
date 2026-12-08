@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { createApp } from "../../../src/app.js";
 import { createResourceId } from "../../../src/brand/index.js";
 import type { EmbeddingProvider } from "../../../src/embedding/types.js";
@@ -14,7 +14,7 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 

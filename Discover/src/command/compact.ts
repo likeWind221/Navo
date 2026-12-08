@@ -1,26 +1,22 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
-import { createGenerateRequest } from "../agent/request.js";
+import { createGenerateRequest } from "../Agent/request.js";
 import type { SessionId } from "../brand/index.js";
 import { resolveContextBudget } from "../context/budget.js";
 import { compactSession } from "../context/compaction/compact.js";
 import { measureContext } from "../context/meter.js";
 import { CommandError } from "./errors.js";
 
-export class CompactCommand extends Service {
-  static inject = ["commands", "agentRuntime", "sessions", "sessionContexts", "tools", "llm"];
-
-  constructor(ctx: Context) {
-    super(ctx, "compactCommand");
-    this.ctx.effect(() => this.ctx.commands.register({
+export class CompactCommand {
+  constructor(private readonly ctx: Context) {
+    ctx.own(ctx.commands.register({
       name: "compact",
       mode: "queued",
       parseArgs: args => {
         if (args.trim() !== "") throw new CommandError("invalid-args", "compact does not accept arguments.");
       },
       execute: ({ sessionId, signal }) => this.compact(sessionId, signal),
-    }), "compact.command");
+    }));
   }
 
   private async compact(sessionId: SessionId, signal: AbortSignal): Promise<string> {

@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { describe, expect, it } from "vitest";
 
 import { createMessageId, createSessionId, createStepId, createToolCallId, createTurnId } from "../../src/brand/index.js";
@@ -63,7 +63,7 @@ describe("context compaction selection", () => {
 describe("Session compaction checkpoint", () => {
   it("replays the checkpoint surface while retaining the original event log", async () => {
     const ctx = new Context();
-    await ctx.plugin(SessionStore);
+    ctx.sessions = new SessionStore(ctx);
     const sessionId = createSessionId("checkpoint-session");
     const turnId = createTurnId("turn-1");
     const stepId = createStepId("step-1");
@@ -100,16 +100,16 @@ describe("Session compaction checkpoint", () => {
     const events = ctx.sessions.getEvents(sessionId);
     expect(events.some(event => event.type === "user-message" && event.data.message.id === originalUserId)).toBe(true);
     const recovery = new Context();
-    await recovery.plugin(SessionStore);
+    recovery.sessions = new SessionStore(recovery);
     recovery.sessions.restore(sessionId, events);
     expect(recovery.sessions.deriveMessages(sessionId).map(item => item.id))
       .toEqual([checkpoint.id, tailMessageId]);
-    await Promise.all([ctx.fiber.dispose(), recovery.fiber.dispose()]);
+    await Promise.all([ctx.close(), recovery.close()]);
   });
 
   it("rejects a stale selection if the surface changes during summarization", async () => {
     const ctx = new Context();
-    await ctx.plugin(SessionStore);
+    ctx.sessions = new SessionStore(ctx);
     const sessionId = createSessionId("stale-checkpoint-session");
     const turnId = createTurnId("turn-stale");
     const first = ctx.sessions.append({
@@ -134,6 +134,6 @@ describe("Session compaction checkpoint", () => {
       data: { turnId, compactionId: "compact-stale", message: { id: createMessageId("stale-checkpoint"), role: "user", content: [{ type: "text", text: "summary" }] },
         coveredStart: first.sequence, coveredEnd: second.sequence, summaryVersion: 1 },
     }, snapshot, first.sequence, second.sequence)).toThrow("context-compaction-stale-selection");
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
 });

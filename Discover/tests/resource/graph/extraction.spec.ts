@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createToolCallId } from "../../../src/brand/index.js";
 import { LLMService } from "../../../src/llm/index.js";
@@ -7,9 +7,9 @@ import type { ResourceChunkRecord } from "../../../src/storage/resource/indexing
 import { adapter, config, facts } from "./fixture.js";
 
 const contexts: Context[] = [];
-afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose())); });
+afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.close())); });
 
-async function context() { const ctx = new Context(); contexts.push(ctx); await ctx.plugin(LLMService); return ctx; }
+async function context() { const ctx = new Context(); contexts.push(ctx); ctx.llm = new LLMService(); return ctx; }
 function chunk(ordinal: number, text = "Alice knows Bob"): ResourceChunkRecord {
   return { chunk_id: `c${ordinal}`, build_id: "i1", ordinal, text, embedding_text: text, start_offset_utf16: 0,
     end_offset_utf16: text.length, heading_path_json: "[]", structure: "paragraph", page_map_json: "[]", embedding: null };

@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { join } from "node:path";
 import { createApp } from "../../../src/app.js";
 import { createToolCallId } from "../../../src/brand/index.js";
-import { createHttpHost } from "../../../src/host/http/server.js";
+import { createHttpHost } from "../../../src/server.js";
 import { SUBMIT_COMPLETION_TOOL_NAME } from "../../../src/tools/builtins/node/submit.js";
 import { modelResponse } from "../../helpers/runtime.js";
 import { host, seedRoadmap, workspace } from "./helpers.js";
@@ -129,7 +129,7 @@ it("recovers persisted terminal runs and marks abandoned work as interrupted", a
       }
       return nodes;
     } finally {
-      await ctx.fiber.dispose();
+      await ctx.close();
     }
   })();
   const restored = await createApp(config);
@@ -140,6 +140,6 @@ it("recovers persisted terminal runs and marks abandoned work as interrupted", a
     expect(await read(second)).toMatchObject({ status: "completed", sequence: 3, output: "Saved output" });
   } finally {
     await server.close();
-    await restored.fiber.dispose();
+    await restored.close();
   }
 });

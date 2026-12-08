@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createEventId, createMessageId, createSessionId, createTurnId } from "../../src/brand/index.js";
@@ -7,7 +7,7 @@ import { SessionStore } from "../../src/session/index.js";
 
 const id = createSessionId("history");
 const ctx = new Context();
-await ctx.plugin(SessionStore);
+ctx.sessions = new SessionStore(ctx);
 afterEach(() => { ctx.sessions.restore(id, []); });
 
 function event() {

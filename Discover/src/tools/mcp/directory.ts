@@ -1,5 +1,5 @@
 import { UnsupportedProtocolVersionError } from "@modelcontextprotocol/client";
-import { Service, type Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 
 import type { JsonObject } from "../../llm/types.js";
 import { snapshotParameters } from "../schema.js";
@@ -8,7 +8,7 @@ import type { McpConnection, McpConnectionFactory, McpRemoteTool } from "./clien
 import { createMcpConnection } from "./client.js";
 import type { McpClientConfig, McpDirectorySnapshot, McpDiscoveredTool, McpServerConfig, McpServerDiscoveryStatus } from "./types.js";
 
-export class McpDirectoryService extends Service {
+export class McpDirectoryService {
   private readonly config: McpClientConfig;
   private readonly factory: McpConnectionFactory;
   private readonly connections = new Map<string, McpConnection>();
@@ -19,10 +19,9 @@ export class McpDirectoryService extends Service {
   private refreshing: Promise<McpDirectorySnapshot> | undefined;
 
   constructor(ctx: Context, config: McpClientConfig, factory: McpConnectionFactory = createMcpConnection) {
-    super(ctx, "mcpDirectory");
     this.config = config;
     this.factory = factory;
-    ctx.effect(() => () => { void this.stop(); }, "mcp.directory.lifecycle");
+    ctx.own(() => this.stop());
   }
 
   async start(): Promise<void> {
@@ -178,4 +177,4 @@ function deepFreeze<T>(value: T, seen = new Set<object>()): T {
   return Object.freeze(value) as T;
 }
 
-declare module "cordis" { interface Context { mcpDirectory?: McpDirectoryService } }
+declare module "../../lifecycle.js" { interface Context { mcpDirectory?: McpDirectoryService } }

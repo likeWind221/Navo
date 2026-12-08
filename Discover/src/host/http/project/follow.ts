@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { ProjectFollowV1, ProjectRefInput } from "../../../../shared/http/project.js";
 import type { ProjectId } from "../../../brand/index.js";

@@ -8,13 +8,13 @@ import { VECTOR_ENCODING_VERSION } from "../../../src/resource/index/vector.js";
 import { pendingContent } from "../../../src/resource/content/store.js";
 import { queryUserResources } from "../../../src/resource/user/query.js";
 import { temporaryDatabase } from "../../helpers/storage.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 
 const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
@@ -193,7 +193,7 @@ async function open(path: string, root: string | undefined, embedding?: Embeddin
 
 async function close(ctx: Context): Promise<void> {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 function provider(model: string): EmbeddingProvider {

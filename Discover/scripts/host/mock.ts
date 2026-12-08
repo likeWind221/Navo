@@ -2,11 +2,11 @@ import { join } from "node:path";
 
 import { createApp } from "../../src/app.js";
 import { createToolCallId } from "../../src/brand/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import type { JsonObject, ModelEvent } from "../../src/llm/types.js";
-import { isDirectExecution } from "../../src/host/main.js";
-import type { KernelHostOptions, KernelHttpSurface } from "../../src/host/main.js";
-import { startConfiguredHttpHost } from "../../src/host/http/launch.js";
+import { isDirectExecution } from "../../src/main.js";
+import type { KernelHostOptions, KernelHttpSurface } from "../../src/main.js";
+import { startConfiguredHttpHost } from "../../src/server.js";
 
 export async function runMockHost(options: KernelHostOptions = {}): Promise<void> {
   const env = options.env ?? process.env;
@@ -49,7 +49,7 @@ export async function runMockHost(options: KernelHostOptions = {}): Promise<void
       await http?.close();
     } finally {
       unregister();
-      await ctx.fiber.dispose();
+      await ctx.close();
     }
   }
 }

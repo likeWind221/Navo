@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import { createEventId, createProjectId } from "../brand/index.js";
 import type { NodeId, ProjectId } from "../brand/index.js";
 import type { NodeDefinitionChange, NodeEventDraft } from "../node/events.js";
@@ -16,14 +15,12 @@ import { lastLegacyEvent } from "./legacy.js";
 import type { RoadmapDefinition, RoadmapGraph, RoadmapSnapshot } from "./model.js";
 import { projectRoadmap } from "./projector.js";
 
-export class RoadmapStore extends Service {
-  static inject = ["storage", "projects", "nodes"];
+export class RoadmapStore {
   private readonly histories = new Map<ProjectId, readonly RoadmapEvent[]>();
   private readonly snapshots = new Map<ProjectId, RoadmapSnapshot>();
   private readonly legacy: ReadonlySet<string>;
 
-  constructor(ctx: Context) {
-    super(ctx, "roadmaps");
+  constructor(private readonly ctx: Context) {
     this.legacy = ctx.storage.recovery.legacyControlNodes;
     const nodes = this.ctx.nodes;
     nodes.coordinate(drafts => this.commitNodeAction(nodes, drafts));
@@ -235,4 +232,4 @@ function freeze<T>(value: T): T {
   return copy;
 }
 
-declare module "cordis" { interface Context { roadmaps: RoadmapStore; } }
+declare module "../lifecycle.js" { interface Context { roadmaps: RoadmapStore; } }

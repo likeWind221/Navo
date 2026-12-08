@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import type { ResourceQueryInputV1, ResourceQueryItemV1, ResourceQueryResultV1 } from "../../../../shared/http/resource/query.js";
 import { createProjectId } from "../../../brand/index.js";
 import { toResourceFailure } from "./failure.js";

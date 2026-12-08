@@ -1,5 +1,5 @@
 import { defineToolPlugin } from "../../registration.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import { createResourceId } from "../../../brand/index.js";
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
@@ -130,8 +130,5 @@ function invalid(message: string): never {
   throw new ToolExecutionError(message, message);
 }
 
-export const SubmitCompletionTool = defineToolPlugin(
-  "node.submit-completion-tool",
-  ["projects", "nodes", "resources"],
-  createSubmitCompletionTool,
+export const SubmitCompletionTool = defineToolPlugin(createSubmitCompletionTool,
 );

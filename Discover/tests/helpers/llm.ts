@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 
 import type { GenerateRequest, ModelEvent } from "../../src/llm/types.js";
 import { LLMService } from "../../src/llm/index.js";
@@ -43,14 +43,14 @@ export function createLLMTestKit(): LLMTestKit {
     async createContext(): Promise<Context> {
       const ctx = new Context();
       contexts.add(ctx);
-      await ctx.plugin(LLMService);
+      ctx.llm = new LLMService();
       return ctx;
     },
     track(ctx: Context): void {
       contexts.add(ctx);
     },
     async dispose(): Promise<void> {
-      await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+      await Promise.all([...contexts].map((ctx) => ctx.close()));
       contexts.clear();
     },
   };

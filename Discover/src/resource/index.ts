@@ -1,5 +1,4 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import { createProjectId } from "../brand/index.js";
 import type {
@@ -58,15 +57,15 @@ export interface ResourceConfig {
   readonly maxFileBytes?: number;
 }
 
-export class ResourceService extends Service {
-  static inject = ["storage", "projects", "nodes", "projectWorkspaces"];
-  private readonly store = new ResourceStore(this.ctx.storage, projectId => this.ctx.emit("project/changed", projectId));
-  private readonly organization = new ResourceOrganization(this.ctx, this.store);
+export class ResourceService {
+  private readonly store: ResourceStore;
+  private readonly organization: ResourceOrganization;
 
   private readonly lifecycle: ResourceLifecycle;
 
-  constructor(ctx: Context, config: ResourceConfig = {}) {
-    super(ctx, "resources");
+  constructor(private readonly ctx: Context, config: ResourceConfig = {}) {
+    this.store = new ResourceStore(ctx.storage, projectId => ctx.emit("project/changed", projectId));
+    this.organization = new ResourceOrganization(ctx, this.store);
     const maxFileBytes = config.maxFileBytes ?? ASSET_LIMITS.maxFileBytes;
     if (!Number.isSafeInteger(maxFileBytes) || maxFileBytes < 1 || maxFileBytes > ASSET_LIMITS.maxFileBytes) {
       throw new ResourceError("invalid-resource", "Resource maxFileBytes must be between 1 byte and 100 MiB.");
@@ -341,7 +340,7 @@ export class ResourceService extends Service {
 
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Events {
     "resource/committed"(projectId: ProjectId, resourceId: ResourceId): void;
   }
@@ -350,6 +349,6 @@ declare module "cordis" {
   }
 }
 
-export const ResourceRecovery = Object.assign(async (ctx: Context): Promise<void> => {
+export async function ResourceRecovery(ctx: Context): Promise<void> {
   await ctx.resources.recover();
-}, { inject: ["resources"] });
+}

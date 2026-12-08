@@ -1,4 +1,4 @@
-import { LLMProviderError } from "../errors.js";
+import { LLMProviderError } from "../../llm/errors.js";
 
 export const SSE_MAX_EVENT_CHARS = 1_048_576;
 

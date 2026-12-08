@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
 import { createToolCallId } from "../../src/brand/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import { createFileEnvironment } from "../../src/tools/builtins/file/path.js";
 import { MockSearchAdapter } from "../../src/tools/builtins/search/adapters/mock.js";
 import { modelResponse } from "../helpers/runtime.js";
@@ -15,7 +15,7 @@ import { MEMORY_STORAGE } from "../helpers/storage.js";
 let app: Context | undefined;
 
 afterEach(async () => {
-  await app?.fiber.dispose();
+  await app?.close();
   app = undefined;
 });
 
@@ -50,7 +50,7 @@ describe("Project Agent application wiring", () => {
         expect(request?.tools?.map(tool => tool.name)).toEqual(expect.arrayContaining(["read", "write", "edit", "shell"]));
       }
     } finally {
-      await app?.fiber.dispose();
+      await app?.close();
       app = undefined;
       await rm(root, { recursive: true, force: true });
     }

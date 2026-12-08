@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { ProcessHttpClient } from "./process/client.js";
+import { startModelFixture } from "./process/model.js";
 import type { SessionEvent } from "../../src/session/types.js";
 import { eventMessage } from "../../src/session/surface.js";
 import { HOST_LOCK_TARGET } from "../../src/host/lock.js";
@@ -13,7 +14,7 @@ import { registerContentCrashTests } from "./process/content.js";
 import { registerAssetCrashTests, type HostProcessPhase } from "./process/interruption.js";
 
 import { describe, expect, it, vi } from "vitest";
-import { runKernelHost } from "../../src/host/main.js";
+import { runKernelHost } from "../../src/main.js";
 
 const PROCESS_TEST_TIMEOUT_MS = 20_000;
 const PROCESS_WAIT_MS = 15_000;
@@ -34,7 +35,9 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       return true;
     });
     vi.stubEnv("NAVO_HOME", home);
-    vi.stubEnv("LLM_PROVIDER", "qwen");
+    vi.stubEnv("LLM_PROVIDER", undefined);
+    vi.stubEnv("LLM_API_KEY", undefined);
+    vi.stubEnv("DEEPSEEK_API_KEY", undefined);
     vi.stubEnv("NAVO_HTTP_TOKEN", token);
     vi.stubEnv("NAVO_HTTP_PORT", "0");
     let startError: unknown;
@@ -45,6 +48,9 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       await waitUntil(() => startError !== undefined || output.includes("[kernel-host] ready"));
       if (startError !== undefined) throw startError;
       const address = /\[navo-http\] (http:\/\/127\.0\.0\.1:\d+)/.exec(output)?.[1];
+      const health = await fetch(`${address}/health`);
+      expect(health.status).toBe(200);
+      expect(await health.json()).toEqual({ status: "ok" });
       const result = await fetch(`${address}/api/v1/projects`, { headers: { authorization: `Bearer ${token}` } });
       expect(await result.json()).toEqual({ projects: [] });
     } finally {
@@ -59,11 +65,11 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
 
   it("rejects a second real Host across NAVO_HOME values before opening its database", async () => {
     const base = await mkdtemp(join(tmpdir(), "navo-process-exclusive-"));
-    const first = startHost("src/host/main.ts", { NAVO_HOME: join(base, "one") });
+    const first = startHost("src/main.ts", { NAVO_HOME: join(base, "one") });
     const stderr = capture(first.stderr);
     try {
       await waitUntil(() => stderr.value.includes("[kernel-host] ready"));
-      const second = startHost("src/host/main.ts", { NAVO_HOME: join(base, "two") });
+      const second = startHost("src/main.ts", { NAVO_HOME: join(base, "two") });
       const rejected = capture(second.stderr);
       await expect(exitOf(second)).resolves.toEqual({ code: 1, signal: null });
       expect(rejected.value).toContain("host-already-running");
@@ -78,7 +84,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
 
   it("recovers the real Host lock after a forced process exit once its lock becomes stale", async () => {
     const base = await mkdtemp(join(tmpdir(), "navo-process-stale-"));
-    const first = startHost("src/host/main.ts", { NAVO_HOME: base });
+    const first = startHost("src/main.ts", { NAVO_HOME: base });
     const stderr = capture(first.stderr);
     try {
       await waitUntil(() => stderr.value.includes("[kernel-host] ready"));
@@ -86,7 +92,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       await exitOf(first);
       const expired = new Date(Date.now() - 30_000);
       await utimes(`${HOST_LOCK_TARGET}.lock`, expired, expired);
-      const restarted = startHost("src/host/main.ts", { NAVO_HOME: base });
+      const restarted = startHost("src/main.ts", { NAVO_HOME: base });
       const ready = capture(restarted.stderr);
       try {
         await waitUntil(() => ready.value.includes("[kernel-host] ready"));
@@ -105,7 +111,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
   it("starts the real Host without exposing configuration and shuts down over authenticated HTTP", async () => {
     const home = await mkdtemp(join(tmpdir(), "navo-process-home-"));
     const token = "real-host-test-token-012345678901";
-    const child = startHost("src/host/main.ts", {
+    const child = startHost("src/main.ts", {
       NAVO_HOME: home, NAVO_HTTP_PORT: "0", NAVO_HTTP_TOKEN: token,
     }, ["--api-test"]);
     const stderr = capture(child.stderr);
@@ -124,6 +130,64 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     } finally {
       await stopHost(child);
       await expect(exitOf(child), stderr.value).resolves.toEqual({ code: 0, signal: null });
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["deepseek", "qwen"] as const)("runs a controlled %s model and tool through the normal Host entry", async provider => {
+    const home = await mkdtemp(join(tmpdir(), "navo-host-model-"));
+    const model = await startModelFixture(provider);
+    try {
+      await writeFile(join(home, "fixture.txt"), "Proof from the file");
+      await withRealHost({
+        NAVO_HOME: home, NAVO_FILE_CWD: home,
+        LLM_PROVIDER: provider, LLM_MODEL: "fixture-model",
+        LLM_BASE_URL: model.baseUrl, LLM_API_KEY: "loopback-test-key",
+      }, async client => {
+        const events = await collect(client.agentTurn({
+          sessionId: "controlled-turn", requestId: "inspect-file", text: "Read the sample file.",
+        }));
+        expect(events.filter(event => event.type === "content-started")).toEqual(expect.arrayContaining([
+          expect.objectContaining({ kind: "reasoning" }),
+          expect.objectContaining({ kind: "text" }),
+        ]));
+        expect(events.filter(event => event.type.startsWith("turn-") && event.type !== "turn-started"))
+          .toEqual([expect.objectContaining({ type: "turn-completed" })]);
+      }, "src/main.ts", () => undefined);
+      expect(model.requests).toHaveLength(2);
+      expect(model.requests[0]).toMatchObject({
+        path: "/v1/chat/completions", authorization: "Bearer loopback-test-key",
+        body: { model: "fixture-model", ...(provider === "deepseek"
+          ? { thinking: { type: "enabled" } } : { chat_template_kwargs: { enable_thinking: true } }) },
+      });
+      expect(model.requests[1]?.body).toMatchObject({ messages: expect.arrayContaining([
+        expect.objectContaining({ role: "assistant", reasoning_content: "I will read the fixture." }),
+        expect.objectContaining({ role: "tool", tool_call_id: "read-fixture", content: expect.stringContaining("Proof from the file") }),
+      ]) });
+    } finally {
+      await model.close();
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  it("releases the database and Host lock after an HTTP bind failure", async () => {
+    const home = await mkdtemp(join(tmpdir(), "navo-host-bind-"));
+    const occupied = await startModelFixture("qwen");
+    try {
+      const token = randomBytes(32).toString("base64url");
+      const child = startHost("src/main.ts", {
+        NAVO_HOME: home, NAVO_HTTP_PORT: String(occupied.port), NAVO_HTTP_TOKEN: token,
+      }, ["--api-test"]);
+      const stderr = capture(child.stderr);
+      await expect(exitOf(child)).resolves.toEqual({ code: 1, signal: null });
+      expect(stderr.value).toContain("EADDRINUSE");
+      expect(stderr.value).not.toContain("[kernel-host] ready");
+      await expect(stat(`${HOST_LOCK_TARGET}.lock`)).rejects.toMatchObject({ code: "ENOENT" });
+      await withRealHost({ NAVO_HOME: home }, async client => {
+        expect(await collect(client.projectList())).toEqual([{ projects: [] }]);
+      }, "src/main.ts", () => undefined);
+    } finally {
+      await occupied.close();
       await rm(home, { recursive: true, force: true });
     }
   });
@@ -328,7 +392,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       db.exec("PRAGMA user_version = 99");
       db.close();
 
-      const child = startHost("src/host/main.ts", { NAVO_HOME: home });
+      const child = startHost("src/main.ts", { NAVO_HOME: home });
       const stderr = capture(child.stderr);
       const stdout = capture(child.stdout);
       await expect(exitOf(child)).resolves.toEqual({ code: 1, signal: null });
@@ -638,14 +702,14 @@ function readSessionEvents(home: string): SessionEvent[] {
 async function withRealHost<T>(
   env: Readonly<Record<string, string>>,
   use: (client: ProcessHttpClient) => Promise<T>,
-  entry: "src/host/main.ts" | "scripts/host/mock.ts" = "src/host/main.ts",
+  entry: "src/main.ts" | "scripts/host/mock.ts" = "src/main.ts",
   onPhase?: (phase: HostProcessPhase) => void,
 ): Promise<T> {
   const child = onPhase === undefined ? startHost(entry, env) : startHost(entry, {
     ...env, NAVO_HTTP_PORT: "0", NAVO_HTTP_TOKEN: randomBytes(32).toString("base64url"),
   }, ["--api-test"]);
   const stderr = capture(child.stderr);
-  const ready = entry === "src/host/main.ts" ? "[kernel-host] ready" : "[mock-kernel-host] ready";
+  const ready = entry === "src/main.ts" ? "[kernel-host] ready" : "[mock-kernel-host] ready";
   let client: ProcessHttpClient | undefined;
   try {
     await waitUntil(() => stderr.value.includes(ready) || child.exitCode !== null || child.signalCode !== null)
@@ -704,7 +768,7 @@ function startHost(
   extraEnv: Readonly<Record<string, string>> = {},
   args: readonly string[] = [],
 ): ChildProcessWithoutNullStreams {
-  const formal = entry === "src/host/main.ts" || entry === "scripts/host/mock.ts";
+  const formal = entry === "src/main.ts" || entry === "scripts/host/mock.ts";
   const direct = formal && args.includes("--api-test");
   const command = formal && !direct ? "scripts/web/main.ts" : entry;
   const arguments_ = direct ? [] : formal ? ["--api-only", "--no-open", "--port", "0"] : args;

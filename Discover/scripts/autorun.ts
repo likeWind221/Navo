@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../src/lifecycle.js";
 
 import { createApp } from "../src/app.js";
 import type { ProjectId } from "../src/brand/index.js";
@@ -95,7 +95,7 @@ async function main(): Promise<void> {
     });
     throw error;
   } finally {
-    await app.fiber.dispose();
+    await app.close();
     await rm(root, { recursive: true, force: true });
     await rm(data, { recursive: true, force: true });
   }

@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "node:path";
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, expect, it } from "vitest";
 import { MailboxStore } from "../../src/mailbox/index.js";
 import { NodeStore } from "../../src/node/index.js";
@@ -15,19 +15,19 @@ import { rawSql, removeRoots, temporaryDatabase } from "../helpers/storage.js";
 const contexts: Context[] = [];
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await removeRoots(roots);
 });
 async function open(path: string) {
   const ctx = new Context();
   contexts.push(ctx);
-  await ctx.plugin(StorageService, { path });
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(RoadmapStore);
-  await ctx.plugin(ProjectWorkspaceStore);
-  await ctx.plugin(MailboxStore);
-  await ctx.plugin(ResourceService);
+  ctx.storage = new StorageService(ctx, { path });
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.roadmaps = new RoadmapStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  ctx.mailbox = new MailboxStore(ctx);
+  ctx.resources = new ResourceService(ctx);
   return ctx;
 }
 async function seed() {
@@ -54,7 +54,7 @@ it("restores messages and Resource lifecycle and continues their sequences", asy
   const messages = ctx.mailbox.getHistory(projectId);
   const events = ctx.resources.getEvents(projectId);
   const list = ctx.resources.listByProject(projectId);
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restored = await open(path);
   expect(restored.mailbox.getHistory(projectId)).toEqual(messages);
   expect(restored.resources.getEvents(projectId)).toEqual(events);
@@ -68,7 +68,7 @@ it("restores messages and Resource lifecycle and continues their sequences", asy
 it("keeps metadata when the Workspace is missing", async () => {
   const { ctx, path, projectId, root, publish } = await seed();
   const resource = await publish();
-  await ctx.fiber.dispose();
+  await ctx.close();
   await rm(root, { recursive: true });
   const restored = await open(path);
   expect(restored.resources.get(projectId, resource.id)).toEqual(resource);
@@ -97,7 +97,7 @@ it("isolates one corrupted Project while restoring another", async () => {
     description: "Other findings",
     type: "text/markdown",
   });
-  await ctx.fiber.dispose();
+  await ctx.close();
 
   const beforeDb = new DatabaseSync(path);
   const before = beforeDb.prepare(
@@ -158,7 +158,7 @@ it.each(["project", "node", "mailbox", "resource"])("isolates a Project with inv
   const { ctx, path, projectId, nodeId, publish } = await seed();
   ctx.mailbox.postFromNode({ projectId, nodeId, body: "Done" });
   await publish();
-  await ctx.fiber.dispose();
+  await ctx.close();
   rawSql(path, `UPDATE events SET payload = '{}' WHERE domain = '${domain}'`);
   const restored = await open(path);
   expect(restored.projects.get(projectId)).toBeUndefined();
@@ -168,7 +168,7 @@ it.each(["{", "{}"])("isolates a Project with stored resource payload %s", async
   const { ctx, path, projectId, nodeId, publish } = await seed();
   ctx.mailbox.postFromNode({ projectId, nodeId, body: "Done" });
   await publish();
-  await ctx.fiber.dispose();
+  await ctx.close();
   rawSql(path, `UPDATE events SET payload = '${payload}' WHERE domain = 'resource'`);
   const restored = await open(path);
   expect(restored.projects.get(projectId)).toBeUndefined();
@@ -178,7 +178,7 @@ it.each(["mailbox", "resource"])("isolates a Project with a stored %s sequence g
   const { ctx, path, projectId, nodeId, publish } = await seed();
   ctx.mailbox.postFromNode({ projectId, nodeId, body: "Done" });
   await publish();
-  await ctx.fiber.dispose();
+  await ctx.close();
   rawSql(path, `UPDATE events SET seq = 2 WHERE domain = '${domain}'`);
   const restored = await open(path);
   expect(restored.projects.get(projectId)).toBeUndefined();

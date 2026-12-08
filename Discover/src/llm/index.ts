@@ -1,6 +1,3 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
-
 import {
   LLMProviderError,
   LLMServiceError,
@@ -21,19 +18,15 @@ export type { LLMServiceErrorCode } from "./errors.js";
 
 export type LLMAdapterRegistration = () => void;
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     llm: LLMService;
   }
 }
 
 /** Provider-agnostic streaming LLM gateway exposed as `ctx.llm`. */
-export class LLMService extends Service {
+export class LLMService {
   private readonly adapters = new Map<string, LLMAdapter>();
-
-  constructor(ctx: Context) {
-    super(ctx, "llm");
-  }
 
   registerAdapter(
     provider: string,

@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import { createEventId, createProjectId, createSessionId } from "../brand/index.js";
 import type { ProjectId, SessionId } from "../brand/index.js";
 import { StorageError } from "../storage/errors.js";
@@ -10,13 +9,10 @@ import { PROJECT_GOAL_MAX_CHARS } from "./model.js";
 import type { ProjectSnapshot } from "./model.js";
 import { projectProject } from "./store/projector.js";
 
-export class ProjectStore extends Service {
-  static inject = ["storage"];
-
+export class ProjectStore {
   private readonly histories = new Map<ProjectId, readonly ProjectEvent[]>();
 
-  constructor(ctx: Context) {
-    super(ctx, "projects");
+  constructor(private readonly ctx: Context) {
     for (const [projectId, history] of ctx.storage.recovery.events.get("project")!) {
       if (history.projectId !== projectId) {
         throw new StorageError("invalid-record", `Stored project history ${projectId} is filed under Project ${history.projectId}.`);
@@ -181,7 +177,7 @@ function freezeData(event: ProjectEvent): ProjectEvent["data"] {
   }
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     projects: ProjectStore;
   }

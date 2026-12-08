@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Service, type Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import { createProjectId, createResourceId, type ProjectId, type ResourceId } from "../brand/index.js";
 import type { ResourceContentRecord } from "../storage/resource/content.js";
 import { CONTENT_LIMITS, extractContent, type ContentExtractor, type ContentLimits } from "./content/extraction.js";
@@ -11,8 +11,7 @@ export interface ContentProcessorConfig {
   readonly limits?: ContentLimits;
 }
 
-export class ContentProcessor extends Service {
-  static inject = ["storage", "resources", "projects"];
+export class ContentProcessor {
   private readonly extractor: ContentExtractor;
   private readonly limits: ContentLimits;
   private readonly store: ResourceContentStore;
@@ -25,8 +24,7 @@ export class ContentProcessor extends Service {
   private scheduled: NodeJS.Immediate | undefined;
   private active: { row: ResourceContentRecord; attemptId: string; controller: AbortController } | undefined;
 
-  constructor(ctx: Context, config: ContentProcessorConfig = {}) {
-    super(ctx, "content");
+  constructor(private readonly ctx: Context, config: ContentProcessorConfig = {}) {
     this.extractor = config.extractor ?? extractContent;
     this.limits = config.limits ?? CONTENT_LIMITS;
     this.resources = ctx.resources;
@@ -34,7 +32,7 @@ export class ContentProcessor extends Service {
     this.store.reconcile();
     ctx.on("resource/committed", (projectId, resourceId) => this.notify(projectId, resourceId));
     const unregister = ctx.storage.beforeClose(() => this.stop());
-    ctx.effect(() => async () => { await this.stop(); unregister(); }, "content.lifecycle");
+    ctx.own(async () => { await this.stop(); unregister(); });
   }
 
   start(): void {
@@ -170,7 +168,7 @@ export class ContentProcessor extends Service {
   }
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     content: ContentProcessor;
   }

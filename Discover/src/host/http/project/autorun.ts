@@ -1,8 +1,8 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import type { AutoRunFollowEventV1 } from "../../../../shared/http/project/autorun.js";
 import type { AgentTurnV2Event } from "../../../../shared/http/content.js";
 import type { AutoRunSnapshotV1, ProjectRefInput } from "../../../../shared/http/project.js";
-import type { TurnEvent } from "../../../agent/types.js";
+import type { TurnEvent } from "../../../Agent/types.js";
 import { createProjectId, type ProjectId } from "../../../brand/index.js";
 import type { AutoRunSnapshot } from "../../../project/autorun.js";
 import type { AutoRunObservationEvent } from "../../../project/autorun/observation.js";

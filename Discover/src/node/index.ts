@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import { createNodeId } from "../brand/index.js";
 import { StorageError } from "../storage/errors.js";
 import type { NodeId, ProjectId, SessionId } from "../brand/index.js";
@@ -21,13 +20,11 @@ import { NodeBatch } from "./batch.js";
 
 const emptyHistory: readonly NodeEvent[] = Object.freeze([]);
 
-export class NodeStore extends Service {
-  static inject = ["storage", "projects"];
+export class NodeStore {
   private readonly events = new Map<NodeId, readonly NodeEvent[]>();
   private coordinator: ((drafts: readonly NodeEventDraft[]) => void) | undefined;
 
-  constructor(ctx: Context) {
-    super(ctx, "nodes");
+  constructor(private readonly ctx: Context) {
     for (const [nodeId, stored] of ctx.storage.recovery.events.get("node")!) {
       try {
         const snapshot = this.restore(createNodeId(nodeId), stored.events as readonly NodeEvent[]);
@@ -235,7 +232,7 @@ export class NodeStore extends Service {
   private notify(event: NodeEvent): void {
     queueMicrotask(() => {
       void this.ctx.parallel("node/event", event).catch((error: unknown) => {
-        this.ctx.logger("node").warn("Node event observer failed: %o", error);
+        console.warn("Node event observer failed: %o", error);
       });
     });
   }
@@ -255,7 +252,7 @@ export interface DefinitionChangeInput {
   readonly reason: string;
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context { nodes: NodeStore; }
   interface Events { "node/event": (event: NodeEvent) => void; }
 }

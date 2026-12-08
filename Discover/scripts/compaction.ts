@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Context } from "cordis";
+import type { Context } from "../src/lifecycle.js";
 
 import type { ProjectId, SessionId } from "../src/brand/index.js";
 import { resolveAcceptanceHostConfig } from "./acceptance.js";

@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createNodeId, createSessionId } from "../../src/brand/index.js";
@@ -14,23 +14,23 @@ const roots: string[] = [];
 const objective = { title: "Research", description: "Inspect sources", acceptanceCriteria: ["Sources reviewed"] };
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await removeRoots(roots);
 });
 
 async function open(path: string): Promise<Context> {
   const ctx = new Context();
   contexts.push(ctx);
-  await ctx.plugin(StorageService, { path });
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(RoadmapStore);
+  ctx.storage = new StorageService(ctx, { path });
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.roadmaps = new RoadmapStore(ctx);
   return ctx;
 }
 
 async function close(ctx: Context): Promise<void> {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 async function seeded() {

@@ -1,4 +1,4 @@
-import type { TurnModelConfig } from "../agent/types.js";
+import type { TurnModelConfig } from "../Agent/types.js";
 import type { ContextMeasurement } from "./meter.js";
 
 export type ContextBudget = EnabledContextBudget | DisabledContextBudget;

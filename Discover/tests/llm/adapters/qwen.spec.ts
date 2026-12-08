@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { createMessageId } from "../../../src/brand/index.js";
 import { LLMProviderError } from "../../../src/llm/errors.js";
-import { QwenChatCompletionsAdapter } from "../../../src/llm/adapters/qwen.js";
-import { SSE_MAX_EVENT_CHARS } from "../../../src/llm/protocols/sse.js";
+import { QwenChatCompletionsAdapter } from "../../../src/Agent/adapters/qwen.js";
+import { SSE_MAX_EVENT_CHARS } from "../../../src/Agent/protocols/sse.js";
 import type { GenerateRequest, ModelEvent } from "../../../src/llm/types.js";
 
 describe("QwenChatCompletionsAdapter", () => {

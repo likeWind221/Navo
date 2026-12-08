@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ChatGPTTokens } from "../../../src/llm/auth/chatgpt/token.js";
-import { AUTH_ISSUER } from "../../../src/llm/auth/chatgpt/types.js";
+import { ChatGPTTokens } from "../../../src/Agent/auth/chatgpt/token.js";
+import { AUTH_ISSUER } from "../../../src/Agent/auth/chatgpt/types.js";
 import { authFixture } from "./fixture.js";
 
 describe("ChatGPT token verification", () => {

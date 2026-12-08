@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 import type { ProjectId, NodeId, ResourceId } from "../../src/brand/index.js";
 import type { TurnEvidence } from "../longterm/evidence.js";
 

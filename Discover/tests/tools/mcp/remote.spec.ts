@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { McpDirectoryService } from "../../../src/tools/mcp/directory.js";
@@ -49,7 +49,7 @@ describe("McpDirectoryService over Streamable HTTP", () => {
       expect(refreshed.tools.map(tool => tool.qualifiedName)).toEqual(["mcp:remote/search", "mcp:remote/lookup"]);
     } finally {
       await directory.stop();
-      await ctx.fiber.dispose();
+      await ctx.close();
     }
   });
 
@@ -72,7 +72,7 @@ describe("McpDirectoryService over Streamable HTTP", () => {
       ]);
     } finally {
       await directory.stop();
-      await ctx.fiber.dispose();
+      await ctx.close();
     }
   });
 });

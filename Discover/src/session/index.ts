@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Service } from "cordis";
-import type { Context, Logger } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import { createEventId, createSessionId } from "../brand/index.js";
 import type { SessionId } from "../brand/index.js";
@@ -34,7 +33,7 @@ export type SessionEventDraft<TEvent extends SessionEvent = SessionEvent> =
     ? Omit<TEvent, "id" | "sequence" | "timestamp" | "surfaceOp">
     : never;
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     sessions: SessionStore;
   }
@@ -44,34 +43,31 @@ declare module "cordis" {
   }
 }
 
-export class SessionStore extends Service {
+export class SessionStore {
   private readonly events = new Map<SessionId, SessionEvent[]>();
   private readonly surfaces = new Map<SessionId, SurfaceState>();
-  private readonly logger: Logger;
   private persist: ((event: SessionEvent, apply: () => void) => void) | undefined;
 
-  constructor(ctx: Context, config?: SessionStoreConfig) {
-    super(ctx, "sessions");
-    this.logger = ctx.logger("session");
+  constructor(private readonly ctx: Context, config?: SessionStoreConfig) {
     if (config?.persistence) {
       const unavailable = () => { throw new SessionError("persistence-unavailable", "Session persistence is unavailable."); };
       this.persist = unavailable;
-      ctx.inject(["storage"], scope => {
-        for (const [sessionId, history] of scope.storage.recovery.sessions) {
+      if (ctx.storage !== undefined) {
+        for (const [sessionId, history] of ctx.storage.recovery.sessions) {
           this.restore(createSessionId(sessionId), history.events);
         }
         this.persist = (event, apply) => {
-          if (scope.storage.recovery.unavailableSessionIds.has(event.sessionId)) {
+          if (ctx.storage.recovery.unavailableSessionIds.has(event.sessionId)) {
             throw new SessionError("session-unavailable", `Session '${event.sessionId}' could not be recovered.`);
           }
           const projectId = config.resolveProjectId?.(event.sessionId) ?? null;
-          scope.storage.write(tx => tx.appendEvents({
+          ctx.storage.write(tx => tx.appendEvents({
             domain: "session", ownerId: event.sessionId, projectId,
             firstSeq: event.sequence, events: [event],
           }), apply);
         };
-        return () => { this.persist = unavailable; };
-      });
+        ctx.own(() => { this.persist = unavailable; });
+      }
     }
   }
 
@@ -170,7 +166,7 @@ export class SessionStore extends Service {
   /** Publishes an already committed fact without changing append's outcome. */
   private publish(event: SessionEvent): void {
     void this.ctx.parallel("session/event", event).catch((error: unknown) => {
-      this.logger.warn(
+      console.warn(
         "session/event observers failed for %s:%d: %o",
         event.sessionId,
         event.sequence,

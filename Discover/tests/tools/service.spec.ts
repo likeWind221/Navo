@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { JsonObject } from "../../src/llm/types.js";
-import { TEST_TOOL_NAMES, TestTools } from "../../src/tools/testing.js";
+import { TEST_TOOL_NAMES, TestTools } from "../helpers/testtools.js";
 import { ToolExecutionError } from "../../src/tools/index.js";
 import {
   createToolTestKit,
@@ -17,14 +17,14 @@ describe("ToolService registration and schemas", () => {
     const ctx = await kit.createContext();
     expect(ctx.tools.schemas()).toEqual([]);
 
-    const owner = await ctx.plugin(TestTools);
+    const owner = ctx.own(TestTools(ctx));
     expect(ctx.tools.schemas().map((schema) => schema.name)).toEqual([
       TEST_TOOL_NAMES.echo,
       TEST_TOOL_NAMES.fail,
       TEST_TOOL_NAMES.delay,
     ]);
 
-    await owner.dispose();
+    await owner();
     expect(ctx.tools.schemas()).toEqual([]);
   });
 
@@ -163,7 +163,7 @@ describe("ToolService execution results", () => {
 
   it("executes echo and preserves the authoritative call id", async () => {
     const ctx = await kit.createContext();
-    await ctx.plugin(TestTools);
+    ctx.own(TestTools(ctx));
     const call = toolCall("echo-call", TEST_TOOL_NAMES.echo, { text: "hello" });
 
     const result = await ctx.tools.execute(call, signal);
@@ -209,7 +209,7 @@ describe("ToolService execution results", () => {
     },
   ] as const)("normalizes $label", async ({ call, code }) => {
     const ctx = await kit.createContext();
-    await ctx.plugin(TestTools);
+    ctx.own(TestTools(ctx));
 
     const result = await ctx.tools.execute(call, signal);
 
@@ -223,7 +223,7 @@ describe("ToolService execution results", () => {
 
   it("separates malformed names from unselected tools and lists callable names", async () => {
     const ctx = await kit.createContext();
-    await ctx.plugin(TestTools);
+    ctx.own(TestTools(ctx));
     const options = { allowedTools: [TEST_TOOL_NAMES.echo] };
 
     const malformed = await ctx.tools.execute(
@@ -270,7 +270,7 @@ describe("ToolService execution results", () => {
 
   it("normalizes business exceptions and invalid outputs", async () => {
     const ctx = await kit.createContext();
-    await ctx.plugin(TestTools);
+    ctx.own(TestTools(ctx));
     ctx.tools.register({
       name: "bad_output",
       parameters: { type: "object", properties: {} },

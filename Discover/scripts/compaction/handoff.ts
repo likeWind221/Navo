@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import type { NodeId, ProjectId } from "../../src/brand/index.js";
 import type { Dataset } from "./data.js";

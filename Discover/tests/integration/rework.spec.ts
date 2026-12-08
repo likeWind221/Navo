@@ -1,5 +1,5 @@
 import { setImmediate } from "node:timers/promises";
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 import { expect, it } from "vitest";
 import type { ProjectId, SessionId } from "../../src/brand/index.js";
 import { projectNode } from "../../src/node/projector.js";

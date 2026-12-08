@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 
 import { createToolCallId } from "../../src/brand/index.js";
 import type { ToolCallContentBlock } from "../../src/llm/types.js";
@@ -31,14 +31,14 @@ export function createToolTestKit(): ToolTestKit {
     async createContext(): Promise<Context> {
       const ctx = new Context();
       contexts.add(ctx);
-      await ctx.plugin(ToolService);
+      ctx.tools = new ToolService(ctx);
       return ctx;
     },
     track(ctx: Context): void {
       contexts.add(ctx);
     },
     async dispose(): Promise<void> {
-      await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+      await Promise.all([...contexts].map((ctx) => ctx.close()));
       contexts.clear();
     },
   };

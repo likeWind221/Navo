@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import type { FastifyRequest } from "fastify";
 import { parseContentCancelInput, parseContentRetryInput } from "../../../../shared/http/resource/content/validation.js";
 import { parseResourceGraphStatusInput } from "../../../../shared/http/resource/graph.js";

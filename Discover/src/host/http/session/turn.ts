@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { AgentTurnV2Event } from "../../../../shared/http/content.js";
 import type { AgentTurnInput } from "../../../../shared/http/agent.js";
@@ -8,7 +8,7 @@ import {
 } from "../../../brand/index.js";
 import type {
   TurnModelConfig,
-} from "../../../agent/types.js";
+} from "../../../Agent/types.js";
 import { StreamEventQueue } from "../queue.js";
 import { beginOrdinaryActivity } from "../../../session/directory.js";
 import { toSessionFailure } from "./failure.js";

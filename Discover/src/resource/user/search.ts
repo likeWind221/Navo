@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Service, type Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 import type { ProjectId } from "../../brand/index.js";
 import { currentChunkSource } from "../content/chunks.js";
 import { ResourceIndexError } from "../index/errors.js";
@@ -83,11 +83,10 @@ const OPERATION_TTL_MS = 5 * 60 * 1000;
 const TOKEN_VERSION = 1;
 const MAX_PUBLIC_HEADING_CHARS = 512;
 
-export class UserResourceSearch extends Service {
-  static inject = ["storage", "userResources", "retrieval", "resourceIndex"];
+export class UserResourceSearch {
   private readonly operations = new Map<string, SearchOperation>();
 
-  constructor(ctx: Context) { super(ctx, "userResourceSearch"); }
+  constructor(private readonly ctx: Context) {}
 
   async search(input: UserSearchInput, signal: AbortSignal): Promise<UserSearchResult> {
     signal.throwIfAborted();
@@ -271,4 +270,4 @@ function compareResults(left: UserSearchItem, right: UserSearchItem): number {
 
 function compareText(left: string, right: string): number { return left < right ? -1 : left > right ? 1 : 0; }
 
-declare module "cordis" { interface Context { userResourceSearch: UserResourceSearch } }
+declare module "../../lifecycle.js" { interface Context { userResourceSearch: UserResourceSearch } }

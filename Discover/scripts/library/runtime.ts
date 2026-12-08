@@ -72,8 +72,8 @@ export async function createRuntime(preflight: boolean) {
       await app.resourceGraph.idle();
       controller.signal.throwIfAborted();
     },
-    async restart() { await app.fiber.dispose(); app = await open(); },
-    async close() { clearTimeout(deadline); controller.abort(); await app.fiber.dispose(); },
+    async restart() { await app.close(); app = await open(); },
+    async close() { clearTimeout(deadline); controller.abort(); await app.close(); },
   };
 }
 

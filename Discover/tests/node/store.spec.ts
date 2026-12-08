@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNodeId, createProjectId, createSessionId } from "../../src/brand/index.js";
@@ -12,7 +12,7 @@ import { memoryStorage, rawSql, removeRoots, storedRows, temporaryDatabase } fro
 const contexts: Context[] = [];
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await removeRoots(roots);
 });
 
@@ -20,15 +20,15 @@ async function open(path?: string) {
   const ctx = new Context();
   contexts.push(ctx);
   if (path === undefined) await memoryStorage(ctx);
-  else await ctx.plugin(StorageService, { path });
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
+  else ctx.storage = new StorageService(ctx, { path });
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
   return ctx;
 }
 
 async function close(ctx: Context): Promise<void> {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 async function kit(path?: string) {

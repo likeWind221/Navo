@@ -12,7 +12,7 @@ Web command / Electron -> Discover Host -> Frontend React -> bundled Xiaohongshu
 
 ### 模块与启动路径
 
-- `Discover/` 管理 Node.js Host 进程、本机存储、后端脚本和验证。组合入口在同一个回环地址提供页面和 API。Host 将运行中实例发布到 `NAVO_HOME/workspace.json`，探测时校对实例标识。兼容已有的 `NAVO_HOME` 查询、数据库及实例发现格式。见 [启动入口](../Discover/scripts/web/main.ts)。
+- `Discover/` 管理 Node.js Host 进程、本机存储、后端脚本和验证。`main.ts` 管理进程信号与 Host 锁，`server.ts` 装配 Fastify 健康检查、鉴权和产品路由。组合入口在同一个回环地址提供页面和 API。Host 将运行中实例发布到 `NAVO_HOME/workspace.json`，探测时校对实例标识。兼容已有的 `NAVO_HOME` 查询、数据库及实例发现格式。见 [进程入口](../Discover/src/main.ts)、[Fastify](../Discover/src/server.ts)和[本机 Web CLI](../Discover/scripts/web/main.ts)。
 - `Frontend/` 提供 Vite 开发资源、Electron 构建的 `out/renderer` 和窗口。开发资源由 Frontend 的 Vite 适配器挂载到同一个 HTTP server，构建资源由 Host 静态分发。Electron 用外部 Node 调用 Discover 的 CLI，收到地址后打开窗口。退出时，只有自行启动的 Host 收到携带启动密钥的关闭请求。见 [页面适配](../Frontend/scripts/web/vite.ts)与[桌面启动](../Frontend/electron/host/window.ts)。
 - `Cloud/` 提供独立的包、构建和验证入口。本机启动链仅使用 Discover 与 Frontend。见 [Cloud 包](../Cloud/package.json)。
 
@@ -20,7 +20,7 @@ Web command / Electron -> Discover Host -> Frontend React -> bundled Xiaohongshu
 
 ### 现存 Research Workspace 运行链路
 
-Research Workspace 保留历史实现及开发预览。其 Node.js 后端使用 Cordis 装配服务，并以 SQLite 保存会话和项目数据。React 工作区通过同源 HTTP 与本机 Host 交换 JSON 和 SSE。普通会话与 Main / Node 共用 Agent Runtime，由调用方绑定不同的会话、上下文与工具范围。
+Research Workspace 保留历史实现及开发预览。Discover 直接组装领域服务，并以 SQLite 保存会话和项目数据。关闭时 Fastify 先取消 HTTP 订阅及请求，再等领域运行和后台任务收尾，最后释放 SQLite 与 Host 锁。React 工作区通过同源 HTTP 与本机 Host 交换 JSON 和 SSE。普通会话与 Main / Node 共用 Agent Runtime，由调用方绑定不同的会话、上下文与工具范围。
 
 ```text
 Browser / Electron window
@@ -40,7 +40,7 @@ Browser / Electron window
 
 | 区域 | 职责 |
 | --- | --- |
-| Agent Core | 执行一轮模型与工具往返，构建模型请求，记录回合结果，处理限制、取消和上下文。LLM 适配器负责供应商协议，工具服务负责注册、校验和执行。 |
+| Agent | Fastify 产品路由调用内部 Agent Runtime，由 Mastra SDK 驱动模型与工具循环。现有会话上下文、供应商协议、工具校验和回合事件继续用于旧工作区。 |
 | 项目运行 | 根据会话身份选择 Main 或 Node，提供当前目标、路线与资料可见性。Main 规划和协调，Node 执行与提交，Main Review 记录审查结论。领域 Store 保存项目、路线、节点及各自状态。 |
 | 资料库 | 管理资源身份、目录、权限和正文代次。正文处理、向量索引和图谱抽取各有生命周期，检索将有效候选映射回当前原文。 |
 | 持久化 | SQLite 保存回合和领域状态。Session Store 维护会话记录，Project、Roadmap、Node 和 Resource 的状态由所属服务解释。Host 重启后从持久数据恢复运行所需状态。 |
@@ -72,7 +72,7 @@ Frontend -> local HTTP -> Discover -> authorized content sources
 | `Discover/` | Node.js 本机后端。Fastify 负责路由与生命周期，业务服务负责来源授权与查询、条目统一与去重、缓存、排序、反馈及知识库读写。SQLite 保存本地业务数据，来源凭据留在本机并使用系统安全存储。 |
 | `Cloud/` | 重构阶段交付可独立验证的骨架。后续同步阶段管理 Navo 账号和设备，存储用户选择同步的知识条目和变更。云端技术栈届时定案。 |
 
-本地 Fastify 与 Mastra 的接线在 R4 验证。Fastify 按需调用 Mastra，Agent 装配、模型调用、工具和事件转换集中在 Agent 边界。内容采集、排序和收藏由 Discover 业务服务直接编排。
+R4 的 `Agent/` 持有 Mastra 实例、模型与工具接线，以及工作区事件转换。Fastify 保留原有 HTTP 和 SSE 端点，内部直接调用 Mastra SDK。Mastra 的可恢复流已关闭，已有 SQLite 会话与公开事件继续承担恢复契约。默认 DeepSeek 未配置密钥时，Host 健康检查、Feed 示例和无需模型的路由可照常运行。模型回合在需要推理时返回模型不可用结果。内容采集、排序和收藏由后续的 Discover 领域服务直接编排。
 
 ### 首版内容流
 

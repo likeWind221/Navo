@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { createApp } from "../src/app.js";
 import { createNodeId } from "../src/brand/index.js";
 import type { NodeId, SessionId, TurnId } from "../src/brand/index.js";
-import { MockLLMAdapter } from "../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../src/Agent/adapters/mock.js";
 import { demoScript } from "./demo/script.js";
 
 export interface DemoSummary {
@@ -123,7 +123,7 @@ export async function runDemo(print: (line: string) => void = console.log): Prom
     print(`Guardrails exercised: ${rejected.join(", ")}`);
     return summary;
   } finally {
-    await app.fiber.dispose();
+    await app.close();
     await rm(root, { recursive: true, force: true });
   }
 }

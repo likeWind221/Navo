@@ -1,4 +1,4 @@
-import { Service, type Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import type { ResourceId } from "../brand/index.js";
 import { EmbeddingError } from "../embedding/errors.js";
 import type { ProjectResource } from "./model.js";
@@ -12,10 +12,8 @@ import type { RankedChunk, RetrievalChunk, RetrievalRequest, RetrievalResult } f
 
 const LEXICAL_TOP_K = 30;
 
-export class ResourceRetrieval extends Service {
-  static inject = ["storage", "resources", "indexSearch"];
-
-  constructor(ctx: Context) { super(ctx, "retrieval"); }
+export class ResourceRetrieval {
+  constructor(private readonly ctx: Context) {}
 
   async search(request: RetrievalRequest): Promise<readonly RetrievalResult[]> {
     return this.searchScoped(request, () => this.ctx.resources.listVisible(request.projectId, request.viewer));
@@ -100,4 +98,4 @@ type UserRetrievalRequest = Omit<RetrievalRequest, "viewer"> & {
   readonly userScope: () => readonly ProjectResource[];
 };
 
-declare module "cordis" { interface Context { retrieval: ResourceRetrieval } }
+declare module "../lifecycle.js" { interface Context { retrieval: ResourceRetrieval } }

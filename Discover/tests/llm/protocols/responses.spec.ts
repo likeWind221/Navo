@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createMessageId, createToolCallId } from "../../../src/brand/index.js";
 import {
   serializeResponsesRequest,
-} from "../../../src/llm/protocols/responses/request.js";
-import { translateResponsesSse } from "../../../src/llm/protocols/responses/stream.js";
-import { createResponsesReplay } from "../../../src/llm/protocols/responses/replay.js";
+} from "../../../src/Agent/protocols/responses/request.js";
+import { translateResponsesSse } from "../../../src/Agent/protocols/responses/stream.js";
+import { createResponsesReplay } from "../../../src/Agent/protocols/responses/replay.js";
 import type { GenerateRequest, ModelEvent } from "../../../src/llm/types.js";
 
 describe("Responses protocol", () => {

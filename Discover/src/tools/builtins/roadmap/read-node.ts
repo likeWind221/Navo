@@ -1,5 +1,5 @@
 import { defineToolPlugin } from "../../registration.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import { createNodeId } from "../../../brand/index.js";
 import type { JsonObject } from "../../../llm/types.js";
@@ -79,8 +79,5 @@ export function createReadNodeTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const ReadNodeTool = defineToolPlugin(
-  "roadmap.read-node-tool",
-  ["projects", "nodes"],
-  createReadNodeTool,
+export const ReadNodeTool = defineToolPlugin(createReadNodeTool,
 );

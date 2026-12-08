@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import type { NodeId, ProjectId, SessionId, TurnId } from "../../src/brand/index.js";
 import type { SessionEvent } from "../../src/session/types.js";

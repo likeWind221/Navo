@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { createToolCallId } from "../../src/brand/index.js";
 import { ToolService } from "../../src/tools/index.js";
 import { SearchTool, WEB_SEARCH_TOOL_NAME } from "../../src/tools/builtins/search/tool.js";
@@ -20,8 +20,8 @@ async function main(): Promise<void> {
   function stop(): void { controller.abort(); }
   process.once("SIGINT", stop);
   try {
-    await ctx.plugin(ToolService);
-    await ctx.plugin(SearchTool, {
+    ctx.tools = new ToolService(ctx);
+    SearchTool(ctx, {
       adapter: new ExaSearchAdapter({ apiKey }),
     });
     const result = await ctx.tools.execute({
@@ -42,7 +42,7 @@ async function main(): Promise<void> {
   } finally {
     process.removeListener("SIGINT", stop);
     controller.abort();
-    await ctx.fiber.dispose();
+    await ctx.close();
   }
 }
 

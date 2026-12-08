@@ -1,5 +1,5 @@
 import { readSseData } from "../sse.js";
-import type { FinishReason, ModelEvent, TokenUsage } from "../../types.js";
+import type { FinishReason, ModelEvent, TokenUsage } from "../../../llm/types.js";
 import { createResponsesReplay } from "./replay.js";
 import {
   completeTool,

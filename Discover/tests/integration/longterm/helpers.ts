@@ -5,7 +5,7 @@ import { afterEach } from "vitest";
 import { createApp } from "../../../src/app.js";
 import { createNodeId } from "../../../src/brand/index.js";
 import type { NodeId, ProjectId } from "../../../src/brand/index.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import { scenario } from "./script.js";
 import { MEMORY_STORAGE } from "../../helpers/storage.js";
 
@@ -13,7 +13,7 @@ const apps: Awaited<ReturnType<typeof createApp>>[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(apps.splice(0).map(app => app.fiber.dispose()));
+  await Promise.all(apps.splice(0).map(app => app.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 

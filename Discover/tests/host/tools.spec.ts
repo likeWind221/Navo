@@ -3,7 +3,7 @@ import { createApp } from "../../src/app.js";
 import { createToolCallId } from "../../src/brand/index.js";
 import { resolveKernelHostConfig } from "../../src/host/config.js";
 import { createSessionTurnHandler } from "../../src/host/http/session/turn.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 
 import { createFileEnvironment } from "../../src/tools/builtins/file/path.js";
 import { READ_MAILBOX_TOOL_NAME } from "../../src/tools/builtins/mailbox/read.js";
@@ -97,7 +97,7 @@ describe("desktop Host tool availability", () => {
       ]));
       expect(events.at(-1)).toMatchObject({ type: "turn-completed" });
     } finally {
-      await ctx.fiber.dispose();
+      await ctx.close();
     }
   });
 });

@@ -1,7 +1,7 @@
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { SessionId } from "../brand/index.js";
-import type { TurnModelConfig } from "../agent/types.js";
+import type { TurnModelConfig } from "../Agent/types.js";
 import type { GenerateRequest } from "../llm/types.js";
 import type { SessionEvent } from "../session/types.js";
 import { contextPressure, resolveContextBudget } from "./budget.js";
@@ -25,7 +25,7 @@ export type ContextPressureInspection =
   | { readonly kind: "within-budget"; readonly pressure: ContextPressure }
   | { readonly kind: "exceeded"; readonly pressure: ContextPressure; readonly event: ContextPressureEvent };
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Events {
     "context/pressure": (event: ContextPressureEvent) => void;
   }

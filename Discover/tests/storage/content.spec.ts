@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, expect, it } from "vitest";
 import { StorageService } from "../../src/storage/index.js";
 import type { ResourceContentRecord } from "../../src/storage/resource/content.js";
@@ -8,14 +8,14 @@ import { DROP_CHUNK_STORAGE, rawSql, removeRoots, temporaryDatabase } from "../h
 const contexts: Context[] = [];
 const roots: string[] = [];
 afterEach(async () => {
-  for (const ctx of contexts.splice(0)) await ctx.fiber.dispose();
+  for (const ctx of contexts.splice(0)) await ctx.close();
   await removeRoots(roots);
 });
 
 async function open(path = ":memory:") {
   const ctx = new Context();
   contexts.push(ctx);
-  await ctx.plugin(StorageService, { path });
+  ctx.storage = new StorageService(ctx, { path });
   return ctx;
 }
 
@@ -23,14 +23,14 @@ it.each([2, 3])("migrates v%s to v6 once while preserving existing events", asyn
   const path = await temporaryDatabase(roots, "navo-content-migration-");
   const first = await open(path);
   first.storage.atomic(tx => tx.appendEvents({ domain: "session", ownerId: "s", projectId: null, firstSeq: 1, events: ["existing"] }));
-  await first.fiber.dispose();
+  await first.close();
   rawSql(path, `DROP TABLE graph_evidence; DROP TABLE graph_relations; DROP TABLE graph_entities; DROP TABLE graph_builds; ${DROP_CHUNK_STORAGE} DROP TABLE resource_index_builds; DROP TABLE library_folders;
     DROP TABLE node_runs; DROP TABLE resource_content; ${version === 2 ? "DROP TABLE resource_file_operations;" : ""} PRAGMA user_version = ${version};`);
   const next = await open(path);
   expect(next.storage.loadEvents("session").get("s")?.events).toEqual(["existing"]);
   const record = pendingContent("p", "r", 1);
   next.storage.atomic(tx => tx.putResourceContent(record));
-  await next.fiber.dispose();
+  await next.close();
   const again = await open(path);
   expect(again.storage.atomic(tx => tx.getResourceContent("p", "r"))).toEqual(record);
 });

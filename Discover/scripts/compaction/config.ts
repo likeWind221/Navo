@@ -1,4 +1,4 @@
-import type { TurnModelConfig } from "../../src/agent/types.js";
+import type { TurnModelConfig } from "../../src/Agent/types.js";
 
 export const PROVIDER = "openai";
 export const MODEL = "gpt-6-luna";

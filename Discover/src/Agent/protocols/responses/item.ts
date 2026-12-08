@@ -1,5 +1,5 @@
 import { createToolCallId } from "../../../brand/index.js";
-import type { ContentBlockType, JsonObject, ReplayItem } from "../../types.js";
+import type { ContentBlockType, JsonObject, ReplayItem } from "../../../llm/types.js";
 import {
   arrayValue,
   invalidEvent,

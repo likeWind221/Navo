@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { CommandEvent } from "../../../../shared/content.js";
 import type { SessionCommandInput } from "../../../../shared/http/command.js";

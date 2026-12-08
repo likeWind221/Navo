@@ -12,7 +12,7 @@ export function localWebRequest(request: IncomingMessage, response: ServerRespon
   readonly shutdownKey: string | null | undefined;
   readonly instanceId: string | undefined;
 }): void {
-  if (!apiRoute.test(request.url ?? "")) {
+  if (request.url !== "/health" && !apiRoute.test(request.url ?? "")) {
     if (options.page === undefined) response.writeHead(503).end();
     else options.page(request, response);
     return;

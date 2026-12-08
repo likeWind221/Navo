@@ -1,4 +1,4 @@
-import { Service, type Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import type { ProjectId, ResourceId } from "../brand/index.js";
 import type { GraphBuildRecord } from "../storage/resource/graph.js";
 import type { ResourcePrincipal } from "./model.js";
@@ -8,8 +8,7 @@ import { GraphStore, type GraphResourceDescription } from "./graph/store.js";
 import { readGraph, readGraphForResources, type GraphSnapshot } from "./graph/read.js";
 import type { ProjectResource } from "./model.js";
 
-export class ResourceGraph extends Service {
-  static inject = ["storage", "resources", "content", "llm"];
+export class ResourceGraph {
   private readonly extractor: GraphExtractor | undefined;
   private readonly store: GraphStore;
   private readonly shutdown = new AbortController();
@@ -19,8 +18,7 @@ export class ResourceGraph extends Service {
   private started = false;
   private requested = false;
 
-  constructor(ctx: Context, config?: GraphConfig) {
-    super(ctx, "resourceGraph");
+  constructor(private readonly ctx: Context, config?: GraphConfig) {
     this.extractor = config === undefined ? undefined : new GraphExtractor(ctx.llm, config);
     this.store = new GraphStore(ctx, this.extractor?.pipelineVersion);
     this.store.reconcile();
@@ -28,7 +26,7 @@ export class ResourceGraph extends Service {
     ctx.on("resource/content-changed", () => this.notify());
     ctx.on("resource/committed", () => this.notify());
     const unregister = ctx.storage.beforeClose(() => this.stop());
-    ctx.effect(() => async () => { await this.stop(); unregister(); }, "resource-graph.lifecycle");
+    ctx.own(async () => { await this.stop(); unregister(); });
   }
 
   start(): void { if (!this.shutdown.signal.aborted) { this.started = true; this.schedule(); } }
@@ -148,4 +146,4 @@ export class ResourceGraph extends Service {
   }
 }
 
-declare module "cordis" { interface Context { resourceGraph: ResourceGraph } }
+declare module "../lifecycle.js" { interface Context { resourceGraph: ResourceGraph } }

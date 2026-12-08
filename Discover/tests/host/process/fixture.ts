@@ -28,7 +28,7 @@ export async function seedCrashFixture() {
     const guard = await ctx.resources.publish({ ...input, sourceRef: "guard.md", name: "Guard" });
     return { base, home, root, path, projectId: project.id, original, guard };
   } finally {
-    await ctx.fiber.dispose();
+    await ctx.close();
   }
 }
 

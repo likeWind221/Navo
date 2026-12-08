@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../src/app.js";
@@ -7,7 +7,7 @@ import {
   createSessionId,
   createToolCallId,
 } from "../../src/brand/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import type { JsonObject, ToolCallContentBlock } from "../../src/llm/types.js";
 import { NODE_AGENT_TOOL_NAMES } from "../../src/node/profile.js";
 import { READ_MAILBOX_TOOL_NAME } from "../../src/tools/builtins/mailbox/read.js";
@@ -26,7 +26,7 @@ import { MEMORY_STORAGE } from "../helpers/storage.js";
 let app: Context | undefined;
 
 afterEach(async () => {
-  await app?.fiber.dispose();
+  await app?.close();
   app = undefined;
 });
 
@@ -59,8 +59,8 @@ describe("Navo application integration", () => {
     ]);
     const execute = vi.fn(async (arguments_: JsonObject) =>
       ({ content: String(arguments_.text) }));
-    await app.plugin(Object.assign(
-      (ctx: Context) => {
+    {
+      const ctx = app;
         const unregisterAdapter = ctx.llm.registerAdapter("mock", adapter);
         const unregisterTool = ctx.tools.register({
           name: "echo",
@@ -73,13 +73,9 @@ describe("Navo application integration", () => {
           },
           execute,
         });
-        return () => {
-          unregisterTool();
-          unregisterAdapter();
-        };
-      },
-      { inject: ["llm", "tools"] },
-    ));
+        ctx.own(unregisterTool);
+        ctx.own(unregisterAdapter);
+    }
 
     await expect(app.agentRuntime.runTurn({
       sessionId,

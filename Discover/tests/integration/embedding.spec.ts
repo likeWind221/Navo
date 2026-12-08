@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 import { createApp } from "../../src/app.js";
 import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/index.js";
 
@@ -10,7 +10,7 @@ let app: Context | undefined;
 let root: string | undefined;
 
 afterEach(async () => {
-  await app?.fiber.dispose();
+  await app?.close();
   if (root !== undefined) await rm(root, { recursive: true, force: true });
 });
 
@@ -43,7 +43,7 @@ it("rebuilds Qwen indexes for OpenRouter, isolates private evidence and reuses p
     description: "Read", acceptanceCriteria: ["No private evidence"] } });
   await settle(app);
   expect(app.storage.atomic(tx => tx.listIndexBuilds("active"))).toHaveLength(2);
-  await app.fiber.dispose();
+  await app.close();
   const openrouter = resolveEmbeddingConfig({ EMBEDDING_PROVIDER: "openrouter", OPENROUTER_API_KEY: "key" })!;
   const config = { storage, node: nodeConfig, embedding: createEmbeddingProvider(openrouter, { fetch: request }) };
   const beforeMigration = request.mock.calls.length;
@@ -64,7 +64,7 @@ it("rebuilds Qwen indexes for OpenRouter, isolates private evidence and reuses p
   expect(JSON.stringify(visible)).not.toContain("private penguin");
   const beforeRestart = request.mock.calls.length;
   const buildIds = active.map(build => build.build_id).sort();
-  await app.fiber.dispose();
+  await app.close();
   app = await createApp(config);
   await settle(app);
   expect(request.mock.calls.length).toBe(beforeRestart);

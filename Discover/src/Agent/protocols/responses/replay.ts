@@ -1,4 +1,4 @@
-import type { JsonObject, ReplayEnvelope, ReplayItem } from "../../types.js";
+import type { JsonObject, ReplayEnvelope, ReplayItem } from "../../../llm/types.js";
 
 export function createResponsesReplay(
   provider: string,

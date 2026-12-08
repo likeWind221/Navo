@@ -2,14 +2,14 @@ import { ContentProcessor } from "../../../src/resource/content.js";
 import { ResourceGraph } from "../../../src/resource/graph.js";
 import { IndexSearch } from "../../../src/resource/index/search.js";
 import { ResourceRetrieval } from "../../../src/resource/retrieval.js";
-import { Context } from "cordis";
-import { afterEach } from "vitest";
+import { Context } from "../../../src/lifecycle.js";
+import { afterEach, expect, vi } from "vitest";
 
-import { AgentRuntime } from "../../../src/agent/index.js";
-import type { AgentRuntimeLimits } from "../../../src/agent/types.js";
+import { AgentRuntime } from "../../../src/Agent/index.js";
+import type { AgentRuntimeLimits } from "../../../src/Agent/types.js";
 import type { NodeId, ProjectId } from "../../../src/brand/index.js";
 import { LLMService } from "../../../src/llm/index.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import { MailboxStore } from "../../../src/mailbox/index.js";
 import { NodeSessionService } from "../../../src/node/session.js";
 import { NodeStore } from "../../../src/node/index.js";
@@ -42,7 +42,7 @@ import { memoryStorage } from "../../helpers/storage.js";
 const contexts = new Set<Context>();
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
@@ -55,48 +55,45 @@ export async function createKit(
   const ctx = new Context();
   contexts.add(ctx);
 
-  await ctx.plugin(SessionStore);
-  await ctx.plugin(LLMService);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(AgentRuntime, agentLimits);
+  ctx.sessions = new SessionStore(ctx);
+  ctx.llm = new LLMService();
+  ctx.tools = new ToolService(ctx);
+  ctx.agentRuntime = new AgentRuntime(ctx, agentLimits);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(ProjectWorkspaceStore);
-  await ctx.plugin(ResourceService);
-  await ctx.plugin(ContentProcessor);
-  await ctx.plugin(IndexSearch);
-  await ctx.plugin(ResourceGraph);
-  await ctx.plugin(ResourceRetrieval);
-  await ctx.plugin(MailboxStore);
-  await ctx.plugin(ResourceToolsPlugin);
-  await ctx.plugin(SendToMainTool);
-  await ctx.plugin(SubmitCompletionTool);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  ctx.resources = new ResourceService(ctx);
+  ctx.content = new ContentProcessor(ctx);
+  ctx.indexSearch = new IndexSearch(ctx);
+  ctx.resourceGraph = new ResourceGraph(ctx);
+  ctx.retrieval = new ResourceRetrieval(ctx);
+  ctx.mailbox = new MailboxStore(ctx);
+  ResourceToolsPlugin(ctx);
+  SendToMainTool(ctx);
+  SubmitCompletionTool(ctx);
   const searchAdapter = new MockSearchAdapter(searchEntries);
-  await ctx.plugin(SearchTool, { adapter: searchAdapter });
-  await ctx.plugin(FetchTool, { core: new MockFetchCore([]) });
+  SearchTool(ctx, { adapter: searchAdapter });
+  FetchTool(ctx, { core: new MockFetchCore([]) });
 
   const adapter = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", adapter);
 
-  const nodeFiber = ctx.plugin(NodeSessionService, {
+  ctx.nodeSessions = new NodeSessionService(ctx, {
     model: { provider: "mock", model: "project-runtime-test" },
   });
-  await nodeFiber;
-  await ctx.plugin(RoadmapStore);
-  await ctx.plugin(ReadMailboxTool);
-  await ctx.plugin(ReviewService);
-  await ctx.plugin(SubmitReviewTool);
-  await ctx.plugin(ReadNodeTurnTool);
-  await ctx.plugin(RoadmapToolsPlugin);
-  await ctx.plugin(SetProjectGoalTool);
-  const mainFiber = ctx.plugin(MainSessionService, { model: { provider: "mock", model: "project-runtime-test" } });
-  await mainFiber;
-  const runtimeFiber = ctx.plugin(ProjectRuntime);
-  await runtimeFiber;
-  await ctx.plugin(AutoRunService, autoRunConfig);
+  ctx.roadmaps = new RoadmapStore(ctx);
+  ReadMailboxTool(ctx);
+  ctx.reviews = new ReviewService(ctx);
+  SubmitReviewTool(ctx);
+  ReadNodeTurnTool(ctx);
+  RoadmapToolsPlugin(ctx);
+  SetProjectGoalTool(ctx);
+  ctx.mainSessions = new MainSessionService(ctx, { model: { provider: "mock", model: "project-runtime-test" } });
+  ctx.projectRuntime = new ProjectRuntime(ctx);
+  ctx.autoRun = new AutoRunService(ctx, autoRunConfig);
 
-  return { ctx, adapter, searchAdapter, runtimeFiber, nodeFiber, mainFiber };
+  return { ctx, adapter, searchAdapter };
 }
 
 export function createActor(ctx: Context, kind: "main" | "node") {
@@ -141,8 +138,5 @@ export function addRoadmap(ctx: Context, projectId: ProjectId, nodeIds: readonly
 }
 
 export async function flushUntil(condition: () => boolean): Promise<void> {
-  for (let index = 0; index < 30 && !condition(); index += 1) {
-    await Promise.resolve();
-  }
-  if (!condition()) throw new Error("expected asynchronous boundary was not reached");
+  await vi.waitFor(() => expect(condition()).toBe(true));
 }

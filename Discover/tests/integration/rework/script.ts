@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
+import type { MockLLMEntry } from "../../../src/Agent/adapters/mock.js";
 import type { GenerateRequest } from "../../../src/llm/types.js";
 import { answer, call, resultText, step } from "../longterm/script.js";
 

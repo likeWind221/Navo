@@ -2,14 +2,14 @@ import { ContentProcessor } from "../../src/resource/content.js";
 import { ResourceGraph } from "../../src/resource/graph.js";
 import { IndexSearch } from "../../src/resource/index/search.js";
 import { ResourceRetrieval } from "../../src/resource/retrieval.js";
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AgentRuntime } from "../../src/agent/index.js";
+import { AgentRuntime } from "../../src/Agent/index.js";
 import { createNodeId, createToolCallId } from "../../src/brand/index.js";
 import { LLMService } from "../../src/llm/index.js";
 import { MailboxStore } from "../../src/mailbox/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import type { ContentBlock, GenerateRequest, ToolCallContentBlock } from "../../src/llm/types.js";
 import { createNodeAgentProfile, NODE_AGENT_TOOL_NAMES } from "../../src/node/profile.js";
 import { NodeSessionService } from "../../src/node/session.js";
@@ -32,39 +32,39 @@ import { memoryStorage } from "../helpers/storage.js";
 const contexts = new Set<Context>();
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
 async function createKit(entries: ConstructorParameters<typeof MockLLMAdapter>[0]) {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(SessionStore);
-  await ctx.plugin(LLMService);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(AgentRuntime);
+  ctx.sessions = new SessionStore(ctx);
+  ctx.llm = new LLMService();
+  ctx.tools = new ToolService(ctx);
+  ctx.agentRuntime = new AgentRuntime(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(ProjectWorkspaceStore);
-  await ctx.plugin(ResourceService);
-  await ctx.plugin(ContentProcessor);
-  await ctx.plugin(IndexSearch);
-  await ctx.plugin(ResourceGraph);
-  await ctx.plugin(ResourceRetrieval);
-  await ctx.plugin(MailboxStore);
-  await ctx.plugin(ResourceToolsPlugin);
-  await ctx.plugin(SendToMainTool);
-  await ctx.plugin(SubmitCompletionTool);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  ctx.resources = new ResourceService(ctx);
+  ctx.content = new ContentProcessor(ctx);
+  ctx.indexSearch = new IndexSearch(ctx);
+  ctx.resourceGraph = new ResourceGraph(ctx);
+  ctx.retrieval = new ResourceRetrieval(ctx);
+  ctx.mailbox = new MailboxStore(ctx);
+  ResourceToolsPlugin(ctx);
+  SendToMainTool(ctx);
+  SubmitCompletionTool(ctx);
 
-  await ctx.plugin(SearchTool, { adapter: new MockSearchAdapter([]) });
-  await ctx.plugin(FetchTool, { core: new MockFetchCore([]) });
+  SearchTool(ctx, { adapter: new MockSearchAdapter([]) });
+  FetchTool(ctx, { core: new MockFetchCore([]) });
   const adapter = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", adapter);
-  const serviceFiber = await ctx.plugin(NodeSessionService, {
+  ctx.nodeSessions = new NodeSessionService(ctx, {
     model: { provider: "mock", model: "node-test" },
   });
-  return { ctx, adapter, serviceFiber };
+  return { ctx, adapter };
 }
 
 function createNode(ctx: Context, title = "Capability") {
@@ -105,8 +105,7 @@ function systemText(request: GenerateRequest): string {
 }
 
 async function flushUntil(condition: () => boolean): Promise<void> {
-  for (let index = 0; index < 30 && !condition(); index += 1) await Promise.resolve();
-  if (!condition()) throw new Error("expected asynchronous boundary was not reached");
+  await vi.waitFor(() => expect(condition()).toBe(true));
 }
 
 describe("NodeSessionService identity and context", () => {
@@ -273,18 +272,18 @@ describe("NodeSessionService scheduling and lifecycle", () => {
   });
 
   it("cancels active work and rejects queued work when unloaded", async () => {
-    const { ctx, adapter, serviceFiber } = await createKit([{ kind: "hang" }]);
+    const { ctx, adapter } = await createKit([{ kind: "hang" }]);
     const node = createNode(ctx);
     const active = ctx.nodeSessions.start({ nodeId: node.node.id, text: "active" });
     await flushUntil(() => adapter.requests.length === 1);
     const queued = ctx.nodeSessions.sendMessage({ nodeId: node.node.id, text: "queued" });
 
-    await serviceFiber.dispose();
+    await ctx.nodeSessions.close();
 
     await expect(active).resolves.toMatchObject({ turn: { status: "cancelled" } });
     await expect(queued).rejects.toMatchObject({ code: "node-session-service-unavailable" });
     expect(adapter.requests).toHaveLength(1);
-    expect(Reflect.get(ctx, "nodeSessions")).toBeUndefined();
+    expect(ctx.nodeSessions.available).toBe(false);
   });
 });
 

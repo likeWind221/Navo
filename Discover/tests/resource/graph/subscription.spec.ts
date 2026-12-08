@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { OpenAIAdapter } from "../../../src/llm/adapters/openai.js";
+import { OpenAIAdapter } from "../../../src/Agent/adapters/openai.js";
 import { cleanup, facts, fixture, publish } from "./fixture.js";
 
 afterEach(cleanup);

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { createApp } from "../../../src/app.js";
 import type { EmbeddingProvider, EmbeddingRequest } from "../../../src/embedding/types.js";
 import { CHUNKER_VERSION } from "../../../src/resource/content/chunker.js";
@@ -12,7 +12,7 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
@@ -229,5 +229,5 @@ async function settled(ctx: Context): Promise<void> {
 
 async function close(ctx: Context): Promise<void> {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }

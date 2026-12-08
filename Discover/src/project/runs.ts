@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import { isActiveRun, RUN_OUTPUT_MAX_CHARS } from "../../shared/http/run.js";
 import type { NodeRunSnapshot, NodeRunTurnSnapshot, RunEvent, RunStatus } from "../../shared/http/run.js";
-import type { TurnEvent } from "../agent/types.js";
+import type { TurnEvent } from "../Agent/types.js";
 import { createNodeId, createProjectId } from "../brand/index.js";
 import type { NodeSessionTurnResult } from "../node/session.js";
 

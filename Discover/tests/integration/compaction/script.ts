@@ -1,6 +1,6 @@
 import { createToolCallId } from "../../../src/brand/index.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
-import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
+import type { MockLLMEntry } from "../../../src/Agent/adapters/mock.js";
 import { FILE_TOOL_SCHEMAS } from "../../../src/tools/builtins/file/types.js";
 import { SEND_TO_MAIN_TOOL_NAME } from "../../../src/tools/builtins/mailbox/send.js";
 import { SUBMIT_COMPLETION_TOOL_NAME } from "../../../src/tools/builtins/node/submit.js";

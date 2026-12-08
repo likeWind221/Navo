@@ -21,7 +21,7 @@ DatabaseSync.prototype.exec = function (sql) {
 try {
   const ctx = await createApp({ storage: { path }, node: { session: { model: { provider: "mock", model: "test" } } } });
   await ctx.content.idle();
-  await ctx.fiber.dispose();
+  await ctx.close();
 } finally {
   await release();
 }

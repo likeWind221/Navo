@@ -1,6 +1,6 @@
 import type { EventId, ProjectId, SessionId } from "../../brand/index.js";
 
-declare module "cordis" {
+declare module "../../lifecycle.js" {
   interface Events {
     "project/changed"(projectId: ProjectId): void;
   }

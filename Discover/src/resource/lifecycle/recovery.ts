@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import { createProjectId, createResourceId } from "../../brand/index.js";
-import type { Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 import type { FileOperation } from "../../storage/resource/operations.js";
 import { assetLocation, pruneVersion, removeAsset, removeVersion, versionOwner } from "./assets.js";
 import { agreesWithOperation, operationEvent } from "./commit.js";

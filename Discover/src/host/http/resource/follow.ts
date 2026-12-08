@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import type { ResourceLibraryInputV1, ResourceLibrarySnapshotV1 } from "../../../../shared/http/resource.js";
 import type { ProjectId } from "../../../brand/index.js";
 import { createProjectId } from "../../../brand/index.js";

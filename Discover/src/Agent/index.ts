@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import { createMessageId, createStepId, createTurnId } from "../brand/index.js";
 import type { SessionId, StepId, TurnId } from "../brand/index.js";
@@ -12,9 +11,10 @@ import { resolveAgentRuntimeLimits, runWithModelRetries } from "./limits.js";
 import { AgentInbox } from "./inbox.js";
 import { TurnOutput } from "./output.js";
 import { requestModel } from "./request.js";
-import { acceptResponse } from "./response.js";
+import { prepareResponse } from "./response.js";
 import { runtimeFailure, turnResult } from "./result.js";
 import type { StepOutcome } from "./result.js";
+import { createAgentStream, type AgentStep } from "./mastra.js";
 import type {
   AgentRuntimeLimits,
   ResolvedRunTurnInput,
@@ -23,22 +23,20 @@ import type {
   TurnScope,
 } from "./types.js";
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     agentRuntime: AgentRuntime;
   }
 }
 
-export class AgentRuntime extends Service {
-  static inject = ["sessions", "llm", "tools"];
-
+export class AgentRuntime {
+  private readonly streamAgent = createAgentStream();
   private readonly defaultLimits: AgentRuntimeLimits;
   private readonly inbox: AgentInbox;
   private readonly turns = new Map<SessionId, TurnState>();
   private readonly sessions: SessionStore;
 
-  constructor(ctx: Context, limits: Partial<AgentRuntimeLimits> = {}) {
-    super(ctx, "agentRuntime");
+  constructor(private readonly ctx: Context, limits: Partial<AgentRuntimeLimits> = {}) {
     this.defaultLimits = resolveAgentRuntimeLimits(limits);
     this.inbox = new AgentInbox();
     this.sessions = ctx.sessions;
@@ -97,27 +95,7 @@ export class AgentRuntime extends Service {
           sessionId: input.sessionId,
           data: { message: input.userMessage },
         });
-        while (true) {
-          if (signal.aborted) {
-            result = turnResult("cancelled", turnId, steps, undefined);
-            break;
-          }
-          if (steps >= limits.maxSteps) {
-            const failure: Failure = {
-              code: "max-steps-exceeded",
-              message: `Turn reached its ${limits.maxSteps}-step limit.`,
-            };
-            this.appendError(input.sessionId, turnId, "runtime", failure);
-            result = turnResult("blocked", turnId, steps, failure);
-            break;
-          }
-          steps += 1;
-          const step = await this.runStep(turn);
-          if (step.status === "continue") continue;
-          const failure = "failure" in step ? step.failure : undefined;
-          result = turnResult(step.status, turnId, steps, failure);
-          break;
-        }
+        result = await this.runModelSteps(turn, () => { steps += 1; });
       } catch (error: unknown) {
         const status: TurnEndStatus = signal.aborted ? "cancelled" : "failed";
         const failure = signal.aborted ? undefined : runtimeFailure(error);
@@ -149,59 +127,59 @@ export class AgentRuntime extends Service {
     state.lastTurnId = turnId;
   }
 
-  private async runStep(turn: TurnScope): Promise<StepOutcome> {
+  private async runModelSteps(turn: TurnScope, onStep: () => void): Promise<TurnResult> {
     const { input, turnId, signal, limits } = turn;
-    const stepId = createStepId(randomUUID());
-    const messageId = createMessageId(randomUUID());
-    this.sessions.append({
-      type: "step-started",
-      sessionId: input.sessionId,
-      data: { turnId, stepId },
-    });
-    let outcome: StepOutcome;
-    try {
+    const { sessionId } = input;
+    let steps = 0;
+    let active: StepId | undefined;
+    let outcome: StepOutcome | undefined;
+    const save = (next: StepOutcome): void => { outcome = next; };
+    const finishStep = async (): Promise<void> => {
+      if (active === undefined) return;
+      const stepId = active;
+      active = undefined;
+      if (signal.aborted) outcome = { status: "cancelled", stepId };
+      if (outcome === undefined) {
+        outcome = { status: "failed", stepId, failure: runtimeFailure("Agent step ended without a result."), failureSource: "runtime" };
+      }
+      if ("failure" in outcome) this.appendError(sessionId, turnId, outcome.failureSource, outcome.failure, stepId);
+      this.sessions.append({ type: "step-ended", sessionId, data: { turnId, stepId, status: outcome.status } });
+      await turn.output.endStep();
+    };
+    const next = async (): Promise<AgentStep> => {
+      const stepId = createStepId(randomUUID());
+      const messageId = createMessageId(randomUUID());
+      active = stepId;
+      outcome = undefined;
+      steps += 1;
+      onStep();
+      this.sessions.append({ type: "step-started", sessionId, data: { turnId, stepId } });
       await turn.output.startStep(stepId, messageId);
-      const response = await runWithModelRetries(
-        signal,
-        limits.maxModelRetries,
-        () => requestModel(this.ctx, turn, stepId, messageId),
-      );
-      outcome = response.kind === "completed"
-        ? await acceptResponse(this.ctx, turn, stepId, response.value)
-        : response.kind === "cancelled"
-          ? { status: "cancelled", stepId }
-          : {
-              status: "failed",
-              stepId,
-              failure: response.failure,
-              failureSource: response.failure.code.startsWith("context-compaction") ? "runtime" : "llm",
-            };
-    } catch (error: unknown) {
-      outcome = signal.aborted
-        ? { status: "cancelled", stepId }
-        : {
-            status: "failed",
-            stepId,
-            failure: runtimeFailure(error),
-            failureSource: "runtime",
-          };
+      const response = await runWithModelRetries(signal, limits.maxModelRetries,
+        () => requestModel(this.ctx, turn, stepId, messageId));
+      if (response.kind === "completed") return prepareResponse(this.ctx, turn, stepId, response.value, save);
+      if (response.kind === "cancelled") save({ status: "cancelled", stepId });
+      else save({ status: "failed", stepId, failure: response.failure,
+        failureSource: response.failure.code.startsWith("context-compaction") ? "runtime" : "llm" });
+      return { calls: [] };
+    };
+    if (!signal.aborted) {
+      try {
+        const text = input.userMessage.content.flatMap(block => block.type === "text" ? [block.text] : []).join("\n");
+        await this.streamAgent(input.model, text || "Continue.", signal, limits.maxSteps, next, finishStep,
+          () => outcome?.status !== "continue");
+      } finally {
+        await finishStep();
+      }
     }
-    if ("failure" in outcome) {
-      this.appendError(
-        input.sessionId,
-        turnId,
-        outcome.failureSource,
-        outcome.failure,
-        stepId,
-      );
+    if (signal.aborted) return turnResult("cancelled", turnId, steps, undefined);
+    if (outcome?.status === "continue") {
+      const failure = { code: "max-steps-exceeded", message: `Turn reached its ${limits.maxSteps}-step limit.` };
+      this.appendError(sessionId, turnId, "runtime", failure);
+      return turnResult("blocked", turnId, steps, failure);
     }
-    this.sessions.append({
-      type: "step-ended",
-      sessionId: input.sessionId,
-      data: { turnId, stepId, status: outcome.status },
-    });
-    await turn.output.endStep();
-    return outcome;
+    if (outcome === undefined) throw new Error("Agent ended without a step.");
+    return turnResult(outcome.status, turnId, steps, "failure" in outcome ? outcome.failure : undefined);
   }
 
   private appendError(

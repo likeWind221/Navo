@@ -1,15 +1,17 @@
-import { Context } from "cordis";
+import { Context } from "./lifecycle.js";
 
-import { AgentRuntime } from "./agent/index.js";
-import type { AgentRuntimeLimits, TurnModelConfig } from "./agent/types.js";
+import type { ModelBinding } from "./Agent/providers.js";
+import { AgentRuntime } from "./Agent/index.js";
+import type { AgentRuntimeLimits, TurnModelConfig } from "./Agent/types.js";
 import type { SessionId } from "./brand/index.js";
 import { CompactCommand } from "./command/compact.js";
 import { SessionContextResolver } from "./command/context.js";
 import { CommandService } from "./command/index.js";
 import { LLMService } from "./llm/index.js";
 import { MailboxStore } from "./mailbox/index.js";
-import type { NodePluginConfig } from "./node/plugin.js";
-import { NodePlugin } from "./node/plugin.js";
+import type { NodeSessionServiceConfig } from "./node/session.js";
+import { NodeStore } from "./node/index.js";
+import { NodeSessionService } from "./node/session.js";
 import { resolveAgentBinding } from "./project/binding.js";
 import { ProjectRuntime } from "./project/index.js";
 import { AutoRunService } from "./project/autorun.js";
@@ -17,7 +19,6 @@ import { MainSessionService } from "./project/session.js";
 import { ResourcePlugin, startResourceWorkers, type ResourcePluginConfig } from "./resource/plugin.js";
 import { SessionStore } from "./session/index.js";
 import { OrdinarySessionDirectory } from "./session/directory.js";
-import { SessionError } from "./session/errors.js";
 import { StorageService } from "./storage/index.js";
 import type { StorageConfig } from "./storage/index.js";
 import { ProjectStore } from "./project/store.js";
@@ -43,7 +44,8 @@ export interface NavoAppConfig extends ResourcePluginConfig {
   readonly storage: StorageConfig;
   readonly runtime?: Partial<AgentRuntimeLimits>;
   readonly tools?: ToolsPluginConfig;
-  readonly node: NodePluginConfig;
+  readonly node: { readonly session: NodeSessionServiceConfig };
+  readonly models?: readonly ModelBinding[];
   readonly agent?: {
     readonly model: TurnModelConfig;
     readonly systemPrompt?: string;
@@ -51,78 +53,56 @@ export interface NavoAppConfig extends ResourcePluginConfig {
   };
 }
 
-export async function NavoApp(
+async function assembleApp(
   ctx: Context,
   config: NavoAppConfig,
 ): Promise<void> {
-  await ctx.plugin(StorageService, config.storage);
-  let resolveSessionProject: ((sessionId: SessionId) => string | null) | undefined;
-  ctx.inject(["projects", "nodes"], scope => {
-    resolveSessionProject = sessionId => resolveAgentBinding(scope, sessionId)?.projectId ?? null;
-    return () => { resolveSessionProject = undefined; };
+  ctx.storage = new StorageService(ctx, config.storage);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.sessions = new SessionStore(ctx, {
+    persistence: true,
+    resolveProjectId: sessionId => resolveAgentBinding(ctx, sessionId)?.projectId ?? null,
   });
-  await Promise.all([
-    ctx.plugin(SessionStore, { persistence: true, resolveProjectId: (sessionId: SessionId) => {
-      if (resolveSessionProject === undefined) {
-        throw new SessionError("persistence-unavailable", "Session ownership is unavailable.");
-      }
-      return resolveSessionProject(sessionId);
-    } }),
-    ctx.plugin(ProjectStore),
-    ctx.plugin(LLMService),
-  ]);
-  await ctx.plugin(ProjectWorkspaceStore);
-
-  let resolveProjectFileEnvironment:
-    | ((sessionId: SessionId) => Promise<FileEnvironment | undefined>)
-    | undefined;
-  ctx.inject(["projects", "nodes", "projectWorkspaces"], (bindingCtx) => {
-    resolveProjectFileEnvironment = async (sessionId) => {
-      const binding = resolveAgentBinding(bindingCtx, sessionId);
-      if (binding === undefined) return undefined;
-      let workspace;
-      try {
-        workspace = await bindingCtx.projectWorkspaces.require(binding.projectId);
-      } catch (error: unknown) {
-        if (error instanceof WorkspaceError) throw new FileError("path-not-allowed", error.message);
-        throw error;
-      }
-      return createFileEnvironment(workspace.root, workspace.root, [workspace.navoRoot]);
-    };
-    return () => {
-      resolveProjectFileEnvironment = undefined;
-    };
-  });
-
-  await ctx.plugin(
-    ToolsPlugin,
-    projectAwareToolsConfig(config.tools, async (sessionId) =>
-      resolveProjectFileEnvironment?.(sessionId)),
-  );
-  await ctx.plugin(AgentRuntime, config.runtime);
-  await ctx.plugin(CommandService);
-  await ctx.plugin(NodePlugin, config.node);
-  await ctx.plugin(OrdinarySessionDirectory);
-  await ctx.plugin(MailboxStore);
-  await ctx.plugin(ResourcePlugin, config);
-  await ctx.plugin(ResourceToolsPlugin);
-  await ctx.plugin(SendToMainTool);
-  await ctx.plugin(SubmitCompletionTool);
-  await ctx.plugin(ReadMailboxTool);
-  await ctx.plugin(ReviewService);
-  await ctx.plugin(SubmitReviewTool);
-  await ctx.plugin(ReadNodeTurnTool);
-  await ctx.plugin(MainSessionService, {
+  ctx.llm = new LLMService();
+  for (const { provider, adapter } of config.models ?? []) ctx.own(ctx.llm.registerAdapter(provider, adapter));
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  await ToolsPlugin(ctx, projectAwareToolsConfig(config.tools, async sessionId => {
+    const binding = resolveAgentBinding(ctx, sessionId);
+    if (binding === undefined) return undefined;
+    let workspace;
+    try {
+      workspace = await ctx.projectWorkspaces.require(binding.projectId);
+    } catch (error: unknown) {
+      if (error instanceof WorkspaceError) throw new FileError("path-not-allowed", error.message);
+      throw error;
+    }
+    return createFileEnvironment(workspace.root, workspace.root, [workspace.navoRoot]);
+  }));
+  ctx.agentRuntime = new AgentRuntime(ctx, config.runtime);
+  ctx.commands = new CommandService(ctx);
+  ctx.nodeSessions = new NodeSessionService(ctx, config.node.session);
+  ctx.sessionDirectory = new OrdinarySessionDirectory(ctx);
+  ctx.mailbox = new MailboxStore(ctx);
+  await ResourcePlugin(ctx, config);
+  ResourceToolsPlugin(ctx);
+  SendToMainTool(ctx);
+  SubmitCompletionTool(ctx);
+  ReadMailboxTool(ctx);
+  ctx.reviews = new ReviewService(ctx);
+  SubmitReviewTool(ctx);
+  ReadNodeTurnTool(ctx);
+  ctx.mainSessions = new MainSessionService(ctx, {
     model: config.node.session.model,
     allowFileTools: config.tools?.file !== undefined,
   });
-  await ctx.plugin(SessionContextResolver, config.agent === undefined ? {} : { agent: config.agent });
-  await ctx.plugin(CompactCommand);
-  await ctx.plugin(RoadmapStore);
-  await ctx.plugin(ProjectRuntime);
-  await ctx.plugin(AutoRunService);
-  await ctx.plugin(RoadmapToolsPlugin);
-  await ctx.plugin(SetProjectGoalTool);
+  ctx.sessionContexts = new SessionContextResolver(ctx, config.agent === undefined ? {} : { agent: config.agent });
+  new CompactCommand(ctx);
+  ctx.roadmaps = new RoadmapStore(ctx);
+  ctx.projectRuntime = new ProjectRuntime(ctx);
+  ctx.autoRun = new AutoRunService(ctx);
+  RoadmapToolsPlugin(ctx);
+  SetProjectGoalTool(ctx);
 }
 
 export async function createApp(
@@ -130,11 +110,11 @@ export async function createApp(
 ): Promise<Context> {
   const ctx = new Context();
   try {
-    await ctx.plugin(NavoApp, config);
+    await assembleApp(ctx, config);
     startResourceWorkers(ctx);
     return ctx;
   } catch (error: unknown) {
-    await ctx.fiber.dispose();
+    await ctx.close();
     throw error;
   }
 }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { StorageService } from "../../src/storage/index.js";
@@ -15,7 +15,7 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
@@ -30,13 +30,13 @@ async function databasePath(): Promise<string> {
 async function open(path: string): Promise<Context> {
   const ctx = new Context();
   contexts.push(ctx);
-  await ctx.plugin(StorageService, { path });
+  ctx.storage = new StorageService(ctx, { path });
   return ctx;
 }
 
 async function close(ctx: Context): Promise<void> {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 function raw(path: string, statement: string): void {
@@ -49,6 +49,29 @@ function raw(path: string, statement: string): void {
 }
 
 describe("StorageService", () => {
+  it("closes SQLite after every shutdown callback settles, even when one fails", async () => {
+    const path = await databasePath();
+    const ctx = await open(path);
+    const gate = Promise.withResolvers<void>();
+    let closed = false;
+    let readBeforeClose = false;
+    ctx.storage.beforeClose(async () => { throw new Error("cleanup failed"); });
+    ctx.storage.beforeClose(async () => {
+      await gate.promise;
+      ctx.storage.loadEvents("project");
+      readBeforeClose = true;
+    });
+    const closing = expect(close(ctx).finally(() => { closed = true; }))
+      .rejects.toThrow("Could not close Discover services.");
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const closedBeforeRelease = closed;
+    gate.resolve();
+    await closing;
+    expect(closedBeforeRelease).toBe(false);
+    expect(readBeforeClose).toBe(true);
+    expect(() => ctx.storage.loadEvents("project")).toThrow();
+  });
+
   it.each(["mailbox", "resource"] as const)("reopens contiguous %s events", async domain => {
     const path = await databasePath();
     const first = await open(path);
@@ -182,7 +205,7 @@ describe("StorageService", () => {
     await close(first);
 
     const recovered = await open(path);
-    await recovered.plugin(SessionStore, { persistence: true });
+    recovered.sessions = new SessionStore(recovered, { persistence: true });
     expect(recovered.sessions.deriveMessages(sessionId).map(message => message.id)).toEqual([checkpointId]);
     const events = recovered.storage.loadEvents("session").get(sessionId)?.events as
       readonly { readonly type: string; readonly data?: { readonly compactionId?: string; readonly status?: string } }[] | undefined;
@@ -276,7 +299,7 @@ describe("StorageService", () => {
     await close(first);
 
     const recovered = await open(path);
-    await recovered.plugin(SessionStore, { persistence: true });
+    recovered.sessions = new SessionStore(recovered, { persistence: true });
     expect(recovered.sessions.deriveMessages(sessionId).map(message => message.id)).toEqual([checkpointId]);
     const events = recovered.storage.loadEvents("session").get(sessionId)?.events as
       readonly { readonly type: string; readonly data?: { readonly compactionId?: string; readonly status?: string } }[] | undefined;

@@ -4,7 +4,7 @@ import type {
   Message,
   MessageContent,
   ToolCallContentBlock,
-} from "../../types.js";
+} from "../../../llm/types.js";
 
 export interface ChatCompletionsRequestOptions {
   readonly reasoningField?: "reasoning_content";

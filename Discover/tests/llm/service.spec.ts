@@ -1,9 +1,7 @@
-import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ModelEvent } from "../../src/llm/types.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
-import { LLMService } from "../../src/llm/index.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import {
   collect,
   createLLMTestKit,
@@ -80,31 +78,19 @@ describe("LLM adapter registration lifecycle", () => {
     expect(() => ctx.llm.registerAdapter("mock", second)).not.toThrow();
   });
 
-  it("withdraws a registration with its owning plugin", async () => {
+  it("withdraws a registration when its owner closes", async () => {
     const ctx = await kit.createContext();
     const adapter = new MockLLMAdapter([{ kind: "events", events: textEvents }]);
-    const owner = await ctx.plugin(Object.assign(
-      (inner: Context) => inner.llm.registerAdapter("scoped", adapter),
-      { inject: ["llm"] },
-    ));
+    ctx.own(ctx.llm.registerAdapter("scoped", adapter));
 
     expect(await collect(ctx.llm.stream(request("scoped")))).toEqual(textEvents);
-    await owner.dispose();
+    await ctx.close();
     expect((await collect(ctx.llm.stream(request("scoped"))))[0]).toMatchObject({
       type: "finished",
       reason: { kind: "error", failure: { code: "adapter-not-found" } },
     });
   });
 
-  it("releases the Cordis service with its fiber", async () => {
-    const ctx = new Context();
-    kit.track(ctx);
-    const fiber = await ctx.plugin(LLMService);
-
-    expect(ctx.llm).toBeInstanceOf(LLMService);
-    await fiber.dispose();
-    expect(Reflect.get(ctx, "llm")).toBeUndefined();
-  });
 });
 
 describe("MockLLMAdapter scripts", () => {

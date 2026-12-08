@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
-import type { RunTurnInput, SessionAgentContext, TurnResult, TurnModelConfig } from "../agent/types.js";
+import type { RunTurnInput, SessionAgentContext, TurnResult, TurnModelConfig } from "../Agent/types.js";
 import {
   createMessageId,
   createSessionId,
@@ -34,7 +33,7 @@ export interface NodeSessionTurnResult {
   readonly turn: TurnResult;
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     nodeSessions: NodeSessionService;
   }
@@ -46,9 +45,7 @@ interface PendingTurn {
   readonly signal: AbortSignal;
 }
 
-export class NodeSessionService extends Service {
-  static inject = ["nodes", "projects", "agentRuntime", "tools", "sessions"];
-
+export class NodeSessionService {
   private readonly model: TurnModelConfig;
 
   private readonly tails = new Map<SessionId, Promise<void>>();
@@ -57,23 +54,21 @@ export class NodeSessionService extends Service {
 
   private readonly controllers = new Set<AbortController>();
 
-  private contextScope: Context | undefined;
-
   private unavailable = false;
 
-  constructor(ctx: Context, config: NodeSessionServiceConfig) {
-    super(ctx, "nodeSessions");
+  constructor(private readonly ctx: Context, config: NodeSessionServiceConfig) {
     this.model = snapshotModel(config?.model);
-    this.ctx.inject(["projects", "nodes", "resources"], (scope) => {
-      this.contextScope = scope;
-      return () => {
-        if (this.contextScope === scope) this.contextScope = undefined;
-      };
-    });
-    this.ctx.effect(() => () => {
-      this.unavailable = true;
-      for (const controller of this.controllers) controller.abort();
-    }, "nodeSessions.lifecycle");
+    ctx.own(() => this.close());
+  }
+
+  get available(): boolean {
+    return !this.unavailable;
+  }
+
+  async close(): Promise<void> {
+    this.unavailable = true;
+    for (const controller of this.controllers) controller.abort();
+    await Promise.all(this.tails.values());
   }
 
   start(input: NodeSessionMessageInput): Promise<NodeSessionTurnResult> {
@@ -100,7 +95,7 @@ export class NodeSessionService extends Service {
       throw new NodeError("node-session-required", `Session '${sessionId}' is not bound to a Node.`);
     }
     requireNodeProjectBinding(this.ctx, sessionId, node.node.projectId);
-    const scope = this.contextScope;
+    const scope = this.ctx.resources === undefined ? undefined : this.ctx;
     if (scope === undefined) {
       throw new NodeError(
         "node-context-unavailable",
@@ -180,7 +175,7 @@ export class NodeSessionService extends Service {
       working = true;
       this.active.set(sessionId, pending);
       pending.signal.throwIfAborted();
-      const scope = this.contextScope;
+      const scope = this.ctx.resources === undefined ? undefined : this.ctx;
       if (scope === undefined) {
         throw new NodeError(
           "node-context-unavailable",

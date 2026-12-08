@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import type { ProjectId } from "../../src/brand/index.js";
 import { abortActive } from "./setup.js";
@@ -51,7 +51,7 @@ export async function disposeWithin(app: Context, timeoutMs: number): Promise<Di
   const timeout = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), Math.max(1, timeoutMs));
   });
-  const disposal = app.fiber.dispose().then(
+  const disposal = app.close().then(
     () => "disposed" as const,
     (error: unknown) => ({ error: describe(error).message }),
   );

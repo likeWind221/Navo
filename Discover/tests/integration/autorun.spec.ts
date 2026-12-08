@@ -7,7 +7,7 @@ import { createWorld, flushUntil } from "./autorun/helpers.js";
 import { failureScenario, reworkSkipScenario } from "./autorun/script.js";
 
 
-async function state(app: import("cordis").Context, projectId: ProjectId) {
+async function state(app: import("../../src/lifecycle.js").Context, projectId: ProjectId) {
   const sessions = app.nodes.getByProject(projectId)
     .map(node => node.sessionId)
     .filter((sessionId): sessionId is SessionId => sessionId !== undefined);
@@ -20,7 +20,7 @@ async function state(app: import("cordis").Context, projectId: ProjectId) {
   };
 }
 
-function createProject(app: import("cordis").Context, workspaceRoot: string, titles: readonly string[]) {
+function createProject(app: import("../../src/lifecycle.js").Context, workspaceRoot: string, titles: readonly string[]) {
   const project = app.projects.create({ name: "AutoRun Project", goal: "Complete the approved work plan." });
   return app.projectWorkspaces.create(project.id, workspaceRoot).then(() => {
     const nodes = titles.map(title => app.nodes.create({

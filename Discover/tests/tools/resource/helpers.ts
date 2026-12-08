@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 
 import { createApp } from "../../../src/app.js";
 import {
@@ -21,7 +21,7 @@ const roots: string[] = [];
 let callSequence = 0;
 
 export async function cleanupResourceToolFixtures(): Promise<void> {
-  await Promise.all(apps.splice(0).map(app => app.fiber.dispose()));
+  await Promise.all(apps.splice(0).map(app => app.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
   callSequence = 0;
 }

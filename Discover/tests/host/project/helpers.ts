@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { afterEach, expect } from "vitest";
 
 import type { AgentTurnV2Event } from "../../../shared/http/content.js";
@@ -15,8 +15,8 @@ import type { AutoRunFollowEventV1 } from "../../../shared/http/project/autorun.
 import type { ProjectSessionRecoveryV1 } from "../../../shared/http/project/session.js";
 import { createApp } from "../../../src/app.js";
 import { createNodeId, createProjectId } from "../../../src/brand/index.js";
-import { createHttpHost } from "../../../src/host/http/server.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { createHttpHost } from "../../../src/server.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import type { StorageConfig } from "../../../src/storage/index.js";
 import { MEMORY_STORAGE } from "../../helpers/storage.js";
 
@@ -43,7 +43,7 @@ export async function host(
   let closing: Promise<void> | undefined;
   const close = () => closing ??= (async () => {
     await server.close();
-    await ctx.fiber.dispose();
+    await ctx.close();
   })();
   cleanups.push(close);
   return { ctx, client, adapter, close, server };

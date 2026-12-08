@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 import type { ProjectId } from "../../brand/index.js";
 import { ResourceError } from "../errors.js";
 import { insideFolder, libraryPathKey, normalizeLibraryPath } from "../library.js";

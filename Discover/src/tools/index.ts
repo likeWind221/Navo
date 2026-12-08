@@ -1,5 +1,4 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { SessionId, ToolCallId } from "../brand/index.js";
 import type {
@@ -42,18 +41,17 @@ export {
 } from "./errors.js";
 export type { ToolServiceErrorCode } from "./errors.js";
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     tools: ToolService;
   }
 }
 
 /** Provider-independent tool registry and sequential execution boundary. */
-export class ToolService extends Service {
+export class ToolService {
   private readonly tools = new Map<string, RegisteredTool>();
 
   constructor(ctx: Context) {
-    super(ctx, "tools");
   }
 
   register(definition: ToolDefinition): ToolRegistration {

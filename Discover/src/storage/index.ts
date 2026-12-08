@@ -2,8 +2,7 @@ import type { GraphTransaction } from "./resource/graph.js";
 import { graphTransaction } from "./resource/graph/transaction.js";
 import type { DatabaseSync } from "node:sqlite";
 
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import { resourceContentTransaction, type ResourceContentTransaction } from "./resource/content.js";
 import { fileOperationTransaction, type FileOperationTransaction } from "./resource/operations.js";
@@ -21,7 +20,7 @@ import { chunkTransaction, type ChunkTransaction } from "./resource/chunks.js";
 import { lexicalTransaction, type LexicalTransaction } from "./resource/lexical.js";
 import { nodeRunStorage } from "./project/runs.js";
 
-export class StorageService extends Service {
+export class StorageService {
   private readonly db: DatabaseSync;
   private readonly closing = new Set<() => Promise<void>>();
   readonly recovery: RecoveryPlan;
@@ -30,13 +29,14 @@ export class StorageService extends Service {
   private readonly transaction: StorageTransaction;
 
   constructor(ctx: Context, config: StorageConfig) {
-    super(ctx, "storage");
     this.db = openDatabase(config.path);
     this.nodeRuns = nodeRunStorage(this.db);
-    this.ctx.effect(() => async () => {
-      await Promise.all([...this.closing].map(work => work()));
+    ctx.own(async () => {
+      const outcomes = await Promise.allSettled([...this.closing].map(async work => work()));
       if (this.db.isOpen) this.db.close();
-    }, "storage.lifecycle");
+      const failures = outcomes.flatMap(outcome => outcome.status === "rejected" ? [outcome.reason] : []);
+      if (failures.length > 0) throw new AggregateError(failures, "SQLite shutdown callbacks failed.");
+    });
     try {
       this.transaction = createTransaction(this.db);
       const recovery = buildRecoveryPlan(this.db);
@@ -257,7 +257,7 @@ function read<T>(message: string, operation: () => T): T {
   }
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     storage: StorageService;
   }

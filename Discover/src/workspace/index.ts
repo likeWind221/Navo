@@ -1,8 +1,7 @@
 import { lstat, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import { createProjectId } from "../brand/index.js";
 import type { ProjectId } from "../brand/index.js";
@@ -29,14 +28,11 @@ import {
   validateWorkspaceRoot,
 } from "./path.js";
 
-export class ProjectWorkspaceStore extends Service {
-  static inject = ["projects", "storage"];
-
+export class ProjectWorkspaceStore {
   private readonly byProject = new Map<ProjectId, ProjectWorkspace>();
   private readonly byRoot = new Map<string, ProjectId>();
 
-  constructor(ctx: Context) {
-    super(ctx, "projectWorkspaces");
+  constructor(private readonly ctx: Context) {
     for (const binding of ctx.storage.recovery.workspaceBindings) {
       const projectId = createProjectId(binding.projectId);
       if (ctx.projects.get(projectId) === undefined) {
@@ -234,7 +230,7 @@ function unavailable(): WorkspaceError {
   );
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     projectWorkspaces: ProjectWorkspaceStore;
   }

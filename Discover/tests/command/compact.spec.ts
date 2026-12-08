@@ -1,15 +1,15 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AgentRuntime } from "../../src/agent/index.js";
-import type { SessionAgentContext } from "../../src/agent/types.js";
+import { AgentRuntime } from "../../src/Agent/index.js";
+import type { SessionAgentContext } from "../../src/Agent/types.js";
 import { createMessageId, createSessionId, createStepId, createTurnId } from "../../src/brand/index.js";
 import type { SessionId } from "../../src/brand/index.js";
 import { CompactCommand } from "../../src/command/compact.js";
 import { SessionContextResolver } from "../../src/command/context.js";
 import { CommandService } from "../../src/command/index.js";
 import { createSessionCommandHandler } from "../../src/host/http/session/command.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import { LLMService } from "../../src/llm/index.js";
 import { MailboxStore } from "../../src/mailbox/index.js";
 import { NODE_AGENT_TOOL_NAMES } from "../../src/node/profile.js";
@@ -30,7 +30,7 @@ import { memoryStorage } from "../helpers/storage.js";
 const contexts = new Set<Context>();
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
@@ -56,22 +56,22 @@ async function createKit(
 ): Promise<Kit> {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(SessionStore);
-  await ctx.plugin(LLMService);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(AgentRuntime);
+  ctx.sessions = new SessionStore(ctx);
+  ctx.llm = new LLMService();
+  ctx.tools = new ToolService(ctx);
+  ctx.agentRuntime = new AgentRuntime(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(ProjectWorkspaceStore);
-  await ctx.plugin(ResourceService);
-  await ctx.plugin(MailboxStore);
-  await ctx.plugin(CommandService);
-  await ctx.plugin(MainSessionService, { model: compactingModel });
-  await ctx.plugin(NodeSessionService, { model: compactingModel });
-  await ctx.plugin(OrdinarySessionDirectory);
-  await ctx.plugin(SessionContextResolver, agent === null ? {} : { agent: { ...agent } });
-  await ctx.plugin(CompactCommand);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  ctx.resources = new ResourceService(ctx);
+  ctx.mailbox = new MailboxStore(ctx);
+  ctx.commands = new CommandService(ctx);
+  ctx.mainSessions = new MainSessionService(ctx, { model: compactingModel });
+  ctx.nodeSessions = new NodeSessionService(ctx, { model: compactingModel });
+  ctx.sessionDirectory = new OrdinarySessionDirectory(ctx);
+  ctx.sessionContexts = new SessionContextResolver(ctx, agent === null ? {} : { agent: { ...agent } });
+  new CompactCommand(ctx);
   const adapter = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", adapter);
   return { ctx, adapter };

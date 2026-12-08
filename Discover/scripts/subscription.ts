@@ -7,9 +7,9 @@ import { createInterface } from "node:readline";
 import { HttpClient, jsonBody } from "../shared/http/client.js";
 import type { AgentTurnInput } from "../shared/http/agent.js";
 import type { AgentTurnV2Event } from "../shared/http/content.js";
-import { ChatGPTAuth } from "../src/llm/auth/chatgpt.js";
-import { ChatGPTStore } from "../src/llm/auth/chatgpt/store.js";
-import { ChatGPTTokens } from "../src/llm/auth/chatgpt/token.js";
+import { ChatGPTAuth } from "../src/Agent/auth/chatgpt.js";
+import { ChatGPTStore } from "../src/Agent/auth/chatgpt/store.js";
+import { ChatGPTTokens } from "../src/Agent/auth/chatgpt/token.js";
 import {
   createAcceptanceEnvironment,
   REAL_ACCEPTANCE_MODEL,
@@ -121,7 +121,7 @@ async function withHost(
   use: (client: HttpClient) => Promise<void>,
 ): Promise<void> {
   const token = randomBytes(32).toString("base64url");
-  const child = spawn(process.execPath, ["--import", "tsx", "src/host/main.ts"], {
+  const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts"], {
     cwd: process.cwd(), env: { ...environment, NAVO_HTTP_PORT: "0", NAVO_HTTP_TOKEN: token },
     windowsHide: true, stdio: ["ignore", "ignore", "pipe"],
   });

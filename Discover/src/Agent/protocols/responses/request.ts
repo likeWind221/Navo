@@ -8,7 +8,7 @@ import type {
   JsonValue,
   Message,
   ToolCallContentBlock,
-} from "../../types.js";
+} from "../../../llm/types.js";
 
 export interface ResponsesRequestOptions {
   readonly toolNamespace: string;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import { turnContextMessage } from "../../src/context/index.js";
 import { createProjectTurnContext } from "../../src/project/session/context.js";

@@ -76,7 +76,7 @@ it.each(["empty_content", "pdf_parse_failed", "content_limit_exceeded", "page_li
   ctx.content.retry(project.id, resource.id);
   await ctx.content.idle();
   expect(attempts[0]).not.toBe(attempts[1]);
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restoredExtract = vi.fn(async () => ready("restored"));
   const restored = await openContent(path, { extractor: restoredExtract });
   restored.content.start();

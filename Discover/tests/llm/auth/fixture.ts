@@ -5,9 +5,9 @@ import { join } from "node:path";
 
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
-import { ChatGPTAuth } from "../../../src/llm/auth/chatgpt.js";
-import { ChatGPTStore } from "../../../src/llm/auth/chatgpt/store.js";
-import { AUTH_ISSUER, SHARING_SCOPE } from "../../../src/llm/auth/chatgpt/types.js";
+import { ChatGPTAuth } from "../../../src/Agent/auth/chatgpt.js";
+import { ChatGPTStore } from "../../../src/Agent/auth/chatgpt/store.js";
+import { AUTH_ISSUER, SHARING_SCOPE } from "../../../src/Agent/auth/chatgpt/types.js";
 
 export async function authFixture() {
   const home = await mkdtemp(join(tmpdir(), "navo-auth-"));

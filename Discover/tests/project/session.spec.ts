@@ -2,12 +2,12 @@ import { ContentProcessor } from "../../src/resource/content.js";
 import { ResourceGraph } from "../../src/resource/graph.js";
 import { IndexSearch } from "../../src/resource/index/search.js";
 import { ResourceRetrieval } from "../../src/resource/retrieval.js";
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { AgentRuntime } from "../../src/agent/index.js";
+import { AgentRuntime } from "../../src/Agent/index.js";
 import { createProjectId } from "../../src/brand/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import { LLMService } from "../../src/llm/index.js";
 import type { GenerateRequest } from "../../src/llm/types.js";
 import { MailboxStore } from "../../src/mailbox/index.js";
@@ -35,37 +35,37 @@ import { memoryStorage } from "../helpers/storage.js";
 const contexts = new Set<Context>();
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
 async function createKit(entries: ConstructorParameters<typeof MockLLMAdapter>[0]) {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(SessionStore);
-  await ctx.plugin(LLMService);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(AgentRuntime);
+  ctx.sessions = new SessionStore(ctx);
+  ctx.llm = new LLMService();
+  ctx.tools = new ToolService(ctx);
+  ctx.agentRuntime = new AgentRuntime(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(ProjectWorkspaceStore);
-  await ctx.plugin(ResourceService);
-  await ctx.plugin(ContentProcessor);
-  await ctx.plugin(IndexSearch);
-  await ctx.plugin(ResourceGraph);
-  await ctx.plugin(ResourceRetrieval);
-  await ctx.plugin(MailboxStore);
-  await ctx.plugin(ResourceToolsPlugin);
-  await ctx.plugin(ReadMailboxTool);
-  await ctx.plugin(SearchTool, { adapter: new MockSearchAdapter([]) });
-  await ctx.plugin(FetchTool, { core: new MockFetchCore([]) });
-  await ctx.plugin(RoadmapStore);
-  await ctx.plugin(RoadmapToolsPlugin);
-  await ctx.plugin(SetProjectGoalTool);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  ctx.resources = new ResourceService(ctx);
+  ctx.content = new ContentProcessor(ctx);
+  ctx.indexSearch = new IndexSearch(ctx);
+  ctx.resourceGraph = new ResourceGraph(ctx);
+  ctx.retrieval = new ResourceRetrieval(ctx);
+  ctx.mailbox = new MailboxStore(ctx);
+  ResourceToolsPlugin(ctx);
+  ReadMailboxTool(ctx);
+  SearchTool(ctx, { adapter: new MockSearchAdapter([]) });
+  FetchTool(ctx, { core: new MockFetchCore([]) });
+  ctx.roadmaps = new RoadmapStore(ctx);
+  RoadmapToolsPlugin(ctx);
+  SetProjectGoalTool(ctx);
   const adapter = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", adapter);
-  await ctx.plugin(MainSessionService, {
+  ctx.mainSessions = new MainSessionService(ctx, {
     model: { provider: "mock", model: "main-test" },
   });
   return { ctx, adapter };

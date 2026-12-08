@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { EmbeddingProvider } from "../embedding/types.js";
 import { ContentProcessor } from "./content.js";
@@ -19,15 +19,15 @@ export interface ResourcePluginConfig {
 
 export async function ResourcePlugin(ctx: Context, config: ResourcePluginConfig): Promise<void> {
   const indexing = config.embedding === undefined ? {} : { provider: config.embedding };
-  await ctx.plugin(ResourceService, config.resources);
-  await ctx.plugin(ResourceRecovery);
-  await ctx.plugin(ContentProcessor);
-  await ctx.plugin(ResourceIndexProcessor, indexing);
-  await ctx.plugin(IndexSearch, indexing);
-  await ctx.plugin(ResourceGraph, config.graph);
-  await ctx.plugin(ResourceRetrieval);
-  await ctx.plugin(UserResourceService);
-  await ctx.plugin(UserResourceSearch);
+  ctx.resources = new ResourceService(ctx, config.resources);
+  await ResourceRecovery(ctx);
+  ctx.content = new ContentProcessor(ctx);
+  ctx.resourceIndex = new ResourceIndexProcessor(ctx, indexing);
+  ctx.indexSearch = new IndexSearch(ctx, indexing);
+  ctx.resourceGraph = new ResourceGraph(ctx, config.graph);
+  ctx.retrieval = new ResourceRetrieval(ctx);
+  ctx.userResources = new UserResourceService(ctx);
+  ctx.userResourceSearch = new UserResourceSearch(ctx);
 }
 
 export function startResourceWorkers(ctx: Context): void {

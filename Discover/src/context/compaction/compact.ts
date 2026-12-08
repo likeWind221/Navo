@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 
 import { createMessageId } from "../../brand/index.js";
 import type { SessionId, TurnId } from "../../brand/index.js";
 import type { GenerateRequest, UserMessage } from "../../llm/types.js";
-import type { TurnModelConfig } from "../../agent/types.js";
+import type { TurnModelConfig } from "../../Agent/types.js";
 import { resolveContextBudget, HEADROOM_TOKENS } from "../budget.js";
 import { estimateMessage, measureContext } from "../meter.js";
 import { selectCompactablePrefix } from "./selector.js";

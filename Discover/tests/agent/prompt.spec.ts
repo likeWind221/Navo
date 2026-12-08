@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CORE_AGENT_PROMPT, composeSystemPrompt } from "../../src/agent/prompt.js";
+import { CORE_AGENT_PROMPT, composeSystemPrompt } from "../../src/Agent/prompt.js";
 
 describe("composeSystemPrompt", () => {
   it("keeps the caller prompt first and appends the core rules", () => {

@@ -1,5 +1,4 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { NodeId, ProjectId } from "../brand/index.js";
 import { NodeError } from "../node/errors.js";
@@ -27,31 +26,30 @@ export interface ProjectReviewTurnInput extends MainSessionMessageInput {
   readonly nodeId: NodeId;
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     projectRuntime: ProjectRuntime;
   }
 }
 
-export class ProjectRuntime extends Service {
-  static inject = ["projects", "nodes", "roadmaps", "nodeSessions", "mainSessions", "reviews"];
-
+export class ProjectRuntime {
   private readonly activeNodes = new Map<NodeId, ActiveTurn>();
   private readonly activeMains = new Map<ProjectId, ActiveTurn>();
   private unavailable = false;
 
-  constructor(ctx: Context) {
-    super(ctx, "projectRuntime");
-    this.ctx.effect(() => async () => {
-      this.unavailable = true;
-      const active = [...this.activeMains.values(), ...this.activeNodes.values()];
-      for (const turn of active) turn.controller.abort();
-      await Promise.all(active.map(turn => turn.done));
-    }, "projectRuntime.lifecycle");
+  constructor(private readonly ctx: Context) {
+    ctx.own(() => this.stop());
+  }
+
+  async stop(): Promise<void> {
+    this.unavailable = true;
+    const active = [...this.activeMains.values(), ...this.activeNodes.values()];
+    for (const turn of active) turn.controller.abort();
+    await Promise.all(active.map(turn => turn.done));
   }
 
   canStartMain(projectId: ProjectId): boolean {
-    return !this.unavailable && !this.activeMains.has(projectId)
+    return !this.unavailable && this.ctx.mainSessions.available && !this.activeMains.has(projectId)
       && this.ctx.projects.get(projectId)?.status === "active";
   }
 
@@ -99,7 +97,7 @@ export class ProjectRuntime extends Service {
   }
 
   private canRunNode(projectId: ProjectId, nodeId: NodeId): boolean {
-    if (this.unavailable || this.activeNodes.has(nodeId) || this.ctx.reviews.activeNodeId(projectId) === nodeId) return false;
+    if (this.unavailable || !this.ctx.nodeSessions.available || this.activeNodes.has(nodeId) || this.ctx.reviews.activeNodeId(projectId) === nodeId) return false;
 
     const project = this.ctx.projects.get(projectId);
     if (project === undefined || project.status !== "active") return false;

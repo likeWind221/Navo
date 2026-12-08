@@ -1,4 +1,4 @@
-import type { TurnEvent } from "../../agent/types.js";
+import type { TurnEvent } from "../../Agent/types.js";
 import type { ProjectId } from "../../brand/index.js";
 import type { AutoRunSnapshot, AutoRunTarget } from "../autorun.js";
 

@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Context } from "cordis";
+import type { Context } from "../src/lifecycle.js";
 
 import { createApp } from "../src/app.js";
 import type { ProjectId } from "../src/brand/index.js";
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     console.log(JSON.stringify({ failed }));
     if (failed.length > 0) process.exitCode = 1;
   } finally {
-    await app.fiber.dispose();
+    await app.close();
   }
 }
 

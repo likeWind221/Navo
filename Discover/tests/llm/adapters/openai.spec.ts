@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { OpenAIAdapter } from "../../../src/llm/adapters/openai.js";
-import { ChatGPTAuthError } from "../../../src/llm/auth/chatgpt.js";
+import { OpenAIAdapter } from "../../../src/Agent/adapters/openai.js";
+import { ChatGPTAuthError } from "../../../src/Agent/auth/chatgpt.js";
 import { collectStream } from "../../../src/llm/collect.js";
 import type { GenerateRequest } from "../../../src/llm/types.js";
 import { createRuntime, disposeRuntimes, turnInput } from "../../helpers/runtime.js";

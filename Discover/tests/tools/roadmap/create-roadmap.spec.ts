@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createSessionId } from "../../../src/brand/index.js";
@@ -15,7 +15,7 @@ const contexts = new Set<Context>();
 const signal = new AbortController().signal;
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
@@ -23,11 +23,11 @@ async function createContext(): Promise<Context> {
   const ctx = new Context();
   contexts.add(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(RoadmapStore);
-  await ctx.plugin(RoadmapToolsPlugin);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.tools = new ToolService(ctx);
+  ctx.roadmaps = new RoadmapStore(ctx);
+  RoadmapToolsPlugin(ctx);
   return ctx;
 }
 

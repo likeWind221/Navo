@@ -19,7 +19,7 @@ it("persists empty folders and moves a resource without changing its asset or ac
     .toEqual(["Papers", "papers (1)"].sort());
   expect(ctx.userResources.browse(project.id, "Papers").resources[0]?.resource).toEqual(moved);
   expect(await readFile(join(workspace.assetsRoot, resource.id, resource.entryRef), "utf8")).toBe("generation one");
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restored = await open(path);
   expect(restored.userResources.folders(project.id)).toEqual(expect.arrayContaining([
     { path: "Papers", explicit: true }, { path: "papers (1)", explicit: true },

@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { SessionId } from "../brand/index.js";
 import { FetchCore } from "./builtins/fetch/core.js";
@@ -58,16 +58,12 @@ export async function ToolsPlugin(
   ctx: Context,
   config: ToolsPluginConfig = {},
 ): Promise<void> {
-  await ctx.plugin(ToolService);
+  ctx.tools = new ToolService(ctx);
   if (config.mcp !== undefined) {
-    await ctx.plugin(McpDirectoryService, config.mcp);
-    await ctx.inject(["mcpDirectory"], async injected => {
-      const directory = injected.mcpDirectory;
-      if (directory === undefined) throw new Error("MCP directory service failed to mount.");
-      await directory.start();
-    });
+    ctx.mcpDirectory = new McpDirectoryService(ctx, config.mcp);
+    await ctx.mcpDirectory.start();
   }
-  await ctx.plugin(SearchTool, config.search);
+  SearchTool(ctx, config.search);
 
   const file = normalizeFileConfig(config.file);
   const fileRuntime = file ? registerFileTools(ctx, file) : undefined;
@@ -84,7 +80,7 @@ export async function ToolsPlugin(
     createHttpFetch(fetch.http),
     fetch.coreConfig,
   );
-  await ctx.plugin(FetchTool, {
+  FetchTool(ctx, {
     core,
     ...(fetch.maxOutputCharacters === undefined
       ? {}
@@ -135,22 +131,16 @@ function registerFileTools(
     }),
   ];
 
-  ctx.inject(["tools"], (toolsCtx) => {
-    toolsCtx.effect(() => {
-      const unregister: Array<() => void> = [];
-      try {
-        for (const definition of definitions) {
-          unregister.push(toolsCtx.tools.register(definition));
-        }
-      } catch (error: unknown) {
-        for (const dispose of unregister.reverse()) dispose();
-        throw error;
-      }
-      return () => {
-        observations.clearAll();
-        for (const dispose of unregister.reverse()) dispose();
-      };
-    }, "file.tools");
+  const unregister: Array<() => void> = [];
+  try {
+    for (const definition of definitions) unregister.push(ctx.tools.register(definition));
+  } catch (error: unknown) {
+    for (const dispose of unregister.reverse()) dispose();
+    throw error;
+  }
+  ctx.own(() => {
+    observations.clearAll();
+    for (const dispose of unregister.reverse()) dispose();
   });
   return Object.freeze({ mutations });
 }

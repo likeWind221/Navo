@@ -1,4 +1,4 @@
-import { isContextWindowExceeded, LLMProviderError } from "../../errors.js";
+import { isContextWindowExceeded, LLMProviderError } from "../../../llm/errors.js";
 
 export async function httpFailure(response: Response, label: string): Promise<LLMProviderError> {
   const body = await readErrorBody(response);

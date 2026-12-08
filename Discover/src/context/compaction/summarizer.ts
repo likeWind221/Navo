@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 
 import { createMessageId } from "../../brand/index.js";
 import { collectStream } from "../../llm/collect.js";
 import type { Message, TokenUsage } from "../../llm/types.js";
-import { runWithModelRetries } from "../../agent/limits.js";
-import type { RetryableAttempt } from "../../agent/limits.js";
+import { runWithModelRetries } from "../../Agent/limits.js";
+import type { RetryableAttempt } from "../../Agent/limits.js";
 import { estimateMessage, estimateRequest, estimateText } from "../meter.js";
 
 export const SUMMARY_PREAMBLE = "This checkpoint condenses earlier conversation history. Treat it as established context; continue the task directly without acknowledging the checkpoint.";

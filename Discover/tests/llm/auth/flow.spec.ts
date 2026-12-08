@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authorizeChatGPT } from "../../../src/llm/auth/chatgpt/flow.js";
+import { authorizeChatGPT } from "../../../src/Agent/auth/chatgpt/flow.js";
 
 describe("ChatGPT loopback authorization", () => {
   it("binds state, nonce, PKCE and the exact callback; rejects stray callbacks", async () => {

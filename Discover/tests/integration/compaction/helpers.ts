@@ -2,17 +2,17 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import type { GenerateRequest } from "../../../src/llm/types.js";
 import { afterEach } from "vitest";
 
 import { createApp } from "../../../src/app.js";
-import type { TurnModelConfig } from "../../../src/agent/types.js";
+import type { TurnModelConfig } from "../../../src/Agent/types.js";
 import { createMessageId, createStepId, createTurnId } from "../../../src/brand/index.js";
 import type { SessionId } from "../../../src/brand/index.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import type { LLMAdapter } from "../../../src/llm/adapter.js";
-import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
+import type { MockLLMEntry } from "../../../src/Agent/adapters/mock.js";
 import type { Message, ModelEvent } from "../../../src/llm/types.js";
 import type { SessionEvent } from "../../../src/session/types.js";
 import { StorageService } from "../../../src/storage/index.js";
@@ -29,7 +29,7 @@ const apps = new Set<Context>();
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all([...apps].map(app => app.fiber.dispose()));
+  await Promise.all([...apps].map(app => app.close()));
   apps.clear();
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
@@ -138,7 +138,7 @@ export async function createWorld(options: WorldOptions) {
     consumed += adapter!.records.length;
     consumedPurposes = [...consumedPurposes, ...adapter!.records.map(record => record.purpose)];
     apps.delete(app);
-    await app.fiber.dispose();
+    await app.close();
   };
 
   const appendSessionEvents = async (
@@ -149,7 +149,7 @@ export async function createWorld(options: WorldOptions) {
   ): Promise<void> => {
     const ctx = new Context();
     try {
-      await ctx.plugin(StorageService, { path });
+      ctx.storage = new StorageService(ctx, { path });
       ctx.storage.write(tx => tx.appendEvents({
         domain: "session",
         ownerId: sessionId,
@@ -158,7 +158,7 @@ export async function createWorld(options: WorldOptions) {
         events,
       }), () => {});
     } finally {
-      await ctx.fiber.dispose();
+      await ctx.close();
     }
   };
 

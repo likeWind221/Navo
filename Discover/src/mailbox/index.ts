@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import { createMessageId, createProjectId } from "../brand/index.js";
 import type { NodeId, ProjectId } from "../brand/index.js";
 import { StorageError } from "../storage/errors.js";
@@ -15,13 +14,10 @@ import type {
 
 const emptyHistory: readonly ProjectMessage[] = Object.freeze([]);
 
-export class MailboxStore extends Service {
-  static inject = ["storage", "projects", "nodes"];
-
+export class MailboxStore {
   private readonly histories = new Map<ProjectId, readonly ProjectMessage[]>();
 
-  constructor(ctx: Context) {
-    super(ctx, "mailbox");
+  constructor(private readonly ctx: Context) {
     for (const [projectId, stored] of ctx.storage.recovery.events.get("mailbox")!) {
       try {
         if (stored.projectId !== projectId) throw new MailboxError("invalid-history", "Mailbox Project does not match its storage owner.");
@@ -145,7 +141,7 @@ export class MailboxStore extends Service {
   }
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     mailbox: MailboxStore;
   }

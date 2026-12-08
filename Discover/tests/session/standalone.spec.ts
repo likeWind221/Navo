@@ -1,10 +1,10 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
 import { createMessageId, createSessionId, createToolCallId } from "../../src/brand/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import { SessionStore } from "../../src/session/index.js";
 import { StorageService } from "../../src/storage/index.js";
 import { modelResponse } from "../helpers/runtime.js";
@@ -14,21 +14,21 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await removeRoots(roots);
 });
 
 async function open(path: string, resolveProjectId?: (id: ReturnType<typeof createSessionId>) => string | null) {
   const ctx = new Context();
   contexts.push(ctx);
-  await ctx.plugin(StorageService, { path });
-  await ctx.plugin(SessionStore, { persistence: true, ...(resolveProjectId === undefined ? {} : { resolveProjectId }) });
+  ctx.storage = new StorageService(ctx, { path });
+  ctx.sessions = new SessionStore(ctx, { persistence: true, ...(resolveProjectId === undefined ? {} : { resolveProjectId }) });
   return ctx;
 }
 
 async function close(ctx: Context) {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 function append(ctx: Context, id: string, text = "Original question") {
