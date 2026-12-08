@@ -1,15 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { WorkspaceShell } from "./workspace/Shell";
-import type { WorkspaceEntry } from "./workspace/Shell";
-import { ChatWorkspace } from "./workspace/Chat";
-import { ProjectCreate } from "./workspace/project/Create";
-import { ProjectDetail } from "./workspace/project/Detail";
-import { ProjectNotice } from "./workspace/project/Notice";
-import { useProjects } from "./workspace/project/hook";
-import { ProjectRuntime } from "./workspace/project/runtime.js";
-import { useLocalPaths } from "./workspace/Paths.js";
-import { createWorkspaceApi } from "./api/workspace.js";
-import type { WorkspaceApi } from "./api/workspace.js";
+import { lazy, Suspense } from "react";
+import { Discover } from "./discover/Discover";
 
 const DesignSample = import.meta.env.DEV
   ? lazy(() => import("./preview/Sample"))
@@ -36,61 +26,5 @@ export function App(): React.JSX.Element {
       </Suspense>
     );
   }
-  return <LocalWorkspace />;
-}
-
-function LocalWorkspace(): React.JSX.Element {
-  const { pick, dialog } = useLocalPaths();
-  const api = useMemo(() => createWorkspaceApi(pick), [pick]);
-  return <>
-    <AgentWorkspace api={api} />
-    {dialog}
-  </>;
-}
-
-function AgentWorkspace({ api }: { api: WorkspaceApi }): React.JSX.Element {
-  const { agent, project, resource, session } = api;
-  const runtime = useMemo(() => new ProjectRuntime(project, session), [project, session]);
-  useEffect(() => {
-    runtime.connect();
-    return () => runtime.disconnect();
-  }, [runtime]);
-  const projects = useProjects(project);
-  const [creating, setCreating] = useState(false);
-  const [initialRoute] = useState(() => new URLSearchParams(location.search));
-  const [openRequest, setOpenRequest] = useState<{ readonly id: string } | null>(null);
-  const initialProject = initialRoute.get("project");
-  useEffect(() => {
-    if (initialProject !== null && projects.state.projects.some(entry => entry.projectId === initialProject)) {
-      setOpenRequest(current => current ?? { id: projectEntryId(initialProject) });
-    }
-  }, [initialProject, projects.state.projects]);
-  const entries: WorkspaceEntry[] = [
-    { id: "current", title: "当前会话", kind: "session", content: <ChatWorkspace api={agent} /> },
-    ...projects.state.projects.map((entry): WorkspaceEntry => ({
-      id: projectEntryId(entry.projectId),
-      title: entry.name,
-      kind: "project",
-      content: <ProjectDetail api={project} runtime={runtime} resource={resource} projectId={entry.projectId} initialNodeId={entry.projectId === initialProject ? initialRoute.get("node") : null} />,
-    })),
-  ];
-
-  function created(projectId: string): void {
-    setCreating(false);
-    setOpenRequest({ id: projectEntryId(projectId) });
-  }
-
-  return <>
-    <WorkspaceShell
-      entries={entries}
-      create={{ project: () => setCreating(true) }}
-      notice={{ project: <ProjectNotice state={projects.state} onRetry={() => void projects.reload()} /> }}
-      openRequest={openRequest}
-    />
-    {creating && <ProjectCreate api={project} create={projects.create} onCreated={created} onClose={() => setCreating(false)} />}
-  </>;
-}
-
-function projectEntryId(projectId: string): string {
-  return `project:${projectId}`;
+  return <Discover />;
 }

@@ -1,0 +1,41 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tw-animate-css";
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme static {
+  --color-background: #fff;
+  --color-foreground: #192724;
+  --color-card: #fff;
+  --color-card-foreground: #192724;
+  --color-primary: #27736c;
+  --color-primary-foreground: #fff;
+  --color-secondary: #eaf4f1;
+  --color-secondary-foreground: #1d5d57;
+  --color-muted: #f9fafa;
+  --color-muted-foreground: #536660;
+  --color-accent: #eaf4f1;
+  --color-accent-foreground: #1d5d57;
+  --color-border: #e4e9e7;
+  --color-input: #dce5e2;
+  --color-ring: #27736c;
+  --color-destructive: #b23b3b;
+}
+
+@layer base {
+  :where(button[data-variant][data-size], [data-slot="input"], [data-slot="tabs-trigger"]) {
+    appearance: none;
+    border: 0 solid transparent;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+  }
+
+  :where([data-slot="card"], [data-slot="badge"], [data-slot="dialog-content"]) {
+    border-style: solid;
+    border-color: var(--color-border);
+  }
+
+  :where([data-slot="input"]) { border-color: var(--color-input); }
+  :where(button[data-variant="outline"][data-size]) { border-color: var(--color-border); }
+}
