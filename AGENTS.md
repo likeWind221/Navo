@@ -19,7 +19,7 @@ Navo Discover 是本地优先的个性化内容发现与知识管理助手。首
 ## 动手前
 
 - 读取 [PRD](docs/PRD.md)、[所属任务待办](docs/Plan.md)和 `git status`。按任务读取 [详细工作约定](docs/WorkingAgreements.md) 的对应小节。
-- 现有仓库中，后端负责 `src/**`、`tests/**`、`scripts/**` 与根包依赖，前端负责 `frontend/**` 与前端包依赖。各自维护所属 TODO 和锁文件，Web 与 Electron 共用页面通过 HTTP 访问 Host。三模块迁移的边界见 [系统设计](docs/SystemDesign.md#目标架构)。涉及对方的文件时按[计划同步规则](docs/WorkingAgreements.md#前后端计划同步)交接。
+- `Discover/` 负责本机后端与 Host，`Frontend/` 负责 Web 和 Electron，`Cloud/` 负责云端骨架。各模块维护所属 TODO 和独立锁文件。Web 与 Electron 共用页面通过 HTTP 访问 Host，跨端消费公开契约。涉及对方的文件时按[计划同步规则](docs/WorkingAgreements.md#前后端计划同步)交接。
 - 修改共享文档、跨端契约及执行推送、合并和完整验收时，指定唯一写入者并串行处理。提交前检查 `git diff --name-only`。共享范围见[所有权边界](docs/WorkingAgreements.md#所有权边界)。
 
 ## 按任务执行

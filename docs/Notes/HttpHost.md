@@ -13,8 +13,8 @@ Web UI -> Fastify HTTP API -> 运行记录与订阅 -> Cordis ProjectRuntime
   +---------------------------------+<-------------------+
 ```
 
-- Fastify 负责 HTTP 路由、请求校验、鉴权入口、错误映射与 SSE 写出。现有 [Cordis 应用装配](../../src/app.ts) 继续管理项目、会话、节点和 Agent 服务。
-- [运行服务](../../src/project/runs.ts)负责 `runId`、提交去重、状态、取消和事件顺序。复用 [`ProjectRuntime`](../../src/project/runtime.ts) 的 `startNode` 和 `continueNode`，沿用节点上下文、并发限制和验收规则。HTTP 取消通过创建运行时绑定的 AbortSignal 作用于该次执行。
+- Fastify 负责 HTTP 路由、请求校验、鉴权入口、错误映射与 SSE 写出。现有 [Cordis 应用装配](../../Discover/src/app.ts) 继续管理项目、会话、节点和 Agent 服务。
+- [运行服务](../../Discover/src/project/runs.ts)负责 `runId`、提交去重、状态、取消和事件顺序。复用 [`ProjectRuntime`](../../src/project/runtime.ts) 的 `startNode` 和 `continueNode`，沿用节点上下文、并发限制和验收规则。HTTP 取消通过创建运行时绑定的 AbortSignal 作用于该次执行。
 - F18 初期，回合读取流关闭时会取消对应执行。持久 Node 运行由 Host 持有，上游 SSE 关闭只解除订阅，显式取消才向这次运行发出停止请求。
 - 云端先提供 API。桌面复用时，Electron 启动本机 Host，在回环地址提供同一 API。桌面壳负责 Host 启停、就绪和原生能力，业务请求由共用 Web UI 发送。
 
