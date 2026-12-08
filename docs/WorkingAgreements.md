@@ -1,20 +1,21 @@
-# Navo 详细工作约定
+# Navo Discover 详细工作约定
 
 [AGENTS.md](../AGENTS.md) 的执行细则。开始任务时按任务类型查阅，文档、代码与发布都沿用下列约定。
 
-## 前后端 Agent 隔离（必须遵守）
+## 模块所有权与协作（必须遵守）
 
 ### 所有权边界
 
+- 下列路径适用于当前仓库。R3 合入后，按 [目标架构](SystemDesign.md#目标架构) 将本机后端、Web 与 Electron、云端后端的所有权分别落到 `Discover/`、`Frontend/`、`Cloud/`，并同步更新本节与 [代码地图](CodeMap.md)。
 - 后端 Agent 只写 `docs/Plan.md` 中后端条目、`src/**`、`tests/**`、`scripts/**`、根目录 `package.json`、根目录 `pnpm-lock.yaml` 及明确分配给后端的开发记录，不得修改 `frontend/**`。
 - 前端 Agent 只写 `docs/Plan.md` 中前端条目、`frontend/**` 及明确分配给前端的开发记录，不得修改 `src/**`、`tests/**`、`scripts/**`、根目录 `package.json` 或根目录 `pnpm-lock.yaml`。
 - 前端依赖只记录在 `frontend/package.json` 与 `frontend/pnpm-lock.yaml`；后端依赖只记录在根包清单与根锁文件。不得把两个工程改成共享 lockfile，也不得从 Renderer 直接导入根目录 `src/**`。
-- `AGENTS.md`、`docs/Bugs.md`、`docs/PRD.md`、`docs/README.md`、本工作约定、系统设计、代码地图、`.gitignore` 及共享计划结构、跨端交接条目与 HTTP 契约（`shared/http/**`）属于共享控制面。指定唯一写入者并串行提交。
+- 根目录 `README.md`、`AGENTS.md`、`docs/Bugs.md`、`docs/PRD.md`、`docs/README.md`、本工作约定、系统设计、代码地图、`.gitignore` 及共享计划结构、跨端交接条目与 HTTP 契约（`shared/http/**`）属于共享控制面。指定唯一写入者并串行提交。
 - 跨端需求先分别写入所属计划；只有需要稳定数据交换时才新增共享契约 Step。共享契约必须明确版本、运行时校验、错误、取消和兼容语义，前端不得依赖后端私有 Store、Cordis Context 或内部事件实现。
 
 ### 前后端计划同步
 
-- [Plan](Plan.md) 按前端与后端分区记录当前 TODO。前端条目只描述前端目标、依赖的后端交付及前端验收边界。
+- [Plan](Plan.md) 按重构步骤与产品功能记录当前 TODO。跨端任务的子条目标明所属端、依赖交付和验收边界。
 - 后端交付涉及前端依赖时，由共享控制面唯一写入者更新相应交接条目。前端消费与桌面验收由前端条目记录。
 
 ### 并行开发规则
@@ -38,16 +39,16 @@
 
 ## Step 分支与合并（必须遵守）
 
-- 每个 Step 使用独立分支开发，分支名沿用 `phase<阶段>-<step>-<短名>`（如 `phase9-f9.5a-read-roadmap`）；不得直接在 `master` 上开发 Step 代码。
-- 新 Step 分支从最新 `master` 起。前一 Step 若已以 squash 合入，其分支 tip 不再位于 `master` 历史上，新分支须基于 squash 后的 `master`（必要时先 `rebase master`）。
-- Step 收口走 PR：推送分支后用 `gh pr create --base master --head <分支>` 开 PR，PR 标题与 Step 对应，描述写明本 Step 的改动与验证结果。
-- PR 触发 GitHub Actions CI（`.github/workflows/ci.yml` 运行 `pnpm typecheck` 与 `pnpm test`）。确认当前 PR head 的全部必需 CI 检查成功后，直接用 `gh pr merge --squash --delete-branch` 合并：一个 Step 对应一条 `master` 提交，源分支自动删除。
-- 本机与 CI 双重验证：本地合入前仍必须完成完整验证并把结果写入开发记录；本机或 CI 任一未通过不得合并、不得勾选为完成。
-- **Windows + Git Bash 测试环境**：完整测试前把 Windows 系统目录置于 `PATH` 最前（`PATH="/c/Windows/System32:$PATH" pnpm test`）。否则 Git Bash 的 `/usr/bin/whoami.exe` 会遮蔽系统 `whoami.exe`，使 `tests/llm/auth/*` 的权限探针拿不到 SID，误报 12 项失败。这类失败先在同一提交的 `master` 上复跑对照，确认为环境问题而非代码回归后再记录。
+- `dev` 用于日常开发，`master` 用于稳定发布。每个 Step 从满足依赖条件的最新 `dev` 建独立任务分支，名称按 [Plan](Plan.md) 约定。Orca 派发时使用其分配的分支，核对起点及实际分支名。
+- 前序 Step squash 合入 `dev` 后，再从合入后的 `dev` 开始依赖项。开工前核对本地 `dev`、`origin/dev` 与当前分支。
+- Step 收口走 PR。推送任务分支后用 `gh pr create --base dev --head <分支>` 开 PR，标题与 Step 对应，描述写明改动与验证结果。
+- PR 触发 [GitHub Actions CI](../.github/workflows/ci.yml)。代码变更运行当前流程定义的后端和前端验证，纯文档 PR 由流程识别并报告。确认当前 PR head 的全部必需检查通过且合并已获授权后，用 `gh pr merge --squash --delete-branch` 合入 `dev`。
+- 合入前完成任务对应的本机验收并记录结果。代码 Step 执行规定的完整验证，纯文档任务检查差异与引用。所需的本机或 CI 检查失败时，Step 保持待完成。
+- **Windows + Git Bash 测试环境**：完整测试前把 Windows 系统目录置于 `PATH` 最前（`PATH="/c/Windows/System32:$PATH" pnpm test`）。否则 Git Bash 的 `/usr/bin/whoami.exe` 会遮蔽系统 `whoami.exe`，使 `tests/llm/auth/*` 的权限探针拿不到 SID，误报 12 项失败。这类失败先在任务所基于的 `dev` 提交上复跑对照，确认为环境问题后再记录。
 - CI 失败时先修分支再推送，不得绕过检查，不得用 `--admin` 或临时关闭 CI 强行合并。
-- 合并与推送属于共享控制面操作，必须串行执行；推送前确认本地 `master` 与远端一致，推送后核对 `git status` 干净；合并前报告验证结果；本地必需验证与当前 PR head 的全部必需 CI 均通过后直接合并，无需再次确认。该规则不自动授权开始下一 Step。
+- 合并与推送属于共享控制面操作，由获授权的唯一负责人串行执行。推送前确认本地 `dev` 与远端开发基线一致，推送后核对 `git status`，合并前报告验证结果。下一 Step 按其自身授权启动。
 - 私有免费仓库的 branch protection 不生效，CI 目前是约定门禁；仓库转公开或升级套餐后应把 CI 设为合并的必需检查。
-- 纯治理或文档变更不属于 Step，可直接在 `master` 上以 `docs:` / `chore:` 单独提交并串行推送。涉及代码的既有能力修复虽然不占 Step 编号，仍须先走完整验证再推送。
+- 独立的治理或文档变更同样从 `dev` 建分支，使用 `docs:` 或 `chore:` 提交并通过 PR 合入 `dev`。涉及代码的既有能力修复仍须按相应回归条件和完整验证交付。
 
 ## 计划撰写原则（必须遵守）
 
@@ -65,7 +66,7 @@
 - 每次实质排查或修复，在 [Bug 排查与复验](Notes/BugInvestigations.md) 创建或续写对应 Bug 章节，内容为“现象与复现 / 已证实事实与根因假设 / 修复内容 / 验证结果与边界 / 后续”；未修复时明确写“仅排查，未修复”，保留失败证据和待验证点。同一问题可持续追加记录；合并处理多个 Bug 时逐项列出 ID 与结果。
 - 修复交付必须同时完成：更新跟踪表勾选框和状态、写入对应修复笔记、在 [Bug 排查与复验](Notes/BugInvestigations.md) 的目录中登记或更新章节入口；跟踪表与笔记互相链接。既有开发记录可作为发现证据，后续修复仍使用 Bug 笔记，不仅留在对话或 PR 中。
 - 勾选前核对该项关闭条件、实际改动、相关回归和合并所需完整验证；记录运行环境、命令、结果、PR/提交与未覆盖边界。重新出现时取消勾选并追加复发记录，不覆盖旧验收事实。撤销或合并重复问题需单独说明处置，不伪装成已修复。
-- Bug 修复从最新 master 建独立 `fix/bug-NNN-<短名>` 分支，经 PR、完整本地检查与 CI 后合并；执行共享控制面和 CI 自动合并规则。用户明确允许带已知问题合并时，在阶段记录与 Bug 表写明具体授权范围，未修复项保持未勾选，不将本次授权视为后续豁免。
+- Bug 修复从最新 `dev` 建独立 `fix/bug-NNN-<短名>` 分支，完成本机检查后走目标为 `dev` 的 PR，按当前 head 的必需 CI 与合并规程交付。用户明确允许带已知问题合并时，在阶段记录与 Bug 表写明具体授权范围，未修复项保持未勾选，不将本次授权视为后续豁免。
 
 ## 代码完成后的交付说明（必须执行）
 

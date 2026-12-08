@@ -1,17 +1,21 @@
-# Navo 文档
+# Navo Discover 文档
 
 ## 核心文档
 
-- [PRD](PRD.md)：产品目标、用户场景与范围。
-- [SystemDesign](SystemDesign.md)：系统结构、运行边界和数据流。
-- [CodeMap](CodeMap.md)：代码入口和验证位置。
-- [Plan](Plan.md)：当前前后端 TODO。
-- [Bugs](Bugs.md)：缺陷、复现、关闭条件与状态。
-- [WorkingAgreements](WorkingAgreements.md)：协作、开发与交付规则。
-- [交付简报](Done/)：已完成事项的简要记录。
+- [PRD](PRD.md) · 产品依据、定位和版本范围。
+- [系统设计](SystemDesign.md) · 当前系统、目标架构和数据流。
+- [代码地图](CodeMap.md) · 当前代码入口和验证位置。
+- [开发待办](Plan.md) · Discover 重构与 F1 Feed 的顺序、依赖和验收。
+- [缺陷跟踪](Bugs.md) · 缺陷、复现、关闭条件与状态。
+- [工作约定](WorkingAgreements.md) · 所有权、分支、验收和交付规则。
+- [交付简报](Done/) · 已完成事项的记录。
 
-## 主题笔记
+## Research Workspace 与 Agent 框架历史
 
+以下资料记录 Discover 之前的长程 Agent 框架、Research Workspace 和 SkillWorld 的产品演进与研发过程。仍存在于仓库的历史代码及开发预览从 [代码地图](CodeMap.md) 查找。
+
+- [原 Navo PRD](Notes/ResearchWorkspacePRD.md)
+- [前后端计划历史](Notes/PlanningHistory.md)
 - [Agent 内核与早期产品](Notes/AgentCore.md)
 - [项目运行、路线与执行](Notes/ProjectRuntime.md)
 - [任务自动化](Notes/Automation.md)
@@ -21,7 +25,9 @@
 - [Fastify HTTP 层与 Web／桌面复用](Notes/HttpHost.md)
 - [模型协议与账号接入](Notes/ModelIntegration.md)
 - [桌面设计与实现](Notes/Desktop.md)
-- [Bug 排查与复验](Notes/BugInvestigations.md)
 - [工程治理与迁移](Notes/Engineering.md)
 - [技术调研与评测](Notes/Research.md)
-- [前后端计划历史](Notes/PlanningHistory.md)
+
+## 缺陷排查记录
+
+- [Bug 排查与复验](Notes/BugInvestigations.md)

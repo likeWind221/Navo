@@ -1,10 +1,18 @@
-# Navo 系统设计
+# Navo Discover 系统设计
 
 [产品定义](PRD.md) · [代码地图](CodeMap.md) · [开发待办](Plan.md)
 
-## 系统边界
+## 当前系统
 
-Navo 使用 TypeScript。后端运行在 Node.js，使用 Cordis 装配服务、SQLite 保存会话和项目事实。浏览器和 Electron 加载同一个 React 应用，通过同源 HTTP 访问本机 Host。Research Workspace 在通用 Agent Core 上组合项目、路线、节点、资料和审查能力。普通会话与 Main / Node 共用 Agent Runtime，由调用方绑定不同的会话、上下文与工具范围。
+当前 React 应用的默认入口是 Discover 示例页。Web 与 Electron 的启动链路沿用本机 Fastify Host。示例页在 Renderer 中筛选固定的小红书数据，展示笔记详情、搜索空状态和缓存示例。真实平台授权、查询及本地 Feed 持久化属于 [F1](Plan.md#f1-discover-feed)。
+
+```text
+Web / Electron -> React App -> Discover -> bundled Xiaohongshu examples
+```
+
+### 现存 Research Workspace 运行链路
+
+Research Workspace 保留历史实现及开发预览。其 Node.js 后端使用 Cordis 装配服务，并以 SQLite 保存会话和项目数据。React 工作区通过同源 HTTP 与本机 Host 交换 JSON 和 SSE。普通会话与 Main / Node 共用 Agent Runtime，由调用方绑定不同的会话、上下文与工具范围。
 
 ```text
 Browser / Electron window
@@ -20,7 +28,7 @@ Browser / Electron window
  SQLite Storage
 ```
 
-## 职责与数据归属
+#### Research Workspace 职责与数据归属
 
 | 区域 | 职责 |
 | --- | --- |
@@ -30,15 +38,43 @@ Browser / Electron window
 | 持久化 | SQLite 保存回合和领域状态。Session Store 维护会话记录，Project、Roadmap、Node 和 Resource 的状态由所属服务解释。Host 重启后从持久数据恢复运行所需状态。 |
 | HTTP 与窗口 | Host 按会话、项目、运行和资料分配路由并检查访问权限。共用客户端读取 JSON 和 SSE。本机路径由同一个页面弹窗提交，Electron 主进程负责启动和管理窗口。 |
 
-## 三条主要流程
+#### Research Workspace 主要流程
 
 1. **会话回合。** 用户提交输入，Host 验证请求并解析会话身份，Agent Runtime 组装上下文、调用模型和工具、保存回合结果。桌面通过公开流观察过程。历史、会话快照与实时事件共同支持关闭重开后的恢复。
 2. **项目任务。** Main 围绕项目目标规划路线，Node 在自己的会话执行并提交，Main 审查后根据结论推进或返工。项目和节点状态由后端管理，共用界面用快照及订阅更新视图。Node 通过运行 ID 查询快照、按序号补读事件及显式取消。自动运行的调度与暂停由项目侧服务负责。
 3. **资料查找。** 导入后按正文代次保存片段，词法索引和向量构建各自使用同一批片段 ID。项目检索先限定可见资源，在其中计算 BM25 统计并按片段 ID 融合词法与向量候选，交付前校验当前正文代次并按资料归并。未配置 Embedding 时，混合搜索可独立使用词法索引。Main / Node 调用资料工具，用户问题搜索使用 Host 的公开接口。图谱扩展在 F13.7c 接入。
 
-当前检索链路见[代码入口](../src/resource/retrieval.ts)与 [F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)。桌面接入状态和验收按[前端待办](Plan.md#前端)记录。
+检索入口和旧工作区的桌面交付记录见 [检索实现](../src/resource/retrieval.ts)、[F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)和[历史前端计划](Notes/PlanningHistory.md#frontend-plan)。
 
-## 设计演进
+## 目标架构
+
+[重构计划](Plan.md#navo-discover-重构) 将仓库拆为三个可独立构建、类型检查和测试的模块。Web 与 Electron 共用 React 页面，通过公开 HTTP 契约调用本机 Discover。首版内容发现由 Frontend 与 Discover 完成。
+
+```text
+Frontend -> local HTTP -> Discover -> authorized content sources
+                             |
+                             +-> local SQLite
+                             |
+                             +-> Cloud (optional sync, later phase)
+```
+
+| 目标模块 | 职责 |
+| --- | --- |
+| `Frontend/` | Web 与 Electron 启动、Discover Feed、来源及兴趣设置、收藏与知识库页面。通过本机 HTTP 取得业务数据。 |
+| `Discover/` | Node.js 本机后端。Fastify 负责路由与生命周期，业务服务负责来源授权与查询、条目统一与去重、缓存、排序、反馈及知识库读写。SQLite 保存本地业务数据，来源凭据留在本机并使用系统安全存储。 |
+| `Cloud/` | 重构阶段交付可独立验证的骨架。后续同步阶段管理 Navo 账号和设备，存储用户选择同步的知识条目和变更。云端技术栈届时定案。 |
+
+本地 Fastify 与 Mastra 的接线在 R4 验证。Fastify 按需调用 Mastra，Agent 装配、模型调用、工具和事件转换集中在 Agent 边界。内容采集、排序和收藏由 Discover 业务服务直接编排。
+
+### 首版内容流
+
+1. 用户在 Web 或 Electron 选择小红书并提交关键词。需要来源授权时，用户按需连接平台账号。
+2. Discover 调用连接器获取笔记元数据，转换为统一条目，保存采集时间和结果，并在本机去重及缓存。离线或查询失败时可浏览已有缓存，恢复后可重试。
+3. 个性化 Feed 根据关注及排除主题选择查询条件，在本机对候选内容进行规则排序，展示原始来源和推荐理由。收藏与「不感兴趣」反馈更新本地偏好。
+
+小红书授权与可查询字段在 F1.1 验证。抖音为下一优先来源，按其独立的授权及查询验证结果排期。知识库的可选同步、LLM 摘要、多模态处理与 DeepSearch 见 [产品版本规划](PRD.md#版本范围)。
+
+## 历史设计
 
 - [Harness 与早期 Agent 闭环设计](Notes/Research.md#harness-design)记录早期参考和设计原型。
 - [项目运行设计](Notes/ProjectRuntime.md#devlog-phase-9-project-runtime-design)记录 Project、Main、Node 与 Roadmap 的形成过程。

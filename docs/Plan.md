@@ -2,12 +2,23 @@
 
 [Navo Discover PRD（Obsidian）](obsidian://open?vault=%E7%9F%A5%E8%AF%86%E5%BA%93&file=%E9%A1%B9%E7%9B%AE%E5%BC%80%E5%8F%91%2FNavo%20Discover%20%E4%BA%A7%E5%93%81%E9%9C%80%E6%B1%82%E6%96%87%E6%A1%A3%EF%BC%88PRD%EF%BC%89) · [Research Workspace 旧计划](https://github.com/likeWind221/Navo/blob/fe963f423590236d86b3dafe2d579691b3aed73b/docs/Plan.md)
 
-下一项为 F1.1。每轮只细化当前功能，下一项先列目标。可选收藏同步在首期 Feed 验收后再规划。
+下一步是 Navo Discover 重构。F1 在重构验收后开工。当前目标是交付可运行、可独立验证的三模块骨架，并为本地优先的内容发现业务留好入口。
+
+## Navo Discover 重构
+
+- [ ] R1 固定 `dev` 基线（依赖无）。核对 `origin/dev` 与本地 `dev`，同步已提交的变更，记录基线 SHA。基线核对时两端均为 `5a54aef`。已有未提交改动保留在原工作区。R2–R6 各自从满足依赖条件的最新 `dev` 建任务分支，完成本项验证后走 PR 和必需 CI，合回 `dev` 后再启动依赖项。R2 同步将协作规则中从 `master` 开开发分支的旧约定更新为从 `dev` 开分支。
+- [ ] R2 统一产品及文档（依赖 R1，分支 `refactor/discover-docs`）。以现有 Navo Discover PRD 为准，更新 README、AGENTS、PRD 入口、系统设计、代码地图和相关协作规则。产品统一为 Navo Discover，定位为本地优先的个性化内容发现与知识管理助手，首版以小红书为起点，抖音为下一优先来源。Research Workspace 和通用 Agent 框架的资料移入历史索引。系统设计标清现状与目标，代码地图在各实现步骤合并时核对实际入口。验收检查名称、导航链接、版本范围和开发分支约定一致。
+- [ ] R3 建立三个模块及独立验证入口（依赖 R2，分支 `refactor/discover-modules`）。根目录使用 `Discover/`（本机后端）、`Frontend/`（Web 与 Electron）、`Cloud/`（云端后端）。本步做目录、入口、构建与 CI 调整，保持现有客户端行为。更新 Web/Electron Host 启动路径、构建资源和 CI；Windows 上通过中间目录名完成 `frontend/` 大小写迁移，并核对 Git 记录。各模块提供独立的 `test`、`typecheck`、`build` 入口，CI 分模块运行。Frontend 经 HTTP 调用 Discover；跨模块只共享公开契约。Cloud 先提供可独立验证的骨架，云端账号及同步后续规划。本机模式验证 Cloud 停止时仍可启动和打开发现页。
+- [ ] R4 本地 Fastify 与 Mastra 接线（依赖 R3，分支 `refactor/discover-mastra`）。在 `Discover/src/main.ts` 建启动入口，`Discover/src/server.ts` 装配 Fastify、业务路由和生命周期。`Discover/src/Agent/` 集中 Mastra 实例、Agent 定义、模型供应商、Agent 工具及流式事件转换。业务服务由 Fastify 路由调用，业务数据和内容源逻辑在 Agent 目录之外按职责组织。先从 Fastify 入口验证健康检查与一条受控 Agent 调用，再移除 Cordis 的装配、运行依赖和活跃调用。优先由 Fastify 调用 Mastra SDK，确有 HTTP 暴露需求时采用官方 `@mastra/fastify`。按 [Agent 文档](https://mastra.ai/docs/agents/overview)、[Fastify 适配说明](https://mastra.ai/blog/mastra-server-adapters)、[DeepSeek](https://mastra.ai/models/providers/deepseek) 和 [百炼中国区](https://mastra.ai/models/providers/alibaba-cn) 实施。验收覆盖 Host 启停、模型配置与切换、模拟模型流、工具结果回传及取消；真实供应商调用单独记录。现有 SQLite 数据在迁移期间使用副本验证，历史工作区数据处置另定。
+- [ ] R5 运行 Nanolize 并评审候选代码（依赖 R4，分支 `refactor/discover-nanolize`）。按 [Nanolize Quick Start](https://nvlabs.github.io/nanolize/doc/getting-started/quick-start/) 从已合并且干净的基线开独立 checkout，选择要保留的行为。输入验收覆盖三模块边界、独立构建与测试、Fastify Host、Mastra 流与取消、Cloud 停止时本地可用，以及 Web/Electron 正常入口和现有 Feed 示例交互。用原基线和候选运行相同检查，保留基线报告及差异，人工复核启动、配置、持久化、打包和公开接口。以可维护性和行为通过为合并条件，记录代码缩减量；候选分支由项目 PR 评审后合并。
+- [ ] R6 预留 F1 接入点（依赖 R5，分支 `refactor/discover-f1-base`）。在 Discover 建立内容源连接器与 Feed 的最小业务接口，明确授权状态、关键词查询、统一条目、缓存去重与失败重试的职责。Frontend 的 Discover 页面通过约定接口使用固定示例数据，验收搜索、结果、空状态、错误及缓存读取，明确标为示例。Cloud 保持可选且无 F1 运行依赖。真实接入及个性化排序沿用下方 F1 待办。
 
 ## F1 Discover Feed
 
+主要内容源为小红书和抖音。首版接入小红书，抖音作为下一优先来源，接入范围待验证。
+
 - [ ] F1.1 内容源连接器（Source Connectors）
-  - [ ] [本地后端] 接入首个内容源 arXiv，按指定条件主动查询论文，并记录最近一次采集时间和结果。
+  - [ ] [本地后端] 验证小红书的账号授权和关键词查询能力，接入首个小红书连接器。用户可按需连接账号，主动查询笔记，并查看最近一次采集时间和结果。
   - [ ] [本地后端] 将查询结果保存为统一条目，包含标题、来源、内容类型、原始链接和来源提供的元数据。重复采集同一条目只保留一份。离线或查询失败时仍可读取已缓存条目，恢复后可重试。
-  - [ ] [Web前端] 提供 arXiv 查询入口，支持发起查询、查看采集状态，以及浏览统一条目和打开原始链接。在 Web 和 Electron 验证查询失败后仍可浏览缓存。
+  - [ ] [Web前端] 提供小红书来源入口，支持按需连接账号、查看连接状态、发起关键词查询和查看采集状态。用户可浏览结果、打开原笔记，并在 Web 和 Electron 验证查询失败或离线时仍可浏览缓存。
 - [ ] F1.2 兴趣设置与个性化 Feed。用户可设置关注和排除的主题，Discover 根据兴趣从可查询的来源获取候选内容，并展示带推荐理由的排序结果。（依赖 F1.1）
