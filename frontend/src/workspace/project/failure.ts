@@ -1,6 +1,6 @@
-import type { DesktopProjectFailure } from "../../../shared/project.js";
+import type { ProjectFailure } from "../../../shared/project.js";
 
-export function projectFailureMessage(failure: DesktopProjectFailure): string {
+export function projectFailureMessage(failure: ProjectFailure): string {
   switch (failure.code) {
     case "cancelled":
       return "项目回合已停止。";
@@ -38,6 +38,6 @@ export function projectFailureMessage(failure: DesktopProjectFailure): string {
     case "invalid-output":
       return "后端返回了异常数据。";
     case "bridge-closed":
-      return "桌面桥接已关闭，请重新启动应用。";
+      return "应用连接已关闭，请重新启动应用。";
   }
 }

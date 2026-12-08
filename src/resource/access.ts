@@ -1,4 +1,4 @@
-import { createNodeId } from "../brand/ids.js";
+import { createNodeId } from "../brand/index.js";
 import { ResourceError } from "./errors.js";
 import type {
   ProjectResource,

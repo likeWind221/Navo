@@ -1,21 +1,21 @@
-import type { NodeReviewInput, NodeV1, ProjectDetailV1 } from "../../../../rpc/project.js";
-import type { DesktopProjectApi, DesktopProjectEvent, DesktopProjectFailure, DesktopProjectResult } from "../../../shared/project.js";
+import type { NodeReviewInput, NodeV1, ProjectDetailV1 } from "../../../../shared/http/project.js";
+import type { ProjectApi, ProjectEvent, ProjectFailure, ProjectResult } from "../../../shared/project.js";
 import { ProjectReviews } from "./runtime/review.js";
 import type { ProjectReviewSnapshot } from "./runtime/review.js";
 import { ProjectTurns } from "./runtime/turns.js";
 import type { ProjectChatTarget, ProjectTargetSnapshot } from "./runtime/turns.js";
-import type { DesktopSessionApi } from "../../../shared/session.js";
-import type { SessionHistoryEntryV1, SessionHistoryCursorV1 } from "../../../../rpc/session.js";
+import type { SessionApi } from "../../../shared/session.js";
+import type { SessionHistoryEntryV1, SessionHistoryCursorV1 } from "../../../../shared/http/session.js";
 
 export interface ProjectRuntimeSnapshot {
   readonly detail: ProjectDetailV1 | null;
-  readonly followFailure: DesktopProjectFailure | null;
+  readonly followFailure: ProjectFailure | null;
 }
 
 interface Entry {
   readonly projectId: string;
   detail: ProjectDetailV1 | null;
-  followFailure: DesktopProjectFailure | null;
+  followFailure: ProjectFailure | null;
   readonly listeners: Set<() => void>;
   followId: string | null;
   followStarting: boolean;
@@ -33,7 +33,7 @@ export class ProjectRuntime {
   private removeEvents: (() => void) | null = null;
   private disposed = false;
 
-  constructor(private readonly api: DesktopProjectApi | undefined, private readonly session?: DesktopSessionApi) {
+  constructor(private readonly api: ProjectApi | undefined, private readonly session?: SessionApi) {
     this.turns = new ProjectTurns(api, projectId => {
       const entry = this.entries.get(projectId);
       if (entry !== undefined) this.notify(entry);
@@ -132,11 +132,15 @@ export class ProjectRuntime {
     return this.turns.cancel(projectId, target);
   }
 
+  resumeNode(projectId: string, nodeId: string): void {
+    void this.turns.resumeNode(projectId, nodeId);
+  }
+
   reviewSnapshot(projectId: string, nodeId: string): ProjectReviewSnapshot {
     return this.reviews.snapshot(projectId, nodeId);
   }
 
-  async review(projectId: string, nodeId: string, action: NodeReviewInput["action"], reason: string, reviewedRevision: number): Promise<DesktopProjectResult<NodeV1>> {
+  async review(projectId: string, nodeId: string, action: NodeReviewInput["action"], reason: string, reviewedRevision: number): Promise<ProjectResult<NodeV1>> {
     const result = await this.reviews.review({ projectId, nodeId, action, reason, reviewedRevision });
     const entry = this.entries.get(projectId);
     if (entry !== undefined) {
@@ -227,7 +231,7 @@ export class ProjectRuntime {
     }
   }
 
-  private receive(event: DesktopProjectEvent): void {
+  private receive(event: ProjectEvent): void {
     if (this.disposed) return;
     const entry = this.entries.get(event.projectId);
     if (entry === undefined) return;

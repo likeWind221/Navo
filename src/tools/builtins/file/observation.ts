@@ -1,4 +1,4 @@
-import type { SessionId } from "../../../brand/ids.js";
+import type { SessionId } from "../../../brand/index.js";
 import type { ReadResult } from "./types.js";
 import type { FileVersion } from "./version.js";
 

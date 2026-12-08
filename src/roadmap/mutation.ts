@@ -1,4 +1,4 @@
-import type { NodeId } from "../brand/ids.js";
+import type { NodeId } from "../brand/index.js";
 import type { RoadmapChange } from "./events.js";
 import { RoadmapError } from "./errors.js";
 import type { RoadmapDefinition } from "./model.js";

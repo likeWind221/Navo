@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ProjectSummaryV1 } from "../../../../../rpc/project.js";
-import type { DesktopProjectFailureCode } from "../../../../shared/project.js";
+import type { ProjectSummaryV1 } from "../../../../../shared/http/project.js";
+import type { ProjectClientFailureCode } from "../../../../shared/project.js";
 import { checkDraft } from "../draft.js";
 import { projectFailureMessage } from "../failure.js";
 import { initialProjectListState, projectListReducer } from "../hook.js";
@@ -38,7 +38,7 @@ describe("checkDraft", () => {
 
 describe("projectFailureMessage", () => {
   it("covers every desktop project failure code", () => {
-    const codes: DesktopProjectFailureCode[] = [
+    const codes: ProjectClientFailureCode[] = [
       "invalid-request", "project-not-found", "node-not-found", "project-unavailable", "turn-active",
       "invalid-state", "revision-conflict", "workspace-conflict", "workspace-invalid", "runtime-unavailable",
       "internal", "host-unavailable", "invalid-input", "invalid-output", "bridge-closed",

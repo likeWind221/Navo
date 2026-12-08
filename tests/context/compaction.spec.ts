@@ -1,10 +1,10 @@
 import { Context } from "cordis";
 import { describe, expect, it } from "vitest";
 
-import { createMessageId, createSessionId, createStepId, createToolCallId, createTurnId } from "../../src/brand/ids.js";
+import { createMessageId, createSessionId, createStepId, createToolCallId, createTurnId } from "../../src/brand/index.js";
 import type { Message, UserMessage } from "../../src/llm/types.js";
 import { selectCompactablePrefix } from "../../src/context/compaction/selector.js";
-import { SessionStore } from "../../src/session/store.js";
+import { SessionStore } from "../../src/session/index.js";
 
 function message(role: "user" | "assistant", text: string, id: string): Message {
   return { id: createMessageId(id), role, content: [{ type: "text", text }] };

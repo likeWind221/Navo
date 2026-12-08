@@ -6,11 +6,11 @@ import { DatabaseSync } from "node:sqlite";
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
-import { createMessageId, createProjectId } from "../../src/brand/ids.js";
+import { createMessageId, createProjectId } from "../../src/brand/index.js";
 import { ProjectStore } from "../../src/project/store.js";
 import { PROJECT_GOAL_MAX_CHARS } from "../../src/project/model.js";
-import { projectProject } from "../../src/project/projector.js";
-import { StorageService } from "../../src/storage/database.js";
+import { projectProject } from "../../src/project/store/projector.js";
+import { StorageService } from "../../src/storage/index.js";
 import { MEMORY_STORAGE, memoryStorage } from "../helpers/storage.js";
 
 const contexts: Context[] = [];

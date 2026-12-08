@@ -1,7 +1,8 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
 import type { JsonObject } from "../../../llm/types.js";
-import { clip } from "../../../project/checklist.js";
+import { clip } from "../../../project/review/checklist.js";
 import { AgentBindingError, requireMainBinding } from "../../../project/binding.js";
 import type { SessionEvent } from "../../../session/types.js";
 import { ToolExecutionError } from "../../errors.js";
@@ -108,13 +109,8 @@ function collectCalls(events: readonly SessionEvent[], turnId: string): LoggedCa
   return calls;
 }
 
-export const ReadNodeTurnTool = Object.assign(
-  function registerReadNodeTurnTool(ctx: Context): () => void {
-    const dispose = ctx.effect(
-      () => ctx.tools.register(createReadNodeTurnTool(ctx)),
-      "project.read-node-turn-tool",
-    );
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "sessions", "reviews"] },
+export const ReadNodeTurnTool = defineToolPlugin(
+  "project.read-node-turn-tool",
+  ["projects", "nodes", "sessions", "reviews"],
+  createReadNodeTurnTool,
 );

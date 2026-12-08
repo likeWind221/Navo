@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { ResourceId } from "../brand/ids.js";
+import type { ResourceId } from "../brand/index.js";
 import { changedFacts } from "../session/reminder.js";
 import type { ContextFact } from "../session/types.js";
 import type { NodeFeedback, NodeObjective, NodeSnapshot, NodeStatus } from "./model.js";

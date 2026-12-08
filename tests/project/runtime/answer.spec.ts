@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createToolCallId } from "../../../src/brand/ids.js";
+import { createToolCallId } from "../../../src/brand/index.js";
 import { modelResponse } from "../../helpers/runtime.js";
 import { createKit } from "./helpers.js";
 

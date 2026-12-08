@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createToolCallId } from "../../../src/brand/ids.js";
+import { createToolCallId } from "../../../src/brand/index.js";
 import type { ToolCallContentBlock } from "../../../src/llm/types.js";
 import { SUBMIT_COMPLETION_TOOL_NAME } from "../../../src/tools/builtins/node/submit.js";
 import { SUBMIT_REVIEW_TOOL_NAME } from "../../../src/tools/builtins/project/review.js";

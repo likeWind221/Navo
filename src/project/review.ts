@@ -1,11 +1,11 @@
 import { Service } from "cordis";
 import type { Context } from "cordis";
 
-import type { NodeId, ProjectId } from "../brand/ids.js";
+import type { NodeId, ProjectId } from "../brand/index.js";
 import { NodeError } from "../node/errors.js";
 import type { NodeSnapshot, ReviewDecision } from "../node/model.js";
-import { buildChecklist, lastEndedTurn } from "./checklist.js";
-import type { NodeTurnRecord } from "./checklist.js";
+import { buildChecklist, lastEndedTurn } from "./review/checklist.js";
+import type { NodeTurnRecord } from "./review/checklist.js";
 import { ProjectError } from "./errors.js";
 
 export const MAIN_REWORK_LIMIT = 2;

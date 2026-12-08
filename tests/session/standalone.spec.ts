@@ -3,10 +3,10 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
-import { createMessageId, createSessionId, createToolCallId } from "../../src/brand/ids.js";
+import { createMessageId, createSessionId, createToolCallId } from "../../src/brand/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
-import { SessionStore } from "../../src/session/store.js";
-import { StorageService } from "../../src/storage/database.js";
+import { SessionStore } from "../../src/session/index.js";
+import { StorageService } from "../../src/storage/index.js";
 import { modelResponse } from "../helpers/runtime.js";
 import { rawSql, removeRoots, temporaryDatabase } from "../helpers/storage.js";
 

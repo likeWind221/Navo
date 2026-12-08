@@ -1,9 +1,9 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
-import { createToolCallId } from "../../../src/brand/ids.js";
-import { LLMService } from "../../../src/llm/service.js";
+import { createToolCallId } from "../../../src/brand/index.js";
+import { LLMService } from "../../../src/llm/index.js";
 import { GraphExtractor } from "../../../src/resource/graph/extraction.js";
-import type { ResourceChunkRecord } from "../../../src/storage/indexing.js";
+import type { ResourceChunkRecord } from "../../../src/storage/resource/indexing.js";
 import { adapter, config, facts } from "./fixture.js";
 
 const contexts: Context[] = [];

@@ -2,7 +2,7 @@ import { Service } from "cordis";
 import type { Context } from "cordis";
 
 import { createGenerateRequest } from "../agent/request.js";
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 import { resolveContextBudget } from "../context/budget.js";
 import { compactSession } from "../context/compaction/compact.js";
 import { measureContext } from "../context/meter.js";

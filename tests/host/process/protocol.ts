@@ -1,4 +1,4 @@
-import type { FileOperation } from "../../../src/storage/operations.js";
+import type { FileOperation } from "../../../src/storage/resource/operations.js";
 
 export const CRASH_POINTS = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] as const;
 export type CrashPoint = typeof CRASH_POINTS[number];

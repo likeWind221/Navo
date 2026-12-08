@@ -1,12 +1,12 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createSessionId } from "../../../src/brand/ids.js";
-import { NodeStore } from "../../../src/node/store.js";
+import { createSessionId } from "../../../src/brand/index.js";
+import { NodeStore } from "../../../src/node/index.js";
 import { ProjectStore } from "../../../src/project/store.js";
-import { RoadmapStore } from "../../../src/roadmap/store.js";
+import { RoadmapStore } from "../../../src/roadmap/index.js";
 import { SET_PROJECT_GOAL_TOOL_NAME, SetProjectGoalTool } from "../../../src/tools/builtins/project/goal.js";
-import { ToolService } from "../../../src/tools/service.js";
+import { ToolService } from "../../../src/tools/index.js";
 import { toolCall } from "../../helpers/tools.js";
 import { memoryStorage } from "../../helpers/storage.js";
 

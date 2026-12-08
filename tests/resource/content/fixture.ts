@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Context } from "cordis";
 import { afterEach } from "vitest";
-import { StorageService } from "../../../src/storage/database.js";
+import { StorageService } from "../../../src/storage/index.js";
 import { ProjectStore } from "../../../src/project/store.js";
-import { NodeStore } from "../../../src/node/store.js";
-import { ProjectWorkspaceStore } from "../../../src/workspace/store.js";
-import { ResourceRecovery, ResourceService } from "../../../src/resource/service.js";
+import { NodeStore } from "../../../src/node/index.js";
+import { ProjectWorkspaceStore } from "../../../src/workspace/index.js";
+import { ResourceRecovery, ResourceService } from "../../../src/resource/index.js";
 import { ContentProcessor, type ContentProcessorConfig } from "../../../src/resource/content.js";
 
 const contexts: Context[] = [];

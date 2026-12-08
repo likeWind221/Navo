@@ -2,7 +2,7 @@ import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../../src/app.js";
-import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/provider.js";
+import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/index.js";
 import { createAcceptanceAdapter, resolveAcceptanceHostConfig } from "../acceptance.js";
 import { createGuardedAdapter, RequestLedger } from "../compaction/request.js";
 

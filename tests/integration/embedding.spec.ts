@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Context } from "cordis";
 import { createApp } from "../../src/app.js";
-import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/provider.js";
+import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/index.js";
 
 let app: Context | undefined;
 let root: string | undefined;

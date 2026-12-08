@@ -1,10 +1,10 @@
 import type { Context } from "cordis";
-import type { ProjectId } from "../../brand/ids.js";
+import type { ProjectId } from "../../brand/index.js";
 import { ResourceError } from "../errors.js";
 import { insideFolder, libraryPathKey, normalizeLibraryPath } from "../library.js";
 import type { ProjectResource } from "../model.js";
-import type { ResourceContentRecord } from "../../storage/content.js";
-import type { CurrentResourceIndexStatus } from "../index.js";
+import type { ResourceContentRecord } from "../../storage/resource/content.js";
+import type { CurrentResourceIndexStatus } from "../index/processor.js";
 
 export interface UserResourceQueryInput {
   readonly projectId: ProjectId;

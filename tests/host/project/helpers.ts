@@ -5,19 +5,19 @@ import { join } from "node:path";
 import type { Context } from "cordis";
 import { afterEach, expect } from "vitest";
 
-import {
-  RpcError,
-  StreamRpcClient,
-  StreamRpcRouter,
-  StreamRpcServer,
-} from "../../../rpc/index.js";
-import type { RpcMethod } from "../../../rpc/index.js";
-import { createTransportPair } from "../../../rpc/tests/helpers/transport.js";
+import type { AgentTurnV2Event } from "../../../shared/http/content.js";
+import type { NodeRunSnapshot, RunEvent } from "../../../shared/http/run.js";
+import type {
+  AutoRunSnapshotV1, NodeReviewInput, NodeV1, ProjectCreateInput, ProjectDetailV1, ProjectFollowV1, ProjectListV1,
+  ProjectMailboxV1, ProjectResourcesV1, ProjectSummaryV1, ProjectTurnInput,
+} from "../../../shared/http/project.js";
+import type { AutoRunFollowEventV1 } from "../../../shared/http/project/autorun.js";
+import type { ProjectSessionRecoveryV1 } from "../../../shared/http/project/session.js";
 import { createApp } from "../../../src/app.js";
-import { createNodeId, createProjectId } from "../../../src/brand/ids.js";
-import { registerProjectMethods } from "../../../src/host/project.js";
+import { createNodeId, createProjectId } from "../../../src/brand/index.js";
+import { createHttpHost } from "../../../src/host/http/server.js";
 import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
-import type { StorageConfig } from "../../../src/storage/database.js";
+import type { StorageConfig } from "../../../src/storage/index.js";
 import { MEMORY_STORAGE } from "../../helpers/storage.js";
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -33,19 +33,20 @@ export async function host(
   const ctx = await createApp({ storage, node: { session: { model: { provider: "mock", model: "mock" } } } });
   const adapter = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", adapter);
-  const pair = createTransportPair();
-  const router = new StreamRpcRouter();
-  registerProjectMethods(router, ctx);
-  const server = new StreamRpcServer(pair.server, router);
-  const serving = server.serve();
-  const client = new StreamRpcClient(pair.client);
-  cleanups.push(async () => {
-    pair.close();
-    await server.dispose();
-    await serving;
-    await ctx.fiber.dispose();
+  const server = createHttpHost(ctx, {
+    authenticate: token => token === "test-owner" ? "owner" : undefined,
+    mayAccessProject: () => true,
+    localWorkspace: true,
   });
-  return { ctx, client, adapter };
+  const base = await server.listen({ host: "127.0.0.1", port: 0 });
+  const client = new ProjectClient(base);
+  let closing: Promise<void> | undefined;
+  const close = () => closing ??= (async () => {
+    await server.close();
+    await ctx.fiber.dispose();
+  })();
+  cleanups.push(close);
+  return { ctx, client, adapter, close, server };
 }
 
 export async function workspace(): Promise<string> {
@@ -54,17 +55,130 @@ export async function workspace(): Promise<string> {
   return root;
 }
 
-export async function call<I, O>(client: StreamRpcClient, method: RpcMethod<I, O>, input: I): Promise<O> {
-  const items: O[] = [];
-  for await (const item of client.stream(method, input)) items.push(item);
-  expect(items).toHaveLength(1);
-  return items[0]!;
+function projectPath(projectId: string) {
+  return `/api/v1/projects/${encodeURIComponent(projectId)}`;
 }
 
-export async function failureOf<I, O>(client: StreamRpcClient, method: RpcMethod<I, O>, input: I) {
-  const error = await call(client, method, input).then(() => undefined, (cause: unknown) => cause);
-  expect(error).toBeInstanceOf(RpcError);
-  return (error as RpcError).failure;
+function nodePath(projectId: string, nodeId: string) {
+  return `${projectPath(projectId)}/nodes/${encodeURIComponent(nodeId)}`;
+}
+
+class ProjectClient {
+  constructor(private readonly base: string) {}
+
+  createProject(input: ProjectCreateInput) {
+    return this.json<ProjectSummaryV1>("/api/v1/projects", "POST", input);
+  }
+
+  getProject(projectId: string) {
+    return this.json<ProjectDetailV1>(projectPath(projectId));
+  }
+
+  projects() {
+    return this.json<ProjectListV1>("/api/v1/projects");
+  }
+
+  mailbox(projectId: string, after: number | null, limit: number) {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (after !== null) query.set("afterSequence", String(after));
+    return this.json<ProjectMailboxV1>(`${projectPath(projectId)}/mailbox?${query}`);
+  }
+
+  resources(projectId: string) {
+    return this.json<ProjectResourcesV1>(`${projectPath(projectId)}/project-resources`);
+  }
+
+  recovery(projectId: string, signal?: AbortSignal) {
+    return this.json<ProjectSessionRecoveryV1>(`${projectPath(projectId)}/session-recovery`, "GET", undefined, signal);
+  }
+
+  follow(projectId: string, signal?: AbortSignal) {
+    return this.events<ProjectFollowV1>(`${projectPath(projectId)}/events`, { signal });
+  }
+
+  autorun(projectId: string, action?: "start" | "pause") {
+    const path = `${projectPath(projectId)}/autorun`;
+    return action === undefined
+      ? this.json<AutoRunSnapshotV1 | null>(path)
+      : this.json<AutoRunSnapshotV1>(`${path}/${action}`, "POST");
+  }
+
+  followAutoRun(projectId: string, signal?: AbortSignal) {
+    return this.events<AutoRunFollowEventV1>(`${projectPath(projectId)}/autorun/events`, { signal });
+  }
+
+  turn(input: ProjectTurnInput, signal?: AbortSignal) {
+    if (input.target.kind === "node") {
+      throw new Error("Submit Node work through the persistent run endpoint.");
+    }
+    const path = input.target.kind === "main"
+      ? `${projectPath(input.projectId)}/main/turns`
+      : `${nodePath(input.projectId, input.target.nodeId)}/review-turns`;
+    return this.events<AgentTurnV2Event>(path, { signal, body: input });
+  }
+
+  startNode(input: { projectId: string; nodeId: string; requestId: string; text: string }) {
+    const { projectId, nodeId, requestId, text } = input;
+    return this.json<{ runId: string }>(`${nodePath(projectId, nodeId)}/runs`, "POST", { requestId, text });
+  }
+
+  followRun(runId: string, signal?: AbortSignal) {
+    return this.events<RunEvent>(`/api/v1/runs/${encodeURIComponent(runId)}/events?detail=turn`, { signal, after: 0 });
+  }
+
+  cancelRun(runId: string) {
+    return this.json<NodeRunSnapshot>(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`, "POST");
+  }
+
+  review(input: NodeReviewInput) {
+    return this.json<NodeV1>(`${nodePath(input.projectId, input.nodeId)}/review`, "POST", input);
+  }
+
+  private async json<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
+    return await (await this.request(path, { method, body, signal })).json() as T;
+  }
+
+  private async *events<T>(path: string, options: { signal: AbortSignal | undefined; body?: unknown; after?: number }) {
+    const response = await this.request(path, { method: options.body === undefined ? "GET" : "POST", ...options });
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) return;
+        buffer += chunk.value;
+        let index = buffer.indexOf("\n\n");
+        while (index !== -1) {
+          const frame = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const data = frame.split("\n").find(line => line.startsWith("data: "));
+          if (data !== undefined) {
+            const value = JSON.parse(data.slice(6));
+            if (frame.startsWith("event: error\n")) throw value;
+            yield value as T;
+          }
+          index = buffer.indexOf("\n\n");
+        }
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
+  }
+
+  private async request(path: string, options: { method: string; body?: unknown; signal: AbortSignal | undefined; after?: number }) {
+    const headers = new Headers({ Authorization: "Bearer test-owner", Connection: "close" });
+    if (options.body !== undefined) headers.set("Content-Type", "application/json");
+    if (options.after !== undefined) headers.set("Last-Event-ID", String(options.after));
+    const response = await fetch(`${this.base}${path}`, {
+      method: options.method, headers,
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    });
+    if (!response.ok) throw await response.json();
+    return response;
+  }
 }
 
 export function seedRoadmap(ctx: Context, projectId: string) {

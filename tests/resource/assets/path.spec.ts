@@ -1,7 +1,7 @@
 import { mkdir, open, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
-import { ASSET_LIMITS } from "../../../src/resource/assets.js";
+import { ASSET_LIMITS } from "../../../src/resource/lifecycle/assets.js";
 import { libraryPathKey, normalizeLibraryPath, numberedLibraryPath } from "../../../src/resource/library.js";
 import { fixture } from "./helpers.js";
 

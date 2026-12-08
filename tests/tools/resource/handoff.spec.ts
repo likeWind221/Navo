@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createResourceId } from "../../../src/brand/ids.js";
+import { createResourceId } from "../../../src/brand/index.js";
 import { SET_RESOURCE_ACCESS_TOOL_NAME } from "../../../src/tools/builtins/resource/access.js";
 import { REGISTER_RESOURCE_TOOL_NAME } from "../../../src/tools/builtins/resource/register.js";
 import {

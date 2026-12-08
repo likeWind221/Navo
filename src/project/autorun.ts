@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Service } from "cordis";
 import type { Context } from "cordis";
 
-import type { ProjectId } from "../brand/ids.js";
+import type { ProjectId } from "../brand/index.js";
 import type { TurnEvent, TurnResult } from "../agent/types.js";
 import type { NodeSnapshot } from "../node/model.js";
 import type { NodeSessionTurnResult } from "../node/session.js";

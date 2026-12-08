@@ -1,5 +1,7 @@
 # Fastify HTTP 层与 Web／桌面复用
 
+当前结构与启动方式见[纯 HTTP 与统一工作区迁移](Engineering.md#http-workspace-refactor)。本文保留 F18 的早期设计和当时验收记录。
+
 本笔记记录 [F18 开发计划](../Plan.md)及本地实现。首版在已有项目里从 Web 或桌面发起单节点任务，实时查看进度，刷新后接回同一次运行，并手动取消。节点页显示交付摘要、产物引用及待验收状态，验收操作沿用现有项目工作区。
 
 ## 架构与职责
@@ -13,7 +15,7 @@ Web UI -> Fastify HTTP API -> 运行记录与订阅 -> Cordis ProjectRuntime
 
 - Fastify 负责 HTTP 路由、请求校验、鉴权入口、错误映射与 SSE 写出。现有 [Cordis 应用装配](../../src/app.ts) 继续管理项目、会话、节点和 Agent 服务。
 - [运行服务](../../src/project/runs.ts)负责 `runId`、提交去重、状态、取消和事件顺序。复用 [`ProjectRuntime`](../../src/project/runtime.ts) 的 `startNode` 和 `continueNode`，沿用节点上下文、并发限制和验收规则。HTTP 取消通过创建运行时绑定的 AbortSignal 作用于该次执行。
-- [现有 RPC handler](../../src/host/project/turn.ts) 在流关闭时取消执行。HTTP 入口直接调用业务服务，上游 SSE 关闭只解除本次订阅。执行由 Host 持有，显式取消才向这次运行发出停止请求。
+- F18 初期，回合读取流关闭时会取消对应执行。持久 Node 运行由 Host 持有，上游 SSE 关闭只解除订阅，显式取消才向这次运行发出停止请求。
 - 云端先提供 API。桌面复用时，Electron 启动本机 Host，在回环地址提供同一 API。桌面壳负责 Host 启停、就绪和原生能力，业务请求由共用 Web UI 发送。
 
 ## 首版 API
@@ -39,10 +41,10 @@ SQLite v11 保存请求标识、输入摘要及运行快照。活跃运行保留
 
 ## 启动
 
-- 使用 Node.js 24 或更新版本。首次启动时在项目根目录分别运行 `pnpm install` 和 `pnpm -C frontend install`。同一 OS 用户的 Navo Host 使用独占锁，需要先关闭当前运行的 Web、Electron 或独立 Host，再切换启动方式。
+- 使用 Node.js 24 或更新版本。首次启动时在项目根目录分别运行 `pnpm install` 和 `pnpm -C frontend install`。默认启动可复用相同工作区已运行的本机 HTTP 服务，显式固定端口的启动遵循独立 Host 锁。
 - 本地 Web 在项目根目录运行 `pnpm web`。入口在同一个进程装配 Host、Fastify 和 Vite，页面与 `/api/v1` 共用一个回环监听端口。就绪后打印地址，本地启动时打开默认浏览器。SSH 会话和 `--no-open` 只打印地址。`pnpm -C frontend dev:web` 进入同一套开发模式，保留 Vite 热更新。
 - 默认从 `http://127.0.0.1:5173/` 提供页面。默认端口已占用时会自动选择可用端口，以终端显示的地址为准。显式端口可以通过 `--port` 或 `NAVO_WEB_PORT` 指定，端口不可用时会报错。浏览器同源 API 请求在进程内完成认证。在启动终端按 Ctrl+C 会释放 Host 和监听端口。刷新页面时 Host 继续运行。
-- Electron 在项目根目录运行 `pnpm -C frontend dev`。桌面启动时会拉起自己的 Host。关闭最后一个桌面窗口会退出应用并关闭它启动的 Host。
+- Electron 在项目根目录运行 `pnpm -C frontend dev`。窗口优先加载已运行的工作区，否则启动本机服务。关闭 Electron 时由启动该服务的实例负责停止。
 - 独立节点运行 API 可以设置 `NAVO_HTTP_TOKEN` 后运行 `pnpm host:http`。该命令默认监听 `127.0.0.1:3340`，可用 `NAVO_HTTP_PORT` 调整。完整 Web 工作区由 `pnpm web` 提供。
 
 Web 启动参考 DeepSeek Harness 的 [CLI profile boot](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/src/profile-boot.ts) 和 [Web App 就绪与浏览器交接](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/web-app/src/index.ts)。Navo 的启动入口直接装配现有 Cordis 运行时与 Fastify，并在开发时把 Vite 挂到同一监听器。Harness 通过 profile 的插件树装配 Web 服务，默认读取预构建前端。
@@ -68,8 +70,8 @@ Web 启动参考 DeepSeek Harness 的 [CLI profile boot](https://github.com/deep
 ## 本机工作区
 
 - `pnpm web` 默认打开「当前会话」。Web 和 Electron 复用同一 React 工作区，使用相同的会话和项目侧栏、项目创建表单、Main / Node 对话、节点验收和资料库。已有的节点执行链接仍可打开对应的运行页面。
-- Electron 走现有 preload、IPC 和 stdio。本机 Web 使用 `POST /api/v1/local/workspace`，通过现有版本化 RPC 帧分行接收结果。该路由由本机 Web 启动器挂载，复用原有请求校验和 Host 业务处理。普通工作区的流连接关闭即取消对应 RPC，持久运行则继续遵循 `runId` 的恢复与停止规则。
-- 创建项目、导入资料或选择替换文件时，Electron 使用系统对话框，本机 Web 让用户填写 Host 所在电脑的绝对路径。文件与目录仍由 Host 读取。
+- 浏览器和 Electron 使用同一个客户端请求 `/api/v1`。普通回合、命令和导入流在连接关闭时按对应操作清理，持久 Node 运行通过 `runId` 恢复或停止。
+- 创建项目、导入资料和替换文件通过共用弹窗填写本机绝对路径。文件与目录由 Host 校验和读取。
 
 ## 2026-12-07 合并版本验证
 

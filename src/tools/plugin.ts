@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 import { FetchCore } from "./builtins/fetch/core.js";
 import { FetchError } from "./builtins/fetch/errors.js";
 import type { HttpFetchConfig } from "./builtins/fetch/http.js";
@@ -18,7 +18,7 @@ import type { SearchToolConfig } from "./builtins/search/tool.js";
 import { SearchTool } from "./builtins/search/tool.js";
 import type { ShellKind } from "./builtins/shell/types.js";
 import { createShellTool } from "./builtins/shell/tool.js";
-import { ToolService } from "./service.js";
+import { ToolService } from "./index.js";
 import type { ToolDefinition } from "./types.js";
 import { McpDirectoryService } from "./mcp/directory.js";
 import type { McpClientConfig } from "./mcp/types.js";

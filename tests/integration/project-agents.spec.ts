@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 import { createFileEnvironment } from "../../src/tools/builtins/file/path.js";
 import { MockSearchAdapter } from "../../src/tools/builtins/search/adapters/mock.js";

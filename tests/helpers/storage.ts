@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import type { Context } from "cordis";
 
-import { StorageService } from "../../src/storage/database.js";
+import { StorageService } from "../../src/storage/index.js";
 
 export const DROP_CHUNK_STORAGE = `
   DROP TABLE resource_lexical_terms;

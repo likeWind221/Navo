@@ -3,16 +3,16 @@ import { randomUUID } from "node:crypto";
 
 import type { Context } from "cordis";
 
-import { turnContextMessage } from "../../src/context/turn.js";
-import { createProjectTurnContext } from "../../src/project/context.js";
-import { createMessageId, createSessionId } from "../../src/brand/ids.js";
-import type { NodeId, ProjectId } from "../../src/brand/ids.js";
+import { turnContextMessage } from "../../src/context/index.js";
+import { createProjectTurnContext } from "../../src/project/session/context.js";
+import { createMessageId, createSessionId } from "../../src/brand/index.js";
+import type { NodeId, ProjectId } from "../../src/brand/index.js";
 import { resolveContextBudget } from "../../src/context/budget.js";
 import { estimateRequest } from "../../src/context/meter.js";
 import type { Message } from "../../src/llm/types.js";
 import { NodeTurnContextBuilder } from "../../src/node/context.js";
 import { createNodeAgentProfile } from "../../src/node/profile.js";
-import { createMainAgentProfile } from "../../src/project/profile.js";
+import { createMainAgentProfile } from "../../src/project/session/profile.js";
 import {
   AUTO_COMPACT_LIMIT,
   BASELINE_LIMIT,

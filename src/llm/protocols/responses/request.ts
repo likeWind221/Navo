@@ -1,5 +1,5 @@
 import { readResponsesReplay } from "./replay.js";
-import { createToolCallId } from "../../../brand/ids.js";
+import { createToolCallId } from "../../../brand/index.js";
 import type {
   AssistantMessage,
   ContentBlock,

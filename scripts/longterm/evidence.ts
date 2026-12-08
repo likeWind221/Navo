@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import type { Context } from "cordis";
 
-import type { ProjectId, SessionId, TurnId } from "../../src/brand/ids.js";
+import type { ProjectId, SessionId, TurnId } from "../../src/brand/index.js";
 import type { Message } from "../../src/llm/types.js";
 import type { SessionEvent } from "../../src/session/types.js";
 

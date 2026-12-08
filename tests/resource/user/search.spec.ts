@@ -3,11 +3,11 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Context } from "cordis";
 import { createApp } from "../../../src/app.js";
-import { createResourceId } from "../../../src/brand/ids.js";
+import { createResourceId } from "../../../src/brand/index.js";
 import type { EmbeddingProvider } from "../../../src/embedding/types.js";
 import { pendingContent } from "../../../src/resource/content/store.js";
-import { chunkText } from "../../../src/resource/index/chunker.js";
-import { parseResourceSearchResult } from "../../../rpc/resource/search/validation.js";
+import { chunkText } from "../../../src/resource/content/chunker.js";
+import { parseResourceSearchResult } from "../../../shared/http/resource/search/validation.js";
 import { temporaryDatabase } from "../../helpers/storage.js";
 
 const contexts: Context[] = [];

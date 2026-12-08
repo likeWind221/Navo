@@ -1,4 +1,4 @@
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 import { SessionError } from "./errors.js";
 import { applySurface, createSurface } from "./surface.js";
 import type { SessionEvent } from "./types.js";

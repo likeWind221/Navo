@@ -1,14 +1,13 @@
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
-import { createProjectId } from "../../src/brand/ids.js";
+import { createProjectId } from "../../src/brand/index.js";
 import { parseResourceHistory } from "../../src/resource/history.js";
-import { registerResourceMethods } from "../../src/host/resource.js";
-import { StreamRpcRouter } from "../../rpc/stream/router.js";
-import { userImportMethod } from "../../rpc/resource.js";
-import { describeResource } from "../../src/host/project/view.js";
-import { parseProjectResources } from "../../rpc/project/validation.js";
+import { parseUserImportItem } from "../../shared/http/resource/validation.js";
+import { describeResource } from "../../src/host/http/project/view.js";
+import { parseProjectResources } from "../../shared/http/project/validation.js";
 import { fixture, operation } from "./assets/helpers.js";
+import { resourceHost } from "../host/resource/helpers.js";
 
 async function collect<T>(values: AsyncIterable<T>): Promise<T[]> {
   const items: T[] = [];
@@ -104,23 +103,26 @@ it("rejects symbolic links and arbitrary user owner from the Agent publish path"
   expect(ctx.resources.listByProject(project.id)).toHaveLength(0);
 });
 
-it("strictly parses the RPC contract and exposes it only through the Host registration", async () => {
+it("validates import requests and replays accepted items through HTTP", async () => {
   const { ctx, path, project } = await fixture();
-  const selected = join(dirname(path), "rpc.txt");
-  await writeFile(selected, "RPC");
-  const input = { projectId: project.id, requestId: "rpc", sources: [{ kind: "file" as const, path: selected }] };
-  expect(() => userImportMethod.parseInput({ ...input, actor: { kind: "user" } })).toThrow();
-  expect(() => userImportMethod.parseInput({ ...input, sources: [{ kind: "file", path: selected, owner: "user" }] })).toThrow();
-  const router = new StreamRpcRouter();
-  registerResourceMethods(router, ctx);
-  const method = router.resolve("resource.user-import.v1")!;
-  const output = await collect(method.handler(input, new AbortController().signal));
-  expect(userImportMethod.parseOutput(output[0])).toMatchObject({ status: "saved", contentStatus: "pending" });
+  const selected = join(dirname(path), "http.txt");
+  await writeFile(selected, "HTTP");
+  const input = { requestId: "http", sources: [{ kind: "file", path: selected }] };
+  const host = resourceHost(ctx);
+  for (const body of [
+    { ...input, actor: { kind: "user" } },
+    { ...input, sources: [{ kind: "file", path: selected, owner: "user" }] },
+  ]) {
+    const rejected = await host.request(project.id, "POST", "/imports", body);
+    expect(rejected.statusCode).toBe(400);
+  }
+  const output = parseUserImportItem((await host.events(project.id, "/imports", input))[0]);
+  expect(output).toMatchObject({ status: "saved", contentStatus: "pending" });
+  if (output.status !== "saved") throw new Error("Expected an imported resource.");
   await rm(selected);
-  const replay = await collect(method.handler(input, new AbortController().signal));
-  expect(replay[0]).toMatchObject({ status: "saved", resourceId: (output[0] as { resourceId: string }).resourceId });
-  expect(router.resolve("resource.user-import.v2")).toBeUndefined();
-  expect(ctx.resources.listByProject(createProjectId(input.projectId))).toHaveLength(1);
+  const replay = await host.events(project.id, "/imports", input);
+  expect(replay[0]).toMatchObject({ status: "saved", resourceId: output.resourceId });
+  expect(ctx.resources.listByProject(createProjectId(project.id))).toHaveLength(1);
 });
 
 it("does not persist the absolute source path when user staging fails", async () => {

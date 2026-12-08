@@ -4,7 +4,7 @@ import { createApp } from "../../../src/app.js";
 import {
   createSessionId,
   createToolCallId,
-} from "../../../src/brand/ids.js";
+} from "../../../src/brand/index.js";
 import { READ_MAILBOX_TOOL_NAME } from "../../../src/tools/builtins/mailbox/read.js";
 import { MEMORY_STORAGE } from "../../helpers/storage.js";
 

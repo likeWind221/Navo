@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Context } from "cordis";
 
 import { createApp } from "../src/app.js";
-import type { ProjectId } from "../src/brand/ids.js";
+import type { ProjectId } from "../src/brand/index.js";
 import { SET_PROJECT_GOAL_TOOL_NAME } from "../src/tools/builtins/project/goal.js";
 import { createAcceptanceAdapter, resolveAcceptanceHostConfig } from "./acceptance.js";
 import { captureTurn, writeEvidence } from "./longterm/evidence.js";

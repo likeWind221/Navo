@@ -1,207 +1,355 @@
-import { Service, type Context } from "cordis";
-import type { EmbeddingProvider } from "../embedding/types.js";
-import { EmbeddingError } from "../embedding/errors.js";
-import { createProjectId, createResourceId, type ProjectId, type ResourceId } from "../brand/ids.js";
-import type { ResourceContentRecord } from "../storage/content.js";
-import type { ResourceIndexBuildRecord } from "../storage/indexing.js";
-import { CHUNKER_VERSION } from "./index/chunker.js";
-import { compatible, ResourceIndexStore } from "./index/store.js";
-import { encodeVector, VECTOR_ENCODING_VERSION } from "./index/vector.js";
+import { Service } from "cordis";
+import type { Context } from "cordis";
 
-export interface ResourceIndexConfig { readonly provider?: EmbeddingProvider; readonly batchSize?: number }
-export type ResourceIndexStatus =
-  | { readonly status: "waiting-config" }
-  | { readonly status: "absent" }
-  | { readonly status: ResourceIndexBuildRecord["status"]; readonly buildId: string; readonly errorCode: string | null };
+import { createProjectId } from "../brand/index.js";
+import type {
+  ProjectId,
+  ResourceId,
+} from "../brand/index.js";
+import {
+  canReadResource,
+  normalizeResourceAccess,
+  normalizeResourcePrincipal,
+  requireResourceAccessManager,
+  requireResourceOwner,
+  sameResourceAccess,
+} from "./access.js";
+import { StorageError } from "../storage/errors.js";
+import { ResourceError } from "./errors.js";
+import type { ResourceEvent } from "./events.js";
+import { createResourceEvent } from "./events.js";
+import { parseResourceHistory } from "./history.js";
+import type {
+  DeleteResourceInput,
+  ProjectResource,
+  PublishResourceInput,
+  ReplaceResourceInput,
+  ResourceEntryTarget,
+  ResourcePrincipal,
+  SetResourceAccessInput,
+  UpdateResourceInput,
+} from "./model.js";
+import {
+  resolveResourceEntry,
+} from "./lifecycle/path.js";
+import { ResourceLifecycle } from "./lifecycle.js";
+import { copyResourceView, type ResourceViewCopy } from "./lifecycle/view.js";
+import { ASSET_LIMITS } from "./lifecycle/assets.js";
+import { publishResource, replaceResource } from "./lifecycle/publication.js";
+import { activeResources } from "./projector.js";
+import { numberedLibraryPath, libraryPathKey } from "./library.js";
+import type { AssetIntake } from "./lifecycle.js";
+import { ResourceStore } from "./store.js";
+import { ResourceOrganization } from "./library/organization.js";
+import {
+  effectiveResourceChanges,
+  requireActiveResourceProject,
+  requireResourceAccessNodes,
+  requireResourcePrincipal,
+  requireResourceProject,
+  requireResourceRevision,
+  requireResourceWorkspace,
+  validateResourcePatch,
+} from "./validation.js";
 
-export type CurrentResourceIndexStatus =
-  | { readonly status: "waiting-config" | "absent" | "stale" }
-  | { readonly status: "building" | "active" | "failed"; readonly buildId: string; readonly errorCode: string | null };
+const emptyResources: readonly ProjectResource[] = Object.freeze([]);
 
-export class ResourceIndexProcessor extends Service {
-  static inject = ["storage", "resources", "projects", "content"];
-  private readonly provider: EmbeddingProvider | undefined;
-  private readonly store: ResourceIndexStore;
-  private readonly batchSize: number;
-  private readonly blocked = new Map<string, number>();
-  private readonly shutdown = new AbortController();
-  private active: { readonly build: ResourceIndexBuildRecord; readonly controller: AbortController } | undefined;
-  private running: Promise<void> | undefined;
-  private scheduled: NodeJS.Immediate | undefined;
-  private requested = false;
-  private started = false;
+export interface ResourceConfig {
+  readonly maxFileBytes?: number;
+}
 
-  constructor(ctx: Context, config: ResourceIndexConfig = {}) {
-    super(ctx, "resourceIndex");
-    this.provider = config.provider;
-    this.batchSize = config.batchSize ?? 16;
-    if (!Number.isSafeInteger(this.batchSize) || this.batchSize < 1 || this.batchSize > 32) throw new TypeError("Index batchSize must be from 1 through 32.");
-    this.store = new ResourceIndexStore(ctx.storage);
-    for (const build of this.store.builds("failed")) this.blocked.set(identity(build.project_id, build.resource_id), build.source_asset_generation);
-    ctx.on("resource/content-changed", (projectId, resourceId) => this.notify(projectId, resourceId));
-    const unregister = ctx.storage.beforeClose(() => this.stop());
-    ctx.effect(() => async () => { await this.stop(); unregister(); }, "resource-index.lifecycle");
-  }
+export class ResourceService extends Service {
+  static inject = ["storage", "projects", "nodes", "projectWorkspaces"];
+  private readonly store = new ResourceStore(this.ctx.storage, projectId => this.ctx.emit("project/changed", projectId));
+  private readonly organization = new ResourceOrganization(this.ctx, this.store);
 
-  start(): void { if (!this.shutdown.signal.aborted) { this.started = true; this.schedule(); } }
+  private readonly lifecycle: ResourceLifecycle;
 
-  notify(projectId: ProjectId, resourceId: ResourceId): void {
-    if (this.shutdown.signal.aborted) return;
-    const key = identity(projectId, resourceId);
-    if (this.active !== undefined && identity(this.active.build.project_id, this.active.build.resource_id) === key) {
-      const content = this.ctx.content.read(projectId, resourceId);
-      if (content?.source_asset_generation !== this.active.build.source_asset_generation) this.active.controller.abort();
+  constructor(ctx: Context, config: ResourceConfig = {}) {
+    super(ctx, "resources");
+    const maxFileBytes = config.maxFileBytes ?? ASSET_LIMITS.maxFileBytes;
+    if (!Number.isSafeInteger(maxFileBytes) || maxFileBytes < 1 || maxFileBytes > ASSET_LIMITS.maxFileBytes) {
+      throw new ResourceError("invalid-resource", "Resource maxFileBytes must be between 1 byte and 100 MiB.");
     }
-    this.schedule();
-  }
-
-  retry(projectId: ProjectId, resourceId: ResourceId): void { this.blocked.delete(identity(projectId, resourceId)); this.schedule(); }
-  cancel(): void { this.active?.controller.abort(); }
-
-  status(projectId: ProjectId, resourceId: ResourceId): ResourceIndexStatus {
-    const builds = this.store.builds().filter(build => build.project_id === projectId && build.resource_id === resourceId);
-    const latest = builds.at(-1);
-    if (latest !== undefined) return { status: latest.status, buildId: latest.build_id, errorCode: latest.error_code };
-    return this.provider === undefined && this.ctx.content.read(projectId, resourceId) !== undefined ? { status: "waiting-config" } : { status: "absent" };
-  }
-
-  currentStatus(projectId: ProjectId, resourceId: ResourceId): CurrentResourceIndexStatus {
-    const provider = this.provider;
-    const content = this.ctx.content.read(projectId, resourceId);
-    if (content === undefined) return { status: "absent" };
-    if (provider === undefined) return { status: "waiting-config" };
-    const builds = this.store.builds().filter(build => build.project_id === projectId && build.resource_id === resourceId);
-    const compatibleBuilds = builds.filter(build => build.status !== "superseded"
-      && build.source_asset_generation === content.source_asset_generation && compatible(build, content, provider));
-    const current = compatibleBuilds.at(-1);
-    if (current !== undefined && current.status !== "superseded") {
-      return { status: current.status, buildId: current.build_id, errorCode: current.error_code };
-    }
-    return builds.length === 0 ? { status: "absent" } : { status: "stale" };
-  }
-
-  configurationKey(): string {
-    const provider = this.provider;
-    return JSON.stringify(provider === undefined ? ["unconfigured", CHUNKER_VERSION, VECTOR_ENCODING_VERSION] : [
-      provider.id, provider.model, provider.revision, provider.dimension,
-      provider.documentTemplateVersion, provider.queryTemplateVersion,
-      CHUNKER_VERSION, VECTOR_ENCODING_VERSION,
-    ]);
-  }
-
-  isConfigured(): boolean { return this.provider !== undefined; }
-
-  async idle(): Promise<void> {
-    while (this.scheduled !== undefined || this.running !== undefined) {
-      if (this.running !== undefined) await this.running;
-      else await new Promise<void>(resolve => setImmediate(resolve));
+    this.lifecycle = new ResourceLifecycle(this.ctx, this.store, maxFileBytes);
+    for (const [ownerId, stored] of ctx.storage.recovery.events.get("resource")!) {
+      try {
+        if (stored.projectId !== ownerId) throw new ResourceError("invalid-history", "Resource Project does not match its storage owner.");
+        const projectId = createProjectId(ownerId);
+        requireResourceProject(ctx, projectId);
+        this.store.restore(projectId, parseResourceHistory(ctx, projectId, stored.events));
+      } catch (error: unknown) {
+        throw new StorageError("invalid-record", `Stored resource history ${ownerId} is invalid.`, { cause: error });
+      }
     }
   }
 
-  async stop(): Promise<void> {
-    if (!this.shutdown.signal.aborted) {
-      this.started = false;
-      if (this.scheduled !== undefined) clearImmediate(this.scheduled);
-      this.scheduled = undefined;
-      this.shutdown.abort(new Error("Resource index processor stopped."));
-      this.active?.controller.abort(this.shutdown.signal.reason);
-    }
-    await this.running;
+  async publish(input: PublishResourceInput, signal?: AbortSignal): Promise<ProjectResource> {
+    const resource = await publishResource(this.lifecycle, input, signal, () => this.organization.occupied(input.projectId));
+    this.ctx.emit("resource/committed", resource.projectId, resource.id);
+    return resource;
   }
 
-  private schedule(): void {
-    this.requested = true;
-    if (!this.started || this.provider === undefined || this.running !== undefined || this.scheduled !== undefined) return;
-    this.scheduled = setImmediate(() => {
-      this.scheduled = undefined;
-      this.requested = false;
-      this.running = this.drain().catch(() => this.diagnose()).finally(() => {
-        this.running = undefined;
-        if (this.requested) this.schedule();
-      });
+  async importUser(input: Omit<PublishResourceInput, "owner"> & { readonly libraryPath: string }, intake: AssetIntake, signal?: AbortSignal): Promise<ProjectResource> {
+    const resource = await this.lifecycle.createUser(input, { ...intake,
+      choosePath: resources => numberedLibraryPath(input.libraryPath,
+        new Set([...this.organization.occupied(input.projectId), ...resources.map(item => libraryPathKey(item.libraryPath))])) }, signal);
+    this.ctx.emit("resource/committed", resource.projectId, resource.id);
+    return resource;
+  }
+
+  updateUser(input: Omit<UpdateResourceInput, "actor">): ProjectResource {
+    requireActiveResourceProject(this.ctx, input.projectId);
+    const current = this.requireCurrent(input.projectId, input.resourceId);
+    requireResourceRevision(current, input.expectedRevision);
+    const effective = effectiveResourceChanges(current, validateResourcePatch(input.changes));
+    if (Object.keys(effective).length === 0) return current;
+    if (effective.name !== undefined) {
+      const { name, ...changes } = effective;
+      const { changes: _requestedChanges, ...identity } = input;
+      return this.organization.organizeResource({ ...identity, name,
+        ...(Object.keys(changes).length === 0 ? {} : { changes }) });
+    }
+    return this.store.append(this.event(input.projectId, input.resourceId, current.revision,
+      "resource-updated", { changes: effective })).resource;
+  }
+
+  async replaceUser(input: Omit<ReplaceResourceInput, "actor">, intake: AssetIntake, signal?: AbortSignal): Promise<ProjectResource> {
+    const resource = await this.lifecycle.replaceUser(input, intake, signal);
+    this.ctx.emit("resource/committed", resource.projectId, resource.id);
+    return resource;
+  }
+
+  deleteUser(input: Omit<DeleteResourceInput, "actor">): Promise<void> {
+    return this.lifecycle.deleteUser(input);
+  }
+
+  listLibraryFolders(projectId: ProjectId) {
+    requireResourceProject(this.ctx, projectId);
+    return this.organization.folders(projectId);
+  }
+
+  browseUserLibrary(projectId: ProjectId, path: string | null = null) {
+    requireResourceProject(this.ctx, projectId);
+    return this.organization.browse(projectId, path);
+  }
+
+  createUserFolder(projectId: ProjectId, path: string) {
+    return this.organization.createFolder(projectId, path);
+  }
+
+  organizeUserResource(input: { projectId: ProjectId; resourceId: ResourceId; expectedRevision: number;
+    name?: string; folder?: string; description?: string }) {
+    const { description, ...organization } = input;
+    if (description !== undefined && input.name === undefined && input.folder === undefined) {
+      return this.updateUser({ projectId: input.projectId, resourceId: input.resourceId,
+        expectedRevision: input.expectedRevision, changes: { description } });
+    }
+    return this.organization.organizeResource({ ...organization,
+      ...(description === undefined ? {} : { changes: { description } }) });
+  }
+
+  organizeUserFolder(projectId: ProjectId, path: string, targetPath: string) {
+    return this.organization.organizeFolder(projectId, path, targetPath);
+  }
+
+  deleteUserFolder(input: { projectId: ProjectId; path: string; recursive: boolean; operationId: string; signal?: AbortSignal }) {
+    return this.organization.deleteFolder({ ...input, deleteResource: (resource, operationId) =>
+      this.deleteUser({ projectId: input.projectId, resourceId: resource.id,
+        expectedRevision: resource.revision, operationId }) });
+  }
+
+  async replace(input: ReplaceResourceInput, signal?: AbortSignal): Promise<ProjectResource> {
+    const resource = await replaceResource(this.lifecycle, input, signal);
+    this.ctx.emit("resource/committed", resource.projectId, resource.id);
+    return resource;
+  }
+
+  recover(): Promise<void> {
+    return this.lifecycle.recovery.recover();
+  }
+
+  withEntry<T>(projectId: ProjectId, resourceId: ResourceId, viewer: ResourcePrincipal,
+    work: (resource: ProjectResource, target: ResourceEntryTarget) => Promise<T>): Promise<T> {
+    requireResourceProject(this.ctx, projectId);
+    return this.lifecycle.read(projectId, resourceId, viewer, work);
+  }
+
+  createUserViewCopy(projectId: ProjectId, resourceId: ResourceId, expectedRevision: number,
+    signal: AbortSignal): Promise<ResourceViewCopy> {
+    requireResourceProject(this.ctx, projectId);
+    return this.lifecycle.read(projectId, resourceId, undefined, async (resource, target) => {
+      if (resource.revision !== expectedRevision) {
+        throw new ResourceError("stale-revision", "Read the current Resource before opening a view copy.");
+      }
+      return copyResourceView(resource, target, signal);
     });
   }
 
-  private async drain(): Promise<void> {
-    const provider = this.provider!;
-    for (const build of this.store.recoverable(provider)) {
-      const content = this.current(build);
-      if (content === undefined) this.store.supersede(build.build_id);
-      else if (!this.isBlocked(build.project_id, build.resource_id, build.source_asset_generation)) await this.run(build);
-    }
-    const rows = this.ctx.storage.atomic(tx => tx.listResourceContent());
-    for (const content of rows) {
-      if (this.shutdown.signal.aborted) return;
-      if (content.status !== "ready" || this.isBlocked(content.project_id, content.resource_id, content.source_asset_generation)
-        || !this.needsBuild(content, provider)) continue;
-      const resource = this.ctx.resources.get(createProjectId(content.project_id), createResourceId(content.resource_id));
-      if (resource?.assetGeneration !== content.source_asset_generation) continue;
-      const build = this.store.prepare(content, provider);
-      if (build !== undefined) await this.run(build);
-    }
+  update(input: UpdateResourceInput): ProjectResource {
+    requireActiveResourceProject(this.ctx, input.projectId);
+    const actor = normalizeResourcePrincipal(input.actor);
+    requireResourcePrincipal(this.ctx, input.projectId, actor);
+    const current = this.requireCurrent(input.projectId, input.resourceId);
+    requireResourceOwner(current, actor);
+    requireResourceRevision(current, input.expectedRevision);
+    const changes = validateResourcePatch(input.changes);
+    const effective = effectiveResourceChanges(current, changes);
+    if (Object.keys(effective).length === 0) return current;
+
+    return this.store.append(this.event(
+      input.projectId,
+      input.resourceId,
+      current.revision,
+      "resource-updated",
+      { changes: effective },
+    )).resource;
   }
 
-  private needsBuild(content: ResourceContentRecord, provider: EmbeddingProvider): boolean {
-    const builds = this.store.builds().filter(build => build.project_id === content.project_id && build.resource_id === content.resource_id);
-    return !builds.some(build => (build.status === "building" || build.status === "active")
-      && compatible(build, content, provider));
+  setAccess(input: SetResourceAccessInput): ProjectResource {
+    requireActiveResourceProject(this.ctx, input.projectId);
+    const actor = normalizeResourcePrincipal(input.actor);
+    requireResourcePrincipal(this.ctx, input.projectId, actor);
+    requireResourceAccessManager(actor);
+    const current = this.requireCurrent(input.projectId, input.resourceId);
+    requireResourceRevision(current, input.expectedRevision);
+    const access = normalizeResourceAccess(input.access, current.owner);
+    requireResourceAccessNodes(this.ctx, input.projectId, access);
+    if (sameResourceAccess(current.access, access)) return current;
+
+    return this.store.append(this.event(
+      input.projectId,
+      input.resourceId,
+      current.revision,
+      "resource-access-changed",
+      { access },
+    )).resource;
   }
 
-  private async run(build: ResourceIndexBuildRecord): Promise<void> {
-    const provider = this.provider!;
-    const controller = new AbortController();
-    this.active = { build, controller };
-    const signal = AbortSignal.any([controller.signal, this.shutdown.signal]);
+  delete(input: DeleteResourceInput): Promise<void> {
+    return this.lifecycle.delete(input);
+  }
+
+  get(
+    projectId: ProjectId,
+    resourceId: ResourceId,
+  ): ProjectResource | undefined {
+    requireResourceProject(this.ctx, projectId);
+    const state = this.store.getState(resourceId);
+    if (state === undefined) return undefined;
+    if (state.resource.projectId !== projectId) {
+      throw new ResourceError(
+        "resource-unavailable",
+        "Resource does not belong to the requested Project.",
+      );
+    }
+    return state.status === "active" ? state.resource : undefined;
+  }
+
+  listByProject(projectId: ProjectId): readonly ProjectResource[] {
+    requireResourceProject(this.ctx, projectId);
+    return activeResources(this.store.listStates(projectId));
+  }
+
+  getVisible(
+    projectId: ProjectId,
+    resourceId: ResourceId,
+    viewer: ResourcePrincipal,
+  ): ProjectResource | undefined {
+    const principal = normalizeResourcePrincipal(viewer);
+    requireResourceProject(this.ctx, projectId);
+    requireResourcePrincipal(this.ctx, projectId, principal);
+    const resource = this.get(projectId, resourceId);
+    if (resource === undefined) return undefined;
+    return canReadResource(resource, principal) ? resource : undefined;
+  }
+
+  listVisible(
+    projectId: ProjectId,
+    viewer: ResourcePrincipal,
+  ): readonly ProjectResource[] {
+    const principal = normalizeResourcePrincipal(viewer);
+    requireResourceProject(this.ctx, projectId);
+    requireResourcePrincipal(this.ctx, projectId, principal);
+    const resources = this.listByProject(projectId)
+      .filter(resource => canReadResource(resource, principal));
+    return resources.length === 0 ? emptyResources : Object.freeze(resources);
+  }
+
+  async resolveEntry(
+    projectId: ProjectId,
+    resourceId: ResourceId,
+    viewer?: ResourcePrincipal,
+  ): Promise<ResourceEntryTarget & { release(): void }> {
+    requireResourceProject(this.ctx, projectId);
+    const lease = this.lifecycle.lease(projectId, resourceId, viewer);
     try {
-      this.store.validateStored(build);
-      while (true) {
-        signal.throwIfAborted();
-        if (this.current(build) === undefined) { this.store.supersede(build.build_id); return; }
-        const batch = this.store.pending(build.build_id, this.batchSize);
-        if (batch.length === 0) break;
-        this.store.attempt(build.build_id);
-        const vectors = await provider.embedMany({ kind: "document", inputs: batch.map(chunk => chunk.embedding_text), signal });
-        signal.throwIfAborted();
-        const values = batch.map((chunk, index) => ({ chunkId: chunk.chunk_id, embedding: encodeVector(vectors[index]!, provider.dimension) }));
-        if (!this.store.write(build.build_id, values)) throw new Error("Index batch changed before it could be stored.");
-      }
-      if (this.current(build) === undefined || !this.store.publish(build.build_id)) {
-        this.store.supersede(build.build_id);
-        return;
-      }
-      this.ctx.emit("resource/index-changed", createProjectId(build.project_id), createResourceId(build.resource_id));
+      const target = await resolveResourceEntry(await requireResourceWorkspace(this.ctx, projectId), lease.resource);
+      return Object.freeze({ ...target, release: lease.release });
     } catch (error) {
-      if (this.shutdown.signal.aborted) return;
-      if (this.current(build) === undefined) this.store.supersede(build.build_id);
-      else {
-        const code = error instanceof EmbeddingError ? error.code : signal.aborted ? "cancelled" : "index-failed";
-        const message = error instanceof Error ? error.message : "Resource index build failed.";
-        this.store.fail(build.build_id, code, message);
-        this.blocked.set(identity(build.project_id, build.resource_id), build.source_asset_generation);
-      }
-    } finally {
-      if (this.active?.build.build_id === build.build_id) this.active = undefined;
+      lease.release();
+      throw error;
     }
   }
 
-  private current(build: ResourceIndexBuildRecord): ResourceContentRecord | undefined {
-    const projectId = createProjectId(build.project_id);
-    const resourceId = createResourceId(build.resource_id);
-    const resource = this.ctx.resources.get(projectId, resourceId);
-    const content = this.ctx.content.read(projectId, resourceId);
-    return resource?.assetGeneration === build.source_asset_generation && content?.source_asset_generation === build.source_asset_generation ? content : undefined;
+  getEvents(projectId: ProjectId): readonly ResourceEvent[] {
+    requireResourceProject(this.ctx, projectId);
+    return this.store.getEvents(projectId);
   }
 
-  private isBlocked(projectId: string, resourceId: string, generation: number): boolean {
-    return this.blocked.get(identity(projectId, resourceId)) === generation;
+  async restore(
+    projectId: ProjectId,
+    history: readonly unknown[],
+  ): Promise<readonly ProjectResource[]> {
+    requireResourceProject(this.ctx, projectId);
+    await requireResourceWorkspace(this.ctx, projectId);
+    if (this.store.hasHistory(projectId)) {
+      throw new ResourceError(
+        "registry-already-restored",
+        "Cannot overwrite an existing Project Resource history.",
+      );
+    }
+    const events = parseResourceHistory(this.ctx, projectId, history);
+    return activeResources(this.store.restore(projectId, events));
   }
 
-  private diagnose(): void { console.error("[resource-index] persistence unavailable; recovery deferred to next startup."); }
+  private event<TType extends ResourceEvent["type"]>(
+    projectId: ProjectId,
+    resourceId: ResourceId,
+    baseRevision: number,
+    type: TType,
+    data: Extract<ResourceEvent, { type: TType }>["data"],
+  ): Extract<ResourceEvent, { type: TType }> {
+    return createResourceEvent({
+      projectId,
+      resourceId,
+      sequence: this.store.getEvents(projectId).length + 1,
+      baseRevision,
+      type,
+      data,
+    }) as Extract<ResourceEvent, { type: TType }>;
+  }
+
+  private requireCurrent(
+    projectId: ProjectId,
+    resourceId: ResourceId,
+  ): ProjectResource {
+    const resource = this.get(projectId, resourceId);
+    if (resource !== undefined) return resource;
+    throw new ResourceError("resource-unavailable", "Resource is unavailable.");
+  }
+
 }
-
-function identity(projectId: string, resourceId: string): string { return JSON.stringify([projectId, resourceId]); }
 
 declare module "cordis" {
-  interface Context { resourceIndex: ResourceIndexProcessor }
-  interface Events { "resource/index-changed"(projectId: ProjectId, resourceId: ResourceId): void }
+  interface Events {
+    "resource/committed"(projectId: ProjectId, resourceId: ResourceId): void;
+  }
+  interface Context {
+    resources: ResourceService;
+  }
 }
+
+export const ResourceRecovery = Object.assign(async (ctx: Context): Promise<void> => {
+  await ctx.resources.recover();
+}, { inject: ["resources"] });

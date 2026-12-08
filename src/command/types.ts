@@ -1,5 +1,5 @@
 import type { CommandAnchor, CommandEvent } from "../../shared/content.js";
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 
 export type CommandMode = "sidecar" | "queued";
 

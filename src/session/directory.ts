@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { Service } from "cordis";
 import type { Context } from "cordis";
 
-import { createSessionId } from "../brand/ids.js";
-import type { SessionId } from "../brand/ids.js";
+import { createSessionId } from "../brand/index.js";
+import type { SessionId } from "../brand/index.js";
 import { resolveAgentBinding } from "../project/binding.js";
-import type { StorageTransaction } from "../storage/database.js";
-import type { OrdinarySessionRecord } from "../storage/ordinary.js";
+import type { StorageTransaction } from "../storage/index.js";
+import type { OrdinarySessionRecord } from "../storage/session/ordinary.js";
 
 export const DEFAULT_SESSION_TITLE = "Untitled conversation";
 export const SESSION_TITLE_MAX_CHARS = 200;

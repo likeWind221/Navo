@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createApp } from "../../../src/app.js";
 import type { EmbeddingProvider } from "../../../src/embedding/types.js";
-import { CHUNKER_VERSION } from "../../../src/resource/index/chunker.js";
+import { CHUNKER_VERSION } from "../../../src/resource/content/chunker.js";
 import { VECTOR_ENCODING_VERSION } from "../../../src/resource/index/vector.js";
 import { pendingContent } from "../../../src/resource/content/store.js";
 import { queryUserResources } from "../../../src/resource/user/query.js";

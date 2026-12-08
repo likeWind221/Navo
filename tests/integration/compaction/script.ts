@@ -1,4 +1,4 @@
-import { createToolCallId } from "../../../src/brand/ids.js";
+import { createToolCallId } from "../../../src/brand/index.js";
 import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
 import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
 import { FILE_TOOL_SCHEMAS } from "../../../src/tools/builtins/file/types.js";

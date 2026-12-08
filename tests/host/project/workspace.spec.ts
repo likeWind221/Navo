@@ -1,41 +1,32 @@
-import Fastify from "fastify";
-import { expect, it, vi } from "vitest";
-import { projectListMethod } from "../../../rpc/project.js";
-import { StreamRpcRouter } from "../../../rpc/stream/router.js";
-import { registerWorkspaceRpc } from "../../../src/http/workspace.js";
+import { realpath } from "node:fs/promises";
+import { expect, it } from "vitest";
+import { host, workspace } from "./helpers.js";
 
-const url = "/api/v1/local/workspace";
-const frame = { version: 1, type: "open", id: "list-1", method: projectListMethod.name, params: {} };
-const headers = { authorization: "Bearer owner" };
+const projects = "/api/v1/projects";
+const headers = { authorization: "Bearer test-owner" };
 
-it("authenticates and delegates a workspace request to the existing RPC router", async () => {
-  const server = Fastify();
-  const router = new StreamRpcRouter();
-  const calls = vi.fn();
-  router.register(projectListMethod, async function* (input) {
-    calls(input);
-    yield { projects: [] };
+it("authenticates and validates the project creation route before changing workspace state", async () => {
+  const { server } = await host();
+  const payload = { name: "HTTP workspace", goal: null, workspaceRoot: await workspace() };
+  const create = () => ({ method: "POST" as const, url: projects, payload });
+  expect((await server.inject(create())).statusCode).toBe(401);
+  expect((await server.inject({ ...create(), headers, payload: { ...payload, name: "" } })).statusCode).toBe(400);
+  expect((await server.inject({ url: projects, headers })).json()).toEqual({ projects: [] });
+
+  const response = await server.inject({ ...create(), headers });
+  expect(response.statusCode).toBe(201);
+  const created = response.json();
+  expect(created).toMatchObject({ ...payload, workspaceRoot: await realpath(payload.workspaceRoot) });
+  expect((await server.inject({ url: projects, headers })).json()).toEqual({ projects: [created] });
+});
+
+it("rejects a project identifier that disagrees with the turn route", async () => {
+  const { server, client, adapter } = await host();
+  const project = await client.createProject({ name: "HTTP workspace", goal: null, workspaceRoot: await workspace() });
+  const response = await server.inject({
+    method: "POST", url: `${projects}/${project.projectId}/main/turns`, headers,
+    payload: { projectId: "different", requestId: "turn", text: "Work", target: { kind: "main" } },
   });
-  registerWorkspaceRpc(server, router, request => {
-    if (request.headers.authorization !== headers.authorization) {
-      throw Object.assign(new Error("Unauthorized"), { statusCode: 401 });
-    }
-    return "owner";
-  });
-
-  try {
-    expect((await server.inject({ method: "POST", url, payload: frame })).statusCode).toBe(401);
-    expect((await server.inject({ method: "POST", url, headers, payload: { ...frame, version: 2 } })).statusCode).toBe(400);
-    expect(calls).not.toHaveBeenCalled();
-    const response = await server.inject({ method: "POST", url, headers, payload: frame });
-    expect(response.statusCode).toBe(200);
-    expect(response.headers["content-type"]).toContain("application/x-ndjson");
-    expect(response.body.trim().split("\n").map(line => JSON.parse(line))).toEqual([
-      { version: 1, type: "item", id: "list-1", value: { projects: [] } },
-      { version: 1, type: "end", id: "list-1" },
-    ]);
-    expect(calls).toHaveBeenCalledOnce();
-  } finally {
-    await server.close();
-  }
+  expect(response.statusCode).toBe(400);
+  expect(adapter.requests).toHaveLength(0);
 });

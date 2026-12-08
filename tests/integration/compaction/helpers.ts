@@ -8,14 +8,14 @@ import { afterEach } from "vitest";
 
 import { createApp } from "../../../src/app.js";
 import type { TurnModelConfig } from "../../../src/agent/types.js";
-import { createMessageId, createStepId, createTurnId } from "../../../src/brand/ids.js";
-import type { SessionId } from "../../../src/brand/ids.js";
+import { createMessageId, createStepId, createTurnId } from "../../../src/brand/index.js";
+import type { SessionId } from "../../../src/brand/index.js";
 import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
 import type { LLMAdapter } from "../../../src/llm/adapter.js";
 import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
 import type { Message, ModelEvent } from "../../../src/llm/types.js";
 import type { SessionEvent } from "../../../src/session/types.js";
-import { StorageService } from "../../../src/storage/database.js";
+import { StorageService } from "../../../src/storage/index.js";
 import { temporaryDatabase } from "../../helpers/storage.js";
 
 export type RequestPurpose = "summary" | "task";

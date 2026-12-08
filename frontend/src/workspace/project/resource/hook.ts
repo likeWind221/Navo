@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DesktopResourceApi, DesktopResourceEvent, DesktopResourceFailure } from "../../../../shared/resource.js";
+import type { ResourceApi, ResourceEvent, ResourceFailure } from "../../../../shared/resource.js";
 import { parentPath, type ResourceLibraryState } from "./model.js";
 import { createPendingFollowEvents } from "./follow.js";
 
@@ -10,7 +10,7 @@ export interface ResourceLibraryModel extends ResourceLibraryState {
   select(resourceId: string | null): void;
 }
 
-export function useResourceLibrary(api: DesktopResourceApi, projectId: string): ResourceLibraryModel {
+export function useResourceLibrary(api: ResourceApi, projectId: string): ResourceLibraryModel {
   const [path, setPath] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [state, setState] = useState<ResourceLibraryState>(() => ({
@@ -30,12 +30,12 @@ export function useResourceLibrary(api: DesktopResourceApi, projectId: string): 
     const generation = ++generationRef.current;
     let subscriptionId: string | null = null;
     const pendingEvents = createPendingFollowEvents();
-    const setFailure = (failure: DesktopResourceFailure): void => {
+    const setFailure = (failure: ResourceFailure): void => {
       terminal = true;
       setState(previous => ({ ...previous, status: "failed", failure }));
     };
 
-    const applyEvent = (event: Extract<DesktopResourceEvent, { type: "library-snapshot" | "stream-error" }>): void => {
+    const applyEvent = (event: Extract<ResourceEvent, { type: "library-snapshot" | "stream-error" }>): void => {
       if (event.type === "library-snapshot") {
         if (event.snapshot.projectId !== projectId || event.snapshot.path !== path) return;
         subscriptionId = event.subscriptionId;

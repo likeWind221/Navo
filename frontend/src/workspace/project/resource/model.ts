@@ -1,5 +1,5 @@
-import type { ResourceLibraryItemV1, ResourceLibrarySnapshotV1 } from "../../../../../rpc/resource.js";
-import type { DesktopResourceFailure } from "../../../../shared/resource.js";
+import type { ResourceLibraryItemV1, ResourceLibrarySnapshotV1 } from "../../../../../shared/http/resource.js";
+import type { ResourceFailure } from "../../../../shared/resource.js";
 
 export type ResourceLibraryStatus = "loading" | "ready" | "failed";
 
@@ -8,7 +8,7 @@ export interface ResourceLibraryState {
   readonly path: string | null;
   readonly snapshot: ResourceLibrarySnapshotV1 | null;
   readonly status: ResourceLibraryStatus;
-  readonly failure: DesktopResourceFailure | null;
+  readonly failure: ResourceFailure | null;
   readonly selected: ResourceLibraryItemV1 | null;
 }
 

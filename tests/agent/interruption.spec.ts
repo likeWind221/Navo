@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import type { TurnEvent } from "../../src/agent/types.js";
 import type { ModelEvent } from "../../src/llm/types.js";
 import { assertClosed, createRuntime, disposeRuntimes, eventTypes,

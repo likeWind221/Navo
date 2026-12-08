@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { createApp } from "../../src/app.js";
-import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/provider.js";
-import type { ProjectId } from "../../src/brand/ids.js";
+import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/index.js";
+import type { ProjectId } from "../../src/brand/index.js";
 import type { ProjectResource } from "../../src/resource/model.js";
 import type { RetrievalResult } from "../../src/resource/retrieval/types.js";
 

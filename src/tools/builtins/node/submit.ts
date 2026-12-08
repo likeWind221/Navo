@@ -1,6 +1,7 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
-import { createResourceId } from "../../../brand/ids.js";
+import { createResourceId } from "../../../brand/index.js";
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
 import { NodeError } from "../../../node/errors.js";
 import type { NodeCriterionCheck, NodeSnapshot } from "../../../node/model.js";
@@ -129,13 +130,8 @@ function invalid(message: string): never {
   throw new ToolExecutionError(message, message);
 }
 
-export const SubmitCompletionTool = Object.assign(
-  function registerSubmitCompletionTool(ctx: Context): () => void {
-    const dispose = ctx.effect(
-      () => ctx.tools.register(createSubmitCompletionTool(ctx)),
-      "node.submit-completion-tool",
-    );
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "resources"] },
+export const SubmitCompletionTool = defineToolPlugin(
+  "node.submit-completion-tool",
+  ["projects", "nodes", "resources"],
+  createSubmitCompletionTool,
 );

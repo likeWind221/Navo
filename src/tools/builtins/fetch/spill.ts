@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { SessionId } from "../../../brand/ids.js";
+import type { SessionId } from "../../../brand/index.js";
 import { atomicWriteFile } from "../file/atomic.js";
 import type { FileMutationCoordinator } from "../file/lock.js";
 import type { FileEnvironment } from "../file/path.js";

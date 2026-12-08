@@ -1,9 +1,9 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
-import { createProjectId } from "../../src/brand/ids.js";
-import { MailboxStore } from "../../src/mailbox/store.js";
-import { NodeStore } from "../../src/node/store.js";
+import { createProjectId } from "../../src/brand/index.js";
+import { MailboxStore } from "../../src/mailbox/index.js";
+import { NodeStore } from "../../src/node/index.js";
 import { ProjectStore } from "../../src/project/store.js";
 import { MEMORY_STORAGE, memoryStorage } from "../helpers/storage.js";
 

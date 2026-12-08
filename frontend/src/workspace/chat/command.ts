@@ -1,4 +1,4 @@
-import type { DesktopAgentFailure } from "../../../shared/agent.js";
+import type { AgentFailure } from "../../../shared/agent.js";
 
 export interface ParsedCommand {
   readonly name: string;
@@ -7,7 +7,7 @@ export interface ParsedCommand {
 
 export interface InvalidCommand {
   readonly name: string;
-  readonly failure: DesktopAgentFailure;
+  readonly failure: AgentFailure;
 }
 
 export type CommandCandidate = ParsedCommand | InvalidCommand | null;

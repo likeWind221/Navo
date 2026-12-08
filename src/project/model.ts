@@ -1,4 +1,4 @@
-import type { ProjectId, SessionId } from "../brand/ids.js";
+import type { ProjectId, SessionId } from "../brand/index.js";
 
 export interface ProjectSnapshot {
   readonly id: ProjectId;

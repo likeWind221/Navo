@@ -1,5 +1,5 @@
-import type { TurnContextSnapshot } from "../context/turn.js";
-import type { SessionId, TurnId } from "../brand/ids.js";
+import type { TurnContextSnapshot } from "../context/index.js";
+import type { SessionId, TurnId } from "../brand/index.js";
 import type { TurnEvent } from "../../shared/content.js";
 import type { TurnOutput } from "./output.js";
 import type {

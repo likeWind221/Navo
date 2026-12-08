@@ -1,5 +1,5 @@
 import { writeSync } from "node:fs";
-import { createProjectId, createResourceId } from "../../../src/brand/ids.js";
+import { createProjectId, createResourceId } from "../../../src/brand/index.js";
 import { acquireHostLock } from "../../../src/host/lock.js";
 import { CRASH_POINTS, crashOperationId, type CrashRequest } from "./protocol.js";
 import { installCrashProbe } from "./probes.js";

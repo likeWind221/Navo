@@ -1,12 +1,11 @@
 import { afterEach, expect, it } from "vitest";
 import { join } from "node:path";
-import { projectCreateMethod } from "../../../rpc/project.js";
 import { createApp } from "../../../src/app.js";
-import { createToolCallId } from "../../../src/brand/ids.js";
-import { createHttpHost } from "../../../src/http/server.js";
+import { createToolCallId } from "../../../src/brand/index.js";
+import { createHttpHost } from "../../../src/host/http/server.js";
 import { SUBMIT_COMPLETION_TOOL_NAME } from "../../../src/tools/builtins/node/submit.js";
 import { modelResponse } from "../../helpers/runtime.js";
-import { call, host, seedRoadmap, workspace } from "./helpers.js";
+import { host, seedRoadmap, workspace } from "./helpers.js";
 
 const headers = { authorization: "Bearer test-owner" };
 const servers: ReturnType<typeof createHttpHost>[] = [];
@@ -17,7 +16,7 @@ afterEach(async () => {
 
 async function fixture(entries: Parameters<typeof host>[0] = [{ kind: "hang" }, { kind: "hang" }]) {
   const { ctx, client } = await host(entries);
-  const { projectId } = await call(client, projectCreateMethod, {
+  const { projectId } = await client.createProject({
     name: "HTTP project", goal: "Goal", workspaceRoot: await workspace(),
   });
   const { first, second } = seedRoadmap(ctx, projectId);
@@ -39,9 +38,9 @@ it("authorizes project discovery and accepts a request only once", async () => {
   expect((await server.inject({ url: projects })).statusCode).toBe(401);
   expect((await server.inject({ url: projects, headers: { authorization: "Bearer test-guest" } })).json())
     .toEqual({ projects: [] });
-  expect((await server.inject({ url: projects, headers })).json()).toMatchObject({ projects: [{ projectId }] });
+  expect((await server.inject({ url: projects, headers })).json()).toMatchObject({ projects: [{ projectId, workspaceRoot: null }] });
   expect((await server.inject({ url: `${projects}/${projectId}`, headers })).json())
-    .toMatchObject({ roadmap: { nodes: [{ nodeId: first }, { nodeId: second }] } });
+    .toMatchObject({ project: { workspaceRoot: null }, roadmap: { nodes: [{ nodeId: first }, { nodeId: second }] } });
   expect((await submit("bad", "  ")).statusCode).toBe(400);
   expect((await submit("locked", "Work", `${projects}/${projectId}/nodes/${second}`)).statusCode).toBe(409);
 
@@ -54,6 +53,8 @@ it("authorizes project discovery and accepts a request only once", async () => {
   expect((await server.inject({ url: node, headers })).json()).toMatchObject({ runId });
   const run = `/api/v1/runs/${runId}`;
   expect((await server.inject({ url: run, headers })).json()).toMatchObject({ runId, status: "running" });
+  expect((await server.inject({ url: `${run}?detail=turn`, headers })).json())
+    .toMatchObject({ runId, status: "running", requestId: "same", text: "Work" });
   expect((await server.inject({ url: run, headers: { authorization: "Bearer test-guest" } })).statusCode).toBe(403);
 });
 
@@ -99,6 +100,7 @@ it("disconnects without stopping work, replays events, and cancels only the addr
   const reopened = await fetch(`${base}${run}/events`, { headers: { ...headers, "last-event-id": "1" } });
   const replay = await reopened.text();
   expect(replay).toContain("cancelled");
+  expect(replay).not.toContain('"type":"turn"');
   expect(replay).not.toContain("id: 1\n");
   expect((await server.inject({ url: `${run}/events`, headers: { ...headers, "last-event-id": "999999" } })).statusCode).toBe(409);
 

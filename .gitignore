@@ -1,6 +1,7 @@
 node_modules/
 dist/
 frontend/out/
+frontend/qa-output/
 
 __pycache__/
 *.pyc

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { DeepSeekAdapter } from "../../../src/llm/adapters/deepseek.js";
-import { createMessageId } from "../../../src/brand/ids.js";
+import { createMessageId } from "../../../src/brand/index.js";
 import type { GenerateRequest, ModelEvent } from "../../../src/llm/types.js";
 import { resolveKernelHostConfig } from "../../../src/host/config.js";
 

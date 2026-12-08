@@ -1,5 +1,5 @@
 import type { Context } from "cordis";
-import type { ProjectId, ResourceId } from "../../brand/ids.js";
+import type { ProjectId, ResourceId } from "../../brand/index.js";
 import type { ResourcePrincipal } from "../model.js";
 
 export interface GraphSnapshot {

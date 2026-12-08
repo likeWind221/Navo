@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ProjectDetailV1 } from "../../../../rpc/project.js";
-import type { DesktopProjectApi, DesktopProjectFailure } from "../../../shared/project.js";
-import type { DesktopResourceApi } from "../../../shared/resource.js";
+import type { ProjectDetailV1 } from "../../../../shared/http/project.js";
+import type { ProjectApi, ProjectFailure } from "../../../shared/project.js";
+import type { ResourceApi } from "../../../shared/resource.js";
 import { projectFailureMessage } from "./failure";
 import { missingBridge } from "./hook";
 import { ProjectWorkspace } from "./Workspace";
@@ -12,13 +12,14 @@ import styles from "./style.module.css";
 export type ProjectDetailState =
   | { readonly status: "loading" }
   | { readonly status: "ready"; readonly detail: ProjectDetailV1 }
-  | { readonly status: "failed"; readonly failure: DesktopProjectFailure };
+  | { readonly status: "failed"; readonly failure: ProjectFailure };
 
-export function ProjectDetail({ api, resource, projectId, runtime }: {
-  readonly api: DesktopProjectApi | undefined;
-  readonly resource: DesktopResourceApi | undefined;
+export function ProjectDetail({ api, resource, projectId, runtime, initialNodeId }: {
+  readonly api: ProjectApi | undefined;
+  readonly resource: ResourceApi | undefined;
   readonly projectId: string;
   readonly runtime?: ProjectRuntime | undefined;
+  readonly initialNodeId?: string | null | undefined;
 }): React.JSX.Element {
   const [state, setState] = useState<ProjectDetailState>({ status: "loading" });
   const generation = useRef(0);
@@ -42,14 +43,15 @@ export function ProjectDetail({ api, resource, projectId, runtime }: {
     };
   }, [load]);
 
-  return <ProjectDetailView state={state} api={api} resource={resource} runtime={runtime} onRetry={() => void load()} />;
+  return <ProjectDetailView state={state} api={api} resource={resource} runtime={runtime} initialNodeId={initialNodeId} onRetry={() => void load()} />;
 }
 
-export function ProjectDetailView({ state, api, resource, runtime, onRetry }: {
+export function ProjectDetailView({ state, api, resource, runtime, initialNodeId, onRetry }: {
   readonly state: ProjectDetailState;
-  readonly api?: DesktopProjectApi | undefined;
-  readonly resource?: DesktopResourceApi | undefined;
+  readonly api?: ProjectApi | undefined;
+  readonly resource?: ResourceApi | undefined;
   readonly runtime?: ProjectRuntime | undefined;
+  readonly initialNodeId?: string | null | undefined;
   readonly onRetry: () => void;
 }): React.JSX.Element {
   if (state.status === "loading") return <div className={styles.detail}><p role="status">正在读取项目……</p></div>;
@@ -59,5 +61,5 @@ export function ProjectDetailView({ state, api, resource, runtime, onRetry }: {
       <button type="button" className={styles.secondary} onClick={onRetry}>重试</button>
     </div>;
   }
-  return <ProjectWorkspace key={state.detail.project.projectId} detail={state.detail} api={api} resource={resource} runtime={runtime} />;
+  return <ProjectWorkspace key={state.detail.project.projectId} detail={state.detail} api={api} resource={resource} runtime={runtime} initialNodeId={initialNodeId} />;
 }

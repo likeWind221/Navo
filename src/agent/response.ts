@@ -1,8 +1,8 @@
 import type { Context } from "cordis";
 
-import type { StepId } from "../brand/ids.js";
+import type { StepId } from "../brand/index.js";
 import type { ToolCallContentBlock } from "../llm/types.js";
-import type { SessionStore } from "../session/store.js";
+import type { SessionStore } from "../session/index.js";
 import type { Failure } from "../session/types.js";
 import {
   toolResultMessage,

@@ -1,11 +1,12 @@
+import { defineToolPlugin } from "../../registration.js";
 import { randomUUID } from "node:crypto";
 import type { Context } from "cordis";
 
-import { createNodeId } from "../../../brand/ids.js";
-import type { NodeId, ProjectId } from "../../../brand/ids.js";
+import { createNodeId } from "../../../brand/index.js";
+import type { NodeId, ProjectId } from "../../../brand/index.js";
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
 import { NodeError } from "../../../node/errors.js";
-import type { CreateNodeInput } from "../../../node/store.js";
+import type { CreateNodeInput } from "../../../node/index.js";
 import { AgentBindingError, requireMainBinding } from "../../../project/binding.js";
 import { RoadmapError } from "../../../roadmap/errors.js";
 import type { RoadmapDefinition } from "../../../roadmap/model.js";
@@ -283,10 +284,8 @@ function roadmapFailureMessage(error: RoadmapError): string {
   }
 }
 
-export const CreateRoadmapTool = Object.assign(
-  function registerCreateRoadmapTool(ctx: Context): () => void {
-    const dispose = ctx.effect(() => ctx.tools.register(createCreateRoadmapTool(ctx)), "roadmap.create-roadmap-tool");
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "roadmaps"] },
+export const CreateRoadmapTool = defineToolPlugin(
+  "roadmap.create-roadmap-tool",
+  ["projects", "nodes", "roadmaps"],
+  createCreateRoadmapTool,
 );

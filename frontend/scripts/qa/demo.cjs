@@ -39,6 +39,7 @@ async function snapshot() {
   window.webContents.on("console-message", (event) => {
     if (event.level === "error") errors.push(event.message);
   });
+  await import("../demo/build.mjs");
   await window.loadFile(resolve("qa-output/messages.html"));
   window.showInactive();
   await waitFor(`document.querySelector('[class*="activityLabel"][data-active="true"]') !== null`);

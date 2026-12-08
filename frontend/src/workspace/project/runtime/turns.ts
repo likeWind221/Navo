@@ -1,5 +1,5 @@
-import type { ProjectTurnInput, ProjectTurnTarget } from "../../../../../rpc/project.js";
-import type { DesktopProjectApi, DesktopProjectEvent, DesktopProjectFailure } from "../../../../shared/project.js";
+import type { ProjectTurnInput, ProjectTurnTarget } from "../../../../../shared/http/project.js";
+import type { ProjectApi, ProjectEvent, ProjectFailure } from "../../../../shared/project.js";
 import { conversationReducer, initialConversationState } from "../../chat/conversation.js";
 import type { ConversationAction, ConversationState } from "../../chat/conversation.js";
 
@@ -16,6 +16,7 @@ interface TargetEntry {
   draft: string;
   active: { readonly requestId: string; operationId: string | null } | null;
   cancelRequested: boolean;
+  attaching: boolean;
 }
 
 interface ProjectEntry {
@@ -24,7 +25,7 @@ interface ProjectEntry {
 
 interface PendingFailure {
   readonly projectId: string;
-  readonly failure: DesktopProjectFailure;
+  readonly failure: ProjectFailure;
 }
 
 export class ProjectTurns {
@@ -33,7 +34,7 @@ export class ProjectTurns {
   private disposed = false;
 
   constructor(
-    private readonly api: DesktopProjectApi | undefined,
+    private readonly api: ProjectApi | undefined,
     private readonly changed: (projectId: string) => void,
   ) {}
 
@@ -66,18 +67,14 @@ export class ProjectTurns {
     this.changed(projectId);
     const api = this.api;
     if (api === undefined) {
-      this.reject(entry, requestId, { code: "bridge-closed", message: target.kind === "main"
-        ? "项目对话仅在桌面应用中可用"
-        : target.kind === "review"
-          ? "Main 复盘仅在桌面应用中可用"
-          : "节点对话仅在桌面应用中可用" });
+      this.reject(entry, requestId, { code: "bridge-closed", message: "项目服务未连接。" });
       this.changed(projectId);
       return true;
     }
     const input: ProjectTurnInput = { projectId, requestId, text, target };
     void api.startTurn(input).then(result => {
       if (this.disposed || entry.active?.requestId !== requestId) {
-        if (result.type === "ok") void api.cancel(result.value.subscriptionId);
+        if (result.type === "ok") this.detach(result.value.subscriptionId);
         return;
       }
       if (result.type !== "ok") {
@@ -98,6 +95,32 @@ export class ProjectTurns {
     return true;
   }
 
+  async resumeNode(projectId: string, nodeId: string): Promise<void> {
+    const api = this.api;
+    if (api?.activeNode === undefined || api.observeNode === undefined) return;
+    const entry = this.ensure(projectId, { kind: "node", nodeId });
+    if (entry.active !== null || entry.attaching) return;
+    entry.attaching = true;
+    try {
+      const run = await api.activeNode(projectId, nodeId);
+      if (run === null || this.disposed || entry.active !== null) return;
+      entry.active = { requestId: run.requestId, operationId: api.observeNode(projectId, run) };
+      entry.cancelRequested = false;
+      this.dispatch(entry, {
+        type: "turn-submitted",
+        requestId: run.requestId,
+        userMessageId: `user-${run.requestId}`,
+        assistantMessageId: `assistant-${run.requestId}`,
+        text: run.text,
+      });
+      this.changed(projectId);
+    } catch {
+      return;
+    } finally {
+      entry.attaching = false;
+    }
+  }
+
   cancel(projectId: string, target: ProjectChatTarget): boolean {
     const entry = this.ensure(projectId, target);
     if (entry.active === null) return false;
@@ -106,7 +129,7 @@ export class ProjectTurns {
     return true;
   }
 
-  receive(event: DesktopProjectEvent): void {
+  receive(event: ProjectEvent): void {
     if (this.disposed) return;
     const project = this.entries.get(event.projectId);
     if (project === undefined) return;
@@ -144,7 +167,7 @@ export class ProjectTurns {
     this.disposed = true;
     for (const project of this.entries.values()) {
       for (const entry of project.targets.values()) {
-        if (entry.active !== null && entry.active.operationId !== null) void this.api?.cancel(entry.active.operationId);
+        if (entry.active !== null && entry.active.operationId !== null) this.detach(entry.active.operationId);
       }
     }
     this.entries.clear();
@@ -165,23 +188,29 @@ export class ProjectTurns {
         draft: "",
         active: null,
         cancelRequested: false,
+        attaching: false,
       };
       project.targets.set(key, entry);
     }
     return entry;
   }
 
+  private detach(operationId: string): void {
+    if (this.api?.detach !== undefined) this.api.detach(operationId);
+    else void this.api?.cancel(operationId);
+  }
+
   private dispatch(entry: TargetEntry, action: ConversationAction): void {
     entry.conversation = conversationReducer(entry.conversation, action, Date.now());
   }
 
-  private reject(entry: TargetEntry, requestId: string, failure: DesktopProjectFailure): void {
+  private reject(entry: TargetEntry, requestId: string, failure: ProjectFailure): void {
     this.dispatch(entry, { type: "turn-command-failed", requestId, failure });
     entry.active = null;
     entry.cancelRequested = false;
   }
 
-  private applyFailure(entry: TargetEntry, requestId: string, failure: DesktopProjectFailure): void {
+  private applyFailure(entry: TargetEntry, requestId: string, failure: ProjectFailure): void {
     this.dispatch(entry, { type: "agent-event", update: { type: "turn-error", requestId, failure } });
     entry.active = null;
     entry.cancelRequested = false;

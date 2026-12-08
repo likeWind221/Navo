@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { Context } from "cordis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { createSessionId, createToolCallId } from "../../../src/brand/ids.js";
+import { createSessionId, createToolCallId } from "../../../src/brand/index.js";
 import { MockFetchCore } from "../../../src/tools/builtins/fetch/mock.js";
 import { FetchTool } from "../../../src/tools/builtins/fetch/tool.js";
-import { ToolService } from "../../../src/tools/service.js";
+import { ToolService } from "../../../src/tools/index.js";
 
 let root: string;
 let ctx: Context | undefined;

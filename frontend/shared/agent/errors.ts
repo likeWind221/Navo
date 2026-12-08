@@ -1,9 +1,8 @@
-import type { DesktopAgentFailure } from "../agent.js";
+import type { AgentFailure } from "../agent.js";
 
-export class DesktopAgentCommandError extends Error {
-  constructor(readonly failure: DesktopAgentFailure) {
+export class AgentCommandError extends Error {
+  constructor(readonly failure: AgentFailure) {
     super(failure.message);
-    this.name = "DesktopAgentCommandError";
+    this.name = "AgentCommandError";
   }
 }
-

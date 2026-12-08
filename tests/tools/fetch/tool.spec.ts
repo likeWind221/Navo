@@ -1,12 +1,12 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createToolCallId } from "../../../src/brand/ids.js";
+import { createToolCallId } from "../../../src/brand/index.js";
 import { FetchError } from "../../../src/tools/builtins/fetch/errors.js";
 import { FETCH_OUTPUT_LIMITS } from "../../../src/tools/builtins/fetch/output.js";
 import { MockFetchCore } from "../../../src/tools/builtins/fetch/mock.js";
 import { FetchTool, WEB_FETCH_TOOL_NAME } from "../../../src/tools/builtins/fetch/tool.js";
-import { ToolService } from "../../../src/tools/service.js";
+import { ToolService } from "../../../src/tools/index.js";
 
 const contexts = new Set<Context>();
 const signal = new AbortController().signal;

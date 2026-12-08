@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { projectResourcesMethod, type StreamRpcClient } from "../../../rpc/index.js";
+import type { ProcessHttpClient } from "./client.js";
 import { HOST_LOCK_TARGET } from "../../../src/host/lock.js";
 import { assertCheckpoint, assertRecovered, removeCrashFixture, seedCrashFixture } from "./fixture.js";
 import { CRASH_POINTS, type Checkpoint, type CrashPoint, type CrashRequest } from "./protocol.js";
@@ -12,7 +12,7 @@ export interface HostProcessHarness {
   readonly exitOf: (child: ChildProcessWithoutNullStreams) => Promise<{ readonly code: number | null; readonly signal: NodeJS.Signals | null }>;
   readonly capture: (stream: NodeJS.ReadableStream) => { readonly value: string };
   readonly collect: <T>(stream: AsyncIterable<T>) => Promise<T[]>;
-  readonly withRealHost: <T>(env: Readonly<Record<string, string>>, use: (client: StreamRpcClient) => Promise<T>,
+  readonly withRealHost: <T>(env: Readonly<Record<string, string>>, use: (client: ProcessHttpClient) => Promise<T>,
     entry?: "src/host/main.ts" | "scripts/host/mock.ts", onPhase?: (phase: HostProcessPhase) => void) => Promise<T>;
 }
 
@@ -64,7 +64,7 @@ export function registerAssetCrashTests(
         for (let restart = 1; restart <= restarts; restart++) {
           await harness.withRealHost({ NAVO_HOME: fixture.home }, async client => {
             const snapshot = await assertRecovered(fixture, point);
-            const [reply] = await harness.collect(client.stream(projectResourcesMethod, { projectId: fixture.projectId }));
+            const [reply] = await harness.collect(client.projectResources({ projectId: fixture.projectId }));
             expect(reply!.resources).toHaveLength(2);
             for (const resource of reply!.resources) {
               const projected = snapshot.states.get(resource.resourceId)!.resource;
@@ -83,7 +83,7 @@ export function registerAssetCrashTests(
         expect(JSON.parse(result.value)).toMatchObject({ outcome: expectedOutcome });
         expect(await assertRecovered(fixture, point)).toEqual(firstSnapshot);
         mark("retry");
-        console.info(`${point}: pid=${child.pid}, SIGKILL; writerTransaction=${checkpoint.transaction}, writerEvents=${checkpoint.matchingEvents}; formalRestarts=${restarts}, retry=${expectedOutcome}; DB/RPC/content/cleanup/guard assertions passed; phaseMs=${JSON.stringify(timings)}`);
+        console.info(`${point}: pid=${child.pid}, SIGKILL; writerTransaction=${checkpoint.transaction}, writerEvents=${checkpoint.matchingEvents}; formalRestarts=${restarts}, retry=${expectedOutcome}; DB/HTTP/content/cleanup/guard assertions passed; phaseMs=${JSON.stringify(timings)}`);
       } finally {
         if (!terminated && child.exitCode === null && child.signalCode === null) {
           child.kill("SIGKILL");

@@ -1,19 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import type { Context } from "cordis";
-import { createProjectId, createResourceId } from "../brand/ids.js";
-import type { ProjectId, ResourceId } from "../brand/ids.js";
-import type { FileOperation } from "../storage/operations.js";
+import { createProjectId, createResourceId } from "../brand/index.js";
+import type { ProjectId, ResourceId } from "../brand/index.js";
+import type { FileOperation } from "../storage/resource/operations.js";
 import type { ProjectWorkspace } from "../workspace/model.js";
 import { requireResourceOwner, normalizeResourcePrincipal, canReadResource } from "./access.js";
-import { assetLocation, prepareVersion, stageAsset } from "./assets.js";
-import { agreesWithOperation, operationEvent, type CommittedEvent } from "./commit.js";
+import { assetLocation, prepareVersion, stageAsset } from "./lifecycle/assets.js";
+import { agreesWithOperation, operationEvent, type CommittedEvent } from "./lifecycle/commit.js";
 import { ResourceError } from "./errors.js";
 import { createResourceEvent, type ResourceEvent } from "./events.js";
 import { libraryPathKey, normalizeLibraryPath } from "./library.js";
 import type { DeleteResourceInput, ProjectResource, PublishResourceInput, ReplaceResourceInput, ResourcePrincipal, ResourceEntryTarget } from "./model.js";
-import { resolveResourceEntry } from "./path.js";
-import { AssetRecovery } from "./recovery.js";
+import { resolveResourceEntry } from "./lifecycle/path.js";
+import { AssetRecovery } from "./lifecycle/recovery.js";
 import type { ResourceStore } from "./store.js";
 import { requireActiveResourceProject, requireResourcePrincipal, requireResourceRevision, requireResourceWorkspace, validateResourceMetadata } from "./validation.js";
 

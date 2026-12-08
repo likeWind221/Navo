@@ -1,9 +1,9 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createMessageId, createSessionId, createStepId, createTurnId } from "../../src/brand/ids.js";
+import { createMessageId, createSessionId, createStepId, createTurnId } from "../../src/brand/index.js";
 import { createRuntime, disposeRuntimes, eventTypes, modelError, modelResponse, turnInput } from "../helpers/runtime.js";
-import { SessionStore } from "../../src/session/store.js";
+import { SessionStore } from "../../src/session/index.js";
 import { summarize } from "../../src/context/compaction/summarizer.js";
 
 afterEach(async () => {

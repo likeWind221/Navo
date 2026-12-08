@@ -1,6 +1,5 @@
 import { pathToFileURL } from "node:url";
 import { DeepSeekAdapter } from "../llm/adapters/deepseek.js";
-import { agentTurnMethod, agentTurnV2Method, sessionCommandMethod, StreamRpcRouter, StreamRpcServer } from "../../rpc/index.js";
 import { createApp } from "../app.js";
 import { QwenChatCompletionsAdapter } from "../llm/adapters/qwen.js";
 import { OpenAIAdapter } from "../llm/adapters/openai.js";
@@ -8,24 +7,16 @@ import { ChatGPTAuth } from "../llm/auth/chatgpt.js";
 import { createFileEnvironment } from "../tools/builtins/file/path.js";
 import { ExaSearchAdapter } from "../tools/builtins/search/adapters/exa.js";
 import type { ToolsPluginConfig } from "../tools/plugin.js";
-import { createSessionCommandHandler } from "./command.js";
-import { registerProjectMethods } from "./project.js";
-import { registerResourceMethods } from "./resource.js";
-import { registerSessionMethods } from "./session.js";
 import { resolveKernelHostConfig } from "./config.js";
 import type { KernelHostConfig, KernelHostGraphAdapterConfig } from "./config.js";
-import { StdioRpcServerTransport } from "./stdio.js";
-import { createAgentTurnHandler } from "./turn.js";
-import { createAgentTurnV2Handler } from "./turn/v2.js";
 import { acquireHostLock } from "./lock.js";
-import { createEmbeddingProvider } from "../embedding/provider.js";
-import { startConfiguredHttpHost } from "../http/launch.js";
+import { createEmbeddingProvider } from "../embedding/index.js";
+import { startConfiguredHttpHost } from "./http/launch.js";
 
 export interface KernelHostOptions {
-  readonly httpOnly?: boolean;
   readonly signal?: AbortSignal;
   readonly env?: NodeJS.ProcessEnv;
-  readonly startHttp?: (ctx: Awaited<ReturnType<typeof createApp>>, router: StreamRpcRouter) => Promise<KernelHttpSurface>;
+  readonly startHttp?: (ctx: Awaited<ReturnType<typeof createApp>>, agent: KernelHostConfig["agent"]) => Promise<KernelHttpSurface>;
 }
 
 export interface KernelHttpSurface {
@@ -77,14 +68,8 @@ async function serveKernelHost(options: KernelHostOptions): Promise<void> {
   const unregisterMain = ctx.llm.registerAdapter(config.provider, mainAdapter.adapter);
   const unregisterGraph = graphAdapter === undefined ? undefined
     : ctx.llm.registerAdapter(config.graph!.model.provider, graphAdapter.adapter);
-  const router = createHostRouter(ctx, config);
-  const transport = options.httpOnly ? undefined : new StdioRpcServerTransport(process.stdin, process.stdout);
-  const stdio = transport === undefined ? undefined : new StreamRpcServer(transport, router);
   const lifetime = Promise.withResolvers<void>();
-  const stop = (): void => {
-    lifetime.resolve();
-    void stdio?.dispose();
-  };
+  const stop = (): void => lifetime.resolve();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   options.signal?.addEventListener("abort", stop, { once: true });
@@ -92,12 +77,11 @@ async function serveKernelHost(options: KernelHostOptions): Promise<void> {
   let http: KernelHttpSurface | undefined;
   try {
     if (options.signal?.aborted) return;
-    http = await (options.startHttp?.(ctx, router) ?? startConfiguredHttpHost(ctx, options.httpOnly
-      ? { ...env, NAVO_HTTP_PORT: env.NAVO_HTTP_PORT ?? "3340" } : env));
+    http = await (options.startHttp?.(ctx, config.agent) ?? startConfiguredHttpHost(ctx, env, config.agent, stop));
     if (options.signal?.aborted) return;
     process.stderr.write("[kernel-host] ready\n");
     http?.announce?.();
-    await (stdio === undefined ? lifetime.promise : stdio.serve());
+    await lifetime.promise;
   } finally {
     process.removeListener("SIGINT", stop);
     process.removeListener("SIGTERM", stop);
@@ -109,20 +93,8 @@ async function serveKernelHost(options: KernelHostOptions): Promise<void> {
       unregisterGraph?.();
       unregisterMain();
       await ctx.fiber.dispose();
-      await transport?.close();
     }
   }
-}
-
-function createHostRouter(ctx: Awaited<ReturnType<typeof createApp>>, config: KernelHostConfig): StreamRpcRouter {
-  const router = new StreamRpcRouter();
-  router.register(agentTurnMethod, createAgentTurnHandler(ctx, config.agent));
-  router.register(agentTurnV2Method, createAgentTurnV2Handler(ctx, config.agent));
-  router.register(sessionCommandMethod, createSessionCommandHandler(ctx));
-  registerProjectMethods(router, ctx);
-  registerResourceMethods(router, ctx);
-  registerSessionMethods(router, ctx);
-  return router;
 }
 
 interface AdapterHandle {
@@ -172,7 +144,7 @@ function normalizeUrl(value: string): string {
 }
 
 if (isDirectExecution(import.meta.url)) {
-  void runKernelHost({ httpOnly: process.argv.includes("--http-only") }).catch((error: unknown) => {
+  void runKernelHost().catch((error: unknown) => {
     process.stderr.write(`[kernel-host] fatal: ${safeErrorMessage(error)}\n`);
     process.exitCode = 1;
   });

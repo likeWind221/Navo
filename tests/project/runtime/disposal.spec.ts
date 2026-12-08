@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createToolCallId } from "../../../src/brand/ids.js";
-import { ProjectRuntime } from "../../../src/project/runtime.js";
+import { createToolCallId } from "../../../src/brand/index.js";
+import { ProjectRuntime } from "../../../src/project/index.js";
 import { modelResponse } from "../../helpers/runtime.js";
 import { createActor, createKit, flushUntil } from "./helpers.js";
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { createEventId } from "../brand/ids.js";
-import type { NodeId, ProjectId } from "../brand/ids.js";
+import { createEventId } from "../brand/index.js";
+import type { NodeId, ProjectId } from "../brand/index.js";
 import type { NodeEvent, NodeEventDraft } from "./events.js";
 import { NodeError } from "./errors.js";
 import { immutable, projectNode } from "./projector.js";

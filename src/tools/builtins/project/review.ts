@@ -1,3 +1,4 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
@@ -81,13 +82,8 @@ export function createSubmitReviewTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const SubmitReviewTool = Object.assign(
-  function registerSubmitReviewTool(ctx: Context): () => void {
-    const dispose = ctx.effect(
-      () => ctx.tools.register(createSubmitReviewTool(ctx)),
-      "project.submit-review-tool",
-    );
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "reviews"] },
+export const SubmitReviewTool = defineToolPlugin(
+  "project.submit-review-tool",
+  ["projects", "nodes", "reviews"],
+  createSubmitReviewTool,
 );

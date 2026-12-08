@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Service, type Context } from "cordis";
-import { createProjectId, createResourceId, type ProjectId, type ResourceId } from "../brand/ids.js";
-import type { ResourceContentRecord } from "../storage/content.js";
+import { createProjectId, createResourceId, type ProjectId, type ResourceId } from "../brand/index.js";
+import type { ResourceContentRecord } from "../storage/resource/content.js";
 import { CONTENT_LIMITS, extractContent, type ContentExtractor, type ContentLimits } from "./content/extraction.js";
 import { contentFailure, shutdownReason } from "./content/errors.js";
 import { ResourceContentStore } from "./content/store.js";

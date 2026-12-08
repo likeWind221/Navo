@@ -1,8 +1,8 @@
 import { Context } from "cordis";
 
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import type { ToolCallContentBlock } from "../../src/llm/types.js";
-import { ToolService } from "../../src/tools/service.js";
+import { ToolService } from "../../src/tools/index.js";
 
 export function toolCall(
   id: string,

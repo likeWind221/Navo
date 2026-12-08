@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../../src/app.js";
 import { createGenerateRequest } from "../../../src/agent/request.js";
-import { createMessageId, createStepId, createToolCallId, createTurnId } from "../../../src/brand/ids.js";
+import { createMessageId, createStepId, createToolCallId, createTurnId } from "../../../src/brand/index.js";
 import { compactSession } from "../../../src/context/compaction/compact.js";
 import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
 import { reminderTexts, turnSnapshot } from "../../helpers/context.js";

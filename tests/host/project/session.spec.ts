@@ -4,20 +4,19 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { projectSessionRecoveryMethod, projectCreateMethod } from "../../../rpc/index.js";
-import { createProjectId, createSessionId, createStepId, createTurnId } from "../../../src/brand/ids.js";
-import { call, host, seedRoadmap, workspace } from "./helpers.js";
+import { createProjectId, createSessionId, createStepId, createTurnId } from "../../../src/brand/index.js";
+import { host, seedRoadmap, workspace } from "./helpers.js";
 
 describe("Kernel Host project session recovery", () => {
   it("reports Main and Node ownership without starting a Turn", async () => {
     const { ctx, client } = await host();
-    const project = await call(client, projectCreateMethod, {
+    const project = await client.createProject({
       name: "Recovery", goal: "Inspect history", workspaceRoot: await workspace(),
     });
     const { first, second } = seedRoadmap(ctx, project.projectId);
     const emptySessionId = createSessionId("empty-node-session");
     ctx.nodes.bindSession(first, emptySessionId);
-    const initial = await call(client, projectSessionRecoveryMethod, { projectId: project.projectId });
+    const initial = await client.recovery(project.projectId);
 
     expect(initial.sessions).toEqual([
       { owner: { kind: "main" }, status: "available", sessionId: expect.any(String), lastEndedTurn: null },
@@ -28,7 +27,7 @@ describe("Kernel Host project session recovery", () => {
 
   it("returns the persisted terminal status and host interruption reason", async () => {
     const { ctx, client } = await host();
-    const project = await call(client, projectCreateMethod, {
+    const project = await client.createProject({
       name: "Interrupted", goal: "Inspect interruption", workspaceRoot: await workspace(),
     });
     const { first } = seedRoadmap(ctx, project.projectId);
@@ -45,7 +44,7 @@ describe("Kernel Host project session recovery", () => {
     });
     ctx.sessions.append({ type: "turn-ended", sessionId, data: { turnId, status: "failed" } });
 
-    const recovery = await call(client, projectSessionRecoveryMethod, { projectId: project.projectId });
+    const recovery = await client.recovery(project.projectId);
     const node = recovery.sessions.find(entry => entry.owner.kind === "node" && entry.owner.nodeId === String(first));
     expect(node).toMatchObject({
       owner: { kind: "node", nodeId: String(first) },
@@ -58,7 +57,7 @@ describe("Kernel Host project session recovery", () => {
 
   it("derives context-compaction only from its interrupted compaction event", async () => {
     const { ctx, client } = await host();
-    const project = await call(client, projectCreateMethod, {
+    const project = await client.createProject({
       name: "Compaction", goal: "Inspect compaction interruption", workspaceRoot: await workspace(),
     });
     const { first } = seedRoadmap(ctx, project.projectId);
@@ -80,7 +79,7 @@ describe("Kernel Host project session recovery", () => {
     });
     ctx.sessions.append({ type: "turn-ended", sessionId, data: { turnId, status: "failed" } });
 
-    const recovery = await call(client, projectSessionRecoveryMethod, { projectId: project.projectId });
+    const recovery = await client.recovery(project.projectId);
     const node = recovery.sessions.find(entry => entry.owner.kind === "node" && entry.owner.nodeId === String(first));
     expect(node).toMatchObject({ lastEndedTurn: { interruption: "context-compaction" } });
   });
@@ -91,17 +90,17 @@ describe("Kernel Host project session recovery", () => {
     let restarted: Awaited<ReturnType<typeof host>> | undefined;
     try {
       const first = await host([], { path });
-      const project = await call(first.client, projectCreateMethod, {
+      const project = await first.client.createProject({
         name: "Restarted", goal: "Inspect restart recovery", workspaceRoot: await workspace(),
       });
       const mainSessionId = first.ctx.projects.get(createProjectId(project.projectId))!.mainSessionId;
       first.ctx.sessions.append({
         type: "turn-started", sessionId: mainSessionId, data: { turnId: createTurnId("restart-turn") },
       });
-      await first.ctx.fiber.dispose();
+      await first.close();
 
       restarted = await host([], { path });
-      const recovery = await call(restarted.client, projectSessionRecoveryMethod, { projectId: project.projectId });
+      const recovery = await restarted.client.recovery(project.projectId);
       expect(recovery.sessions[0]).toMatchObject({
         owner: { kind: "main" },
         status: "available",
@@ -109,14 +108,14 @@ describe("Kernel Host project session recovery", () => {
       });
       expect(restarted.adapter.requests).toHaveLength(0);
     } finally {
-      if (restarted !== undefined) await restarted.ctx.fiber.dispose();
+      if (restarted !== undefined) await restarted.close();
       await rm(root, { recursive: true, force: true });
     }
   });
 
   it("distinguishes a persisted session that cannot be read", async () => {
     const { ctx, client } = await host();
-    const project = await call(client, projectCreateMethod, {
+    const project = await client.createProject({
       name: "Unavailable", goal: "Inspect unreadable history", workspaceRoot: await workspace(),
     });
     const { first } = seedRoadmap(ctx, project.projectId);
@@ -124,7 +123,7 @@ describe("Kernel Host project session recovery", () => {
     ctx.nodes.bindSession(first, sessionId);
     (ctx.storage.recovery.unavailableSessionIds as Set<string>).add(String(sessionId));
 
-    const recovery = await call(client, projectSessionRecoveryMethod, { projectId: project.projectId });
+    const recovery = await client.recovery(project.projectId);
     const node = recovery.sessions.find(entry => entry.owner.kind === "node" && entry.owner.nodeId === String(first));
     expect(node).toEqual({
       owner: { kind: "node", nodeId: String(first) },
@@ -136,25 +135,24 @@ describe("Kernel Host project session recovery", () => {
 
   it("does not expose another Project's Node session", async () => {
     const { ctx, client } = await host();
-    const firstProject = await call(client, projectCreateMethod, {
+    const firstProject = await client.createProject({
       name: "First", goal: "First goal", workspaceRoot: await workspace(),
     });
-    const secondProject = await call(client, projectCreateMethod, {
+    const secondProject = await client.createProject({
       name: "Second", goal: "Second goal", workspaceRoot: await workspace(),
     });
     const firstRoadmap = seedRoadmap(ctx, firstProject.projectId);
     ctx.nodes.bindSession(firstRoadmap.first, createSessionId("first-node-session"));
 
-    const recovery = await call(client, projectSessionRecoveryMethod, { projectId: secondProject.projectId });
+    const recovery = await client.recovery(secondProject.projectId);
     expect(recovery.sessions.some(entry => entry.owner.kind === "node" && entry.owner.nodeId === String(firstRoadmap.first))).toBe(false);
   });
 
   it("cancels before producing a recovery snapshot", async () => {
     const { client } = await host();
     const controller = new AbortController();
-    const stream = client.stream(projectSessionRecoveryMethod, { projectId: "missing" }, { signal: controller.signal })
-      [Symbol.asyncIterator]();
+    const stream = client.recovery("missing", controller.signal);
     controller.abort();
-    await expect(stream.next()).rejects.toMatchObject({ code: "cancelled" });
+    await expect(stream).rejects.toMatchObject({ name: "AbortError" });
   });
 });

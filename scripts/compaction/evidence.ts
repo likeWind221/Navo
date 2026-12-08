@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import type { Context } from "cordis";
 
-import type { NodeId, ProjectId, ResourceId } from "../../src/brand/ids.js";
+import type { NodeId, ProjectId, ResourceId } from "../../src/brand/index.js";
 import type { Dataset } from "./data.js";
 import { SPOT_CHECK_BATCHES } from "./protocol.js";
 import { reviewTurnId } from "./turns.js";

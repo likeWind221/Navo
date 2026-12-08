@@ -1,18 +1,21 @@
 import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import type { Context } from "cordis";
-import { isActiveRun, RUN_OUTPUT_MAX_CHARS } from "../../rpc/http.js";
-import type { NodeRunSnapshot, RunEvent, RunStatus } from "../../rpc/http.js";
+import { isActiveRun, RUN_OUTPUT_MAX_CHARS } from "../../shared/http/run.js";
+import type { NodeRunSnapshot, NodeRunTurnSnapshot, RunEvent, RunStatus } from "../../shared/http/run.js";
 import type { TurnEvent } from "../agent/types.js";
-import { createNodeId, createProjectId } from "../brand/ids.js";
+import { createNodeId, createProjectId } from "../brand/index.js";
 import type { NodeSessionTurnResult } from "../node/session.js";
 
 const MAX_REPLAY = 256;
 
-type Update = { readonly type: "status"; readonly status: RunStatus } | { readonly type: "text"; readonly text: string };
+type WithoutSequence<T> = T extends { readonly sequence: number } ? Omit<T, "sequence"> : never;
+type Update = WithoutSequence<RunEvent>;
 
 interface LiveRun {
   snapshot: NodeRunSnapshot;
+  readonly requestId: string;
+  readonly text: string;
   readonly controller: AbortController;
   readonly changed: EventEmitter;
   readonly events: RunEvent[];
@@ -37,6 +40,13 @@ export class NodeRuns {
     return this.live.get(runId)?.snapshot ?? this.recent.get(runId)?.snapshot ?? this.storage.get(runId)?.snapshot;
   }
 
+  getTurn(runId: string): NodeRunTurnSnapshot | undefined {
+    const active = this.live.get(runId) ?? this.recent.get(runId);
+    if (active !== undefined) return { ...active.snapshot, requestId: active.requestId, text: active.text };
+    const stored = this.storage.get(runId);
+    return stored === undefined ? undefined : { ...stored.snapshot, requestId: stored.requestId };
+  }
+
   submit(principal: string, projectId: string, nodeId: string, requestId: string, text: string) {
     const hash = createHash("sha256").update(text).digest("hex");
     const previous = this.storage.request(principal, projectId, nodeId, requestId);
@@ -54,13 +64,13 @@ export class NodeRuns {
     const controller = new AbortController();
     const changed = new EventEmitter().setMaxListeners(0);
     const snapshot = { runId, projectId, nodeId, sequence: 1, status: "running", output: "", failure: null } as const;
-    const run: LiveRun = { snapshot, controller, changed,
+    const run: LiveRun = { snapshot, requestId, text, controller, changed,
       events: [{ sequence: 1, type: "status", status: "running" }], settled: Promise.resolve() };
     this.storage.insert({ principal, requestId, inputHash: hash, snapshot });
     this.live.set(runId, run);
     const textBlocks = new Set<string>();
-    const input = { projectId: project, nodeId: node, requestId: runId, text, signal: controller.signal,
-      onEvent: (event: TurnEvent) => this.observeText(run, textBlocks, event) };
+    const input = { projectId: project, nodeId: node, requestId, text, signal: controller.signal,
+      onEvent: (event: TurnEvent) => this.observeTurn(run, textBlocks, event) };
     let execution: Promise<NodeSessionTurnResult>;
     try {
       execution = existing.sessionId === undefined
@@ -129,7 +139,9 @@ export class NodeRuns {
     await Promise.all(runs.map(run => run.settled));
   }
 
-  private observeText(run: LiveRun, textBlocks: Set<string>, event: TurnEvent): void {
+  private observeTurn(run: LiveRun, textBlocks: Set<string>, event: TurnEvent): void {
+    if ("commandId" in event) return;
+    this.publish(run, { type: "turn", event });
     if (!("contentIndex" in event)) return;
     const key = `${event.messageId}:${event.contentIndex}`;
     if (event.type === "content-started" && event.kind === "text") textBlocks.add(key);
@@ -146,10 +158,14 @@ export class NodeRuns {
 
   private publish(run: LiveRun, update: Update): void {
     const sequence = run.snapshot.sequence + 1;
-    run.snapshot = update.type === "text"
-      ? { ...run.snapshot, sequence, output: (run.snapshot.output + update.text).slice(-RUN_OUTPUT_MAX_CHARS) }
-      : { ...run.snapshot, sequence, status: update.status,
+    if (update.type === "text") {
+      run.snapshot = { ...run.snapshot, sequence, output: (run.snapshot.output + update.text).slice(-RUN_OUTPUT_MAX_CHARS) };
+    } else if (update.type === "status") {
+      run.snapshot = { ...run.snapshot, sequence, status: update.status,
         failure: update.status === "failed" ? "Node execution failed." : null };
+    } else {
+      run.snapshot = { ...run.snapshot, sequence };
+    }
     run.events.push({ ...update, sequence });
     if (run.events.length > MAX_REPLAY) run.events.shift();
     run.changed.emit("change");

@@ -1,4 +1,4 @@
-import type { NodeId, ProjectId, ResourceId } from "../brand/ids.js";
+import type { NodeId, ProjectId, ResourceId } from "../brand/index.js";
 
 export interface ProjectResource {
   readonly id: ResourceId;

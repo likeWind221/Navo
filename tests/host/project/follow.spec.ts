@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { projectCreateMethod, projectFollowMethod, projectTurnMethod } from "../../../rpc/index.js";
-import type { ProjectFollowV1 } from "../../../rpc/index.js";
-import { createProjectId } from "../../../src/brand/ids.js";
-import { call, failureOf, host, seedRoadmap, workspace } from "./helpers.js";
+import type { ProjectFollowV1 } from "../../../shared/http/project.js";
+import { createProjectId } from "../../../src/brand/index.js";
+import { host, seedRoadmap, workspace } from "./helpers.js";
 
-describe("Kernel Host project.follow.v1", () => {
+describe("HTTP project events", () => {
   it("sends a baseline, then one full replacement per committed change of this Project only", async () => {
     const { ctx, client } = await host();
-    const created = await call(client, projectCreateMethod, { name: "Watch", goal: "Goal", workspaceRoot: await workspace() });
-    const other = await call(client, projectCreateMethod, { name: "Other", goal: "Goal", workspaceRoot: await workspace() });
+    const created = await client.createProject({ name: "Watch", goal: "Goal", workspaceRoot: await workspace() });
+    const other = await client.createProject({ name: "Other", goal: "Goal", workspaceRoot: await workspace() });
     const controller = new AbortController();
-    const frames = client.stream(projectFollowMethod, { projectId: created.projectId }, { signal: controller.signal })
+    const frames = client.follow(created.projectId, controller.signal)
       [Symbol.asyncIterator]();
     const next = async (): Promise<ProjectFollowV1> => (await frames.next()).value as ProjectFollowV1;
 
@@ -35,27 +34,26 @@ describe("Kernel Host project.follow.v1", () => {
     expect(skipped.detail.roadmap?.nodes.map(node => node.status)).toEqual(["skipped", "idle"]);
 
     controller.abort();
-    await expect(frames.next()).rejects.toMatchObject({ code: "cancelled" });
+    await expect(frames.next()).rejects.toMatchObject({ name: "AbortError" });
   });
 
   it("rejects an unknown Project before sending any frame", async () => {
     const { client } = await host();
-    expect(await failureOf(client, projectFollowMethod, { projectId: "missing" }))
-      .toMatchObject({ code: "project-not-found" });
+    await expect(client.follow("missing").next()).rejects.toMatchObject({ code: "project-not-found" });
   });
   it("reports a Human Turn becoming active and settling", async () => {
     const { client } = await host([{ kind: "hang", eventsBeforeHang: [] }]);
-    const created = await call(client, projectCreateMethod, { name: "Turn", goal: "Goal", workspaceRoot: await workspace() });
+    const created = await client.createProject({ name: "Turn", goal: "Goal", workspaceRoot: await workspace() });
     const follow = new AbortController();
-    const frames = client.stream(projectFollowMethod, { projectId: created.projectId }, { signal: follow.signal })
+    const frames = client.follow(created.projectId, follow.signal)
       [Symbol.asyncIterator]();
     const next = async (): Promise<ProjectFollowV1> => (await frames.next()).value as ProjectFollowV1;
     expect((await next()).detail.main.turnActive).toBe(false);
 
     const turn = new AbortController();
-    const running = client.stream(projectTurnMethod, {
+    const running = client.turn({
       projectId: created.projectId, requestId: "main", text: "Plan", target: { kind: "main" },
-    }, { signal: turn.signal })[Symbol.asyncIterator]();
+    }, turn.signal)[Symbol.asyncIterator]();
     void running.next().catch(() => undefined);
     expect((await next()).detail.main.turnActive).toBe(true);
     turn.abort();

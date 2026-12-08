@@ -11,13 +11,13 @@ import type {
   ResourceUpdateInputV1,
   UserImportItemV1,
   UserImportSourceV1,
-} from "../../../../../rpc/resource.js";
+} from "../../../../../shared/http/resource.js";
 import type {
-  DesktopResourceApi,
-  DesktopResourceEvent,
-  DesktopResourceFailure,
-  DesktopResourceResult,
-  DesktopResourceStreamHandle,
+  ResourceApi,
+  ResourceEvent,
+  ResourceFailure,
+  ResourceResult,
+  ResourceStreamHandle,
 } from "../../../../shared/resource.js";
 
 export type ResourceOperationKind = "import" | "folder-create" | "folder-organize" | "folder-delete" | "resource-update" | "resource-replace" | "resource-delete";
@@ -30,28 +30,28 @@ export interface ResourceOperation {
   readonly status: ResourceOperationStatus;
   readonly subscriptionId: string | null;
   readonly items: readonly UserImportItemV1[];
-  readonly failure: DesktopResourceFailure | null;
+  readonly failure: ResourceFailure | null;
   readonly deleteResult: ResourceFolderDeleteResultV1 | null;
 }
 
 export interface ResourceOperationsModel {
   readonly operations: readonly ResourceOperation[];
   readonly busy: boolean;
-  startImport(sources: readonly UserImportSourceV1[]): Promise<DesktopResourceResult<DesktopResourceStreamHandle>>;
-  createFolder(input: ResourceFolderCreateInputV1): Promise<DesktopResourceResult<unknown>>;
-  organizeFolder(input: ResourceFolderOrganizeInputV1): Promise<DesktopResourceResult<unknown>>;
-  update(input: ResourceUpdateInputV1): Promise<DesktopResourceResult<ResourceLibraryItemV1>>;
-  replace(input: Omit<ResourceReplaceInputV1, "operationId">): Promise<DesktopResourceResult<ResourceLibraryItemV1>>;
-  deleteResource(input: Omit<ResourceDeleteInputV1, "operationId">): Promise<DesktopResourceResult<ResourceDeleteResultV1>>;
-  deleteFolder(input: Omit<ResourceFolderDeleteInputV1, "operationId">): Promise<DesktopResourceResult<ResourceFolderDeleteResultV1>>;
+  startImport(sources: readonly UserImportSourceV1[]): Promise<ResourceResult<ResourceStreamHandle>>;
+  createFolder(input: ResourceFolderCreateInputV1): Promise<ResourceResult<unknown>>;
+  organizeFolder(input: ResourceFolderOrganizeInputV1): Promise<ResourceResult<unknown>>;
+  update(input: ResourceUpdateInputV1): Promise<ResourceResult<ResourceLibraryItemV1>>;
+  replace(input: Omit<ResourceReplaceInputV1, "operationId">): Promise<ResourceResult<ResourceLibraryItemV1>>;
+  deleteResource(input: Omit<ResourceDeleteInputV1, "operationId">): Promise<ResourceResult<ResourceDeleteResultV1>>;
+  deleteFolder(input: Omit<ResourceFolderDeleteInputV1, "operationId">): Promise<ResourceResult<ResourceFolderDeleteResultV1>>;
   cancel(operationId: string): void;
 }
 
 type OperationPatch = Partial<Omit<ResourceOperation, "id" | "kind" | "label">>;
 
-const unsupported: DesktopResourceFailure = { code: "bridge-closed", message: "Resource bridge is closed" };
+const unsupported: ResourceFailure = { code: "bridge-closed", message: "Resource bridge is closed" };
 
-export function applyResourceOperationEvent(operation: ResourceOperation, event: DesktopResourceEvent): ResourceOperation {
+export function applyResourceOperationEvent(operation: ResourceOperation, event: ResourceEvent): ResourceOperation {
   if (operation.subscriptionId !== event.subscriptionId) return operation;
   if (operation.status === "completed" || operation.status === "cancelled" || operation.status === "failed" || operation.status === "partial") return operation;
   if (event.type === "import-item") {
@@ -65,10 +65,10 @@ export function applyResourceOperationEvent(operation: ResourceOperation, event:
   return operation;
 }
 
-export function useResourceOperations(api: DesktopResourceApi | undefined, projectId: string): ResourceOperationsModel {
+export function useResourceOperations(api: ResourceApi | undefined, projectId: string): ResourceOperationsModel {
   const [operations, setOperations] = useState<readonly ResourceOperation[]>([]);
   const operationsRef = useRef<readonly ResourceOperation[]>([]);
-  const pendingRef = useRef(new Map<string, readonly DesktopResourceEvent[]>());
+  const pendingRef = useRef(new Map<string, readonly ResourceEvent[]>());
   const sequence = useRef(0);
   const mountedRef = useRef(false);
   const ownerGenerationRef = useRef(0);
@@ -96,7 +96,7 @@ export function useResourceOperations(api: DesktopResourceApi | undefined, proje
     const ownerGeneration = ++ownerGenerationRef.current;
     mountedRef.current = true;
     let disposed = false;
-    const applyEvent = (operation: ResourceOperation, event: DesktopResourceEvent): void => {
+    const applyEvent = (operation: ResourceOperation, event: ResourceEvent): void => {
       const next = applyResourceOperationEvent(operation, event);
       if (next !== operation) commit(current => current.map(value => value.id === operation.id ? next : value));
     };
@@ -127,7 +127,7 @@ export function useResourceOperations(api: DesktopResourceApi | undefined, proje
     };
   }, [api, commit, projectId]);
 
-  const startImport = useCallback(async (sources: readonly UserImportSourceV1[]): Promise<DesktopResourceResult<DesktopResourceStreamHandle>> => {
+  const startImport = useCallback(async (sources: readonly UserImportSourceV1[]): Promise<ResourceResult<ResourceStreamHandle>> => {
     if (api === undefined) return { type: "failed", failure: unsupported };
     const ownerGeneration = ownerGenerationRef.current;
     const operation = create("import", sources.some(source => source.kind === "directory") ? "导入目录" : "导入资料");
@@ -152,15 +152,15 @@ export function useResourceOperations(api: DesktopResourceApi | undefined, proje
     return result;
   }, [api, commit, create, projectId, patch]);
 
-  const applyPending = useCallback((id: string, event: DesktopResourceEvent): void => {
+  const applyPending = useCallback((id: string, event: ResourceEvent): void => {
     const operation = operationsRef.current.find(value => value.id === id);
     if (operation === undefined) return;
     const next = applyResourceOperationEvent(operation, event);
     if (next !== operation) commit(current => current.map(value => value.id === id ? next : value));
   }, [commit]);
 
-  const unary = useCallback(async <T,>(kind: ResourceOperationKind, label: string, action: (operationId: string) => Promise<DesktopResourceResult<T>>,
-    success?: (value: T) => OperationPatch): Promise<DesktopResourceResult<T>> => {
+  const unary = useCallback(async <T,>(kind: ResourceOperationKind, label: string, action: (operationId: string) => Promise<ResourceResult<T>>,
+    success?: (value: T) => OperationPatch): Promise<ResourceResult<T>> => {
     if (api === undefined) return { type: "failed", failure: unsupported };
     const operation = create(kind, label);
     const running = { ...operation, status: "running" as const, subscriptionId: operation.id };

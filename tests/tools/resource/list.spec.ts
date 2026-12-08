@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createSessionId } from "../../../src/brand/ids.js";
+import { createSessionId } from "../../../src/brand/index.js";
 import { bindResourceNode, callResourceTool, cleanupResourceToolFixtures, resourceArtifact, resourceResultText, resourceToolFixture } from "./helpers.js";
 
 afterEach(cleanupResourceToolFixtures);

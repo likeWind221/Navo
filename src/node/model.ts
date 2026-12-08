@@ -1,4 +1,4 @@
-import type { NodeId, ProjectId, ResourceId, SessionId, TurnId } from "../brand/ids.js";
+import type { NodeId, ProjectId, ResourceId, SessionId, TurnId } from "../brand/index.js";
 
 export interface NodeSnapshot {
   readonly node: Node;

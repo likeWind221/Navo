@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { EmbeddingProvider } from "../../embedding/types.js";
-import type { StorageService } from "../../storage/database.js";
-import type { ResourceChunkRecord, ResourceIndexBuildRecord } from "../../storage/indexing.js";
-import type { ResourceContentRecord } from "../../storage/content.js";
+import type { StorageService } from "../../storage/index.js";
+import type { ResourceChunkRecord, ResourceIndexBuildRecord } from "../../storage/resource/indexing.js";
+import type { ResourceContentRecord } from "../../storage/resource/content.js";
 import { currentChunkSource } from "../content/chunks.js";
-import { CHUNKER_VERSION } from "./chunker.js";
+import { CHUNKER_VERSION } from "../content/chunker.js";
 import { decodeVector, VECTOR_ENCODING_VERSION } from "./vector.js";
 
 export class ResourceIndexStore {

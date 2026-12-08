@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { createToolCallId } from "../../../src/brand/ids.js";
+import { createToolCallId } from "../../../src/brand/index.js";
 import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
 import { createDataset, writeDataset } from "../../../scripts/compaction/data.js";
 import { assertReviewEvidence, reviewInstructions } from "../../../scripts/compaction/evidence.js";

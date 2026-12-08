@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 import type { Context } from "cordis";
 
-import type { NodeId, ProjectId } from "../../src/brand/ids.js";
+import type { NodeId, ProjectId } from "../../src/brand/index.js";
 import type { Dataset } from "./data.js";
 import { SUMMARY_PATH, validateSummary, type Validation } from "./protocol.js";
 

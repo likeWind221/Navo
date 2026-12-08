@@ -1,7 +1,7 @@
 import { Context } from "cordis";
 import { afterEach, expect, it } from "vitest";
-import { StorageService } from "../../src/storage/database.js";
-import type { ResourceContentRecord } from "../../src/storage/content.js";
+import { StorageService } from "../../src/storage/index.js";
+import type { ResourceContentRecord } from "../../src/storage/resource/content.js";
 import { pendingContent } from "../../src/resource/content/store.js";
 import { DROP_CHUNK_STORAGE, rawSql, removeRoots, temporaryDatabase } from "../helpers/storage.js";
 

@@ -1,4 +1,4 @@
-import type { EventId, NodeId, ProjectId } from "../brand/ids.js";
+import type { EventId, NodeId, ProjectId } from "../brand/index.js";
 import type { RoadmapDefinition, RoadmapEdge } from "./model.js";
 
 export type RoadmapEvent = RoadmapEventHeader & (

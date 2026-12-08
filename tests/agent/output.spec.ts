@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createTurnOutputValidator } from "../../rpc/content/stream.js";
+import { createTurnOutputValidator } from "../../shared/http/content/stream.js";
 import { DISPLAY_SUMMARY_MAX_CHARS, TOOL_DETAIL_MAX_CHARS } from "../../shared/content.js";
 import type { TurnEvent } from "../../shared/content.js";
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import type { ModelEvent } from "../../src/llm/types.js";
 import { TEST_TOOL_NAMES } from "../../src/tools/testing.js";
 import { createRuntime, disposeRuntimes, modelResponse, turnInput } from "../helpers/runtime.js";

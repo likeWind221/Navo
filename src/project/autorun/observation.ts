@@ -1,5 +1,5 @@
 import type { TurnEvent } from "../../agent/types.js";
-import type { ProjectId } from "../../brand/ids.js";
+import type { ProjectId } from "../../brand/index.js";
 import type { AutoRunSnapshot, AutoRunTarget } from "../autorun.js";
 
 export interface AutoRunObservedTurn {

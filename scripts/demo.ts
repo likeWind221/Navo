@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createApp } from "../src/app.js";
-import { createNodeId } from "../src/brand/ids.js";
-import type { NodeId, SessionId, TurnId } from "../src/brand/ids.js";
+import { createNodeId } from "../src/brand/index.js";
+import type { NodeId, SessionId, TurnId } from "../src/brand/index.js";
 import { MockLLMAdapter } from "../src/llm/adapters/mock.js";
 import { demoScript } from "./demo/script.js";
 

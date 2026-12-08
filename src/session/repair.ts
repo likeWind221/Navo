@@ -1,13 +1,13 @@
 import {
   createEventId,
   createMessageId,
-} from "../brand/ids.js";
+} from "../brand/index.js";
 import type {
   SessionId,
   StepId,
   ToolCallId,
   TurnId,
-} from "../brand/ids.js";
+} from "../brand/index.js";
 import type { ToolCallContentBlock } from "../llm/types.js";
 import { parseSessionEvent } from "./history.js";
 import type { SessionEvent } from "./types.js";

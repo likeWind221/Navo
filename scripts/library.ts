@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { NodeId, ProjectId, SessionId, TurnId } from "../src/brand/ids.js";
+import type { NodeId, ProjectId, SessionId, TurnId } from "../src/brand/index.js";
 import { captureTurn, writeEvidence } from "./longterm/evidence.js";
 import { criteria, documents, goal } from "./library/data.js";
 import { assertIndex, assertReview, durable, validateAnswer } from "./library/checks.js";

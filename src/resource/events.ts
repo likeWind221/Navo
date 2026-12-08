@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { createEventId } from "../brand/ids.js";
+import { createEventId } from "../brand/index.js";
 import type {
   EventId,
   ProjectId,
   ResourceId,
-} from "../brand/ids.js";
+} from "../brand/index.js";
 import type {
   ResourceAccess,
   ResourceMetadataPatch,

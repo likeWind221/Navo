@@ -4,28 +4,20 @@
 
 ## 系统边界
 
-Navo 使用 TypeScript。后端运行在 Node.js，使用 Cordis 装配服务、SQLite 保存会话和项目事实。桌面端使用 Electron 和 React，按进程边界访问后端。Research Workspace 在通用 Agent Core 上组合项目、路线、节点、资料和审查能力。普通会话与 Main / Node 共用 Agent Runtime，由调用方绑定不同的会话、上下文与工具范围。
+Navo 使用 TypeScript。后端运行在 Node.js，使用 Cordis 装配服务、SQLite 保存会话和项目事实。浏览器和 Electron 加载同一个 React 应用，通过同源 HTTP 访问本机 Host。Research Workspace 在通用 Agent Core 上组合项目、路线、节点、资料和审查能力。普通会话与 Main / Node 共用 Agent Runtime，由调用方绑定不同的会话、上下文与工具范围。
 
 ```text
-React Renderer
-    |
-    v
-window.desktop -> Electron preload -> IPC -> Electron main
-                                               |
-                                               v
-                                     stdio NDJSON / RPC
-                                               |
-                                               v
-                                          Kernel Host
-                                               |
-                          +--------------------+--------------------+
-                          v                    v                    v
-                      Agent Core          Project Runtime      Resource Service
-                          |                    |                    |
-                          +--------------------+--------------------+
-                                               |
-                                               v
-                                         SQLite Storage
+Browser / Electron window
+          |
+ React workspace
+          |
+ HTTP JSON / SSE
+          |
+ Fastify Host
+          |
+ Agent Core / Project Runtime / Resource Service
+          |
+ SQLite Storage
 ```
 
 ## 职责与数据归属
@@ -36,12 +28,12 @@ window.desktop -> Electron preload -> IPC -> Electron main
 | 项目运行 | 根据会话身份选择 Main 或 Node，提供当前目标、路线与资料可见性。Main 规划和协调，Node 执行与提交，Main Review 记录审查结论。领域 Store 保存项目、路线、节点及各自状态。 |
 | 资料库 | 管理资源身份、目录、权限和正文代次。正文处理、向量索引和图谱抽取各有生命周期，检索将有效候选映射回当前原文。 |
 | 持久化 | SQLite 保存回合和领域状态。Session Store 维护会话记录，Project、Roadmap、Node 和 Resource 的状态由所属服务解释。Host 重启后从持久数据恢复运行所需状态。 |
-| RPC 与桌面 | `rpc/` 定义 Host 与客户端交换的消息、方法和运行时校验。桌面主进程负责 Host 子进程、IPC 路由及取消转发，preload 暴露受限 API。Renderer 消费公开结果并维护交互状态。 |
+| HTTP 与窗口 | Host 按会话、项目、运行和资料分配路由并检查访问权限。共用客户端读取 JSON 和 SSE。本机路径由同一个页面弹窗提交，Electron 主进程负责启动和管理窗口。 |
 
 ## 三条主要流程
 
 1. **会话回合。** 用户提交输入，Host 验证请求并解析会话身份，Agent Runtime 组装上下文、调用模型和工具、保存回合结果。桌面通过公开流观察过程。历史、会话快照与实时事件共同支持关闭重开后的恢复。
-2. **项目任务。** Main 围绕项目目标规划路线，Node 在自己的会话执行并提交，Main 审查后根据结论推进或返工。项目和节点状态由后端管理，桌面用快照及订阅更新视图。自动运行的调度与暂停由项目侧服务负责。
+2. **项目任务。** Main 围绕项目目标规划路线，Node 在自己的会话执行并提交，Main 审查后根据结论推进或返工。项目和节点状态由后端管理，共用界面用快照及订阅更新视图。Node 通过运行 ID 查询快照、按序号补读事件及显式取消。自动运行的调度与暂停由项目侧服务负责。
 3. **资料查找。** 导入后按正文代次保存片段，词法索引和向量构建各自使用同一批片段 ID。项目检索先限定可见资源，在其中计算 BM25 统计并按片段 ID 融合词法与向量候选，交付前校验当前正文代次并按资料归并。未配置 Embedding 时，混合搜索可独立使用词法索引。Main / Node 调用资料工具，用户问题搜索使用 Host 的公开接口。图谱扩展在 F13.7c 接入。
 
 当前检索链路见[代码入口](../src/resource/retrieval.ts)与 [F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)。桌面接入状态和验收按[前端待办](Plan.md#前端)记录。

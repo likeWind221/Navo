@@ -4,8 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createApp } from "../../../src/app.js";
 import type { EmbeddingProvider } from "../../../src/embedding/types.js";
-import { CHUNKER_VERSION } from "../../../src/resource/index/chunker.js";
-import { LEGACY_CHUNK_SCHEMA } from "../../../src/storage/indexing.js";
+import { CHUNKER_VERSION } from "../../../src/resource/content/chunker.js";
+import { LEGACY_CHUNK_SCHEMA } from "../../../src/storage/resource/indexing.js";
 import { DROP_CHUNK_STORAGE, rawSql, removeRoots, temporaryDatabase } from "../../helpers/storage.js";
 import { cleanup, close, contexts, fixture, open, publish } from "../graph/fixture.js";
 

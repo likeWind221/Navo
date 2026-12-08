@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { SessionId, ToolCallId } from "../../../src/brand/ids.js";
+import type { SessionId, ToolCallId } from "../../../src/brand/index.js";
 import { createEditTool } from "../../../src/tools/builtins/file/edit.js";
 import { FileMutationCoordinator } from "../../../src/tools/builtins/file/lock.js";
 import { FileObservationStore } from "../../../src/tools/builtins/file/observation.js";

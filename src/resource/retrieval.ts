@@ -1,12 +1,12 @@
 import { Service, type Context } from "cordis";
-import type { ResourceId } from "../brand/ids.js";
+import type { ResourceId } from "../brand/index.js";
 import { EmbeddingError } from "../embedding/errors.js";
 import type { ProjectResource } from "./model.js";
 import { ResourceIndexError } from "./index/errors.js";
-import { CHUNKER_VERSION } from "./index/chunker.js";
+import { CHUNKER_VERSION } from "./content/chunker.js";
 import { chunkMetadata } from "./index/metadata.js";
 import { insideFolder, normalizeLibraryPath } from "./library.js";
-import type { IndexSearchResult } from "./search.js";
+import type { IndexSearchResult } from "./index/search.js";
 import { fuseRanks } from "./retrieval/fusion.js";
 import type { RankedChunk, RetrievalChunk, RetrievalRequest, RetrievalResult } from "./retrieval/types.js";
 

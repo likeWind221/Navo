@@ -3,8 +3,8 @@ import { dirname, join } from "node:path";
 import type { Context } from "cordis";
 import { afterEach } from "vitest";
 import { createApp } from "../../../src/app.js";
-import type { FileOperation } from "../../../src/storage/operations.js";
-import type { ResourceConfig } from "../../../src/resource/service.js";
+import type { FileOperation } from "../../../src/storage/resource/operations.js";
+import type { ResourceConfig } from "../../../src/resource/index.js";
 import { removeRoots, temporaryDatabase } from "../../helpers/storage.js";
 
 const roots: string[] = [];

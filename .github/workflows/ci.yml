@@ -41,10 +41,23 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        if: steps.changes.outputs.docs_only != 'true'
+      - run: pnpm -C frontend install --frozen-lockfile
         if: steps.changes.outputs.docs_only != 'true'
       - run: pnpm typecheck
         if: steps.changes.outputs.docs_only != 'true'
+      - name: Verify shared workspace
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          pnpm -C frontend typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm -C frontend test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm -C frontend build
       - name: Run normal tests
         run: node scripts/ci/retry.mjs --maxWorkers=4
         if: steps.changes.outputs.docs_only != 'true'

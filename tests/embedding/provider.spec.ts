@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/provider.js";
+import { createEmbeddingProvider, resolveEmbeddingConfig } from "../../src/embedding/index.js";
 
 describe("Embedding provider selection", () => {
   it("requires explicit OpenRouter selection and reads the process key only for that provider", () => {

@@ -5,8 +5,8 @@ import type { Context } from "cordis";
 import { createApp } from "../../../src/app.js";
 import type { GraphConfig } from "../../../src/resource/graph/extraction.js";
 import type { GenerateRequest, ModelEvent } from "../../../src/llm/types.js";
-import type { GraphExtraction } from "../../../src/storage/graph.js";
-import type { ProjectId } from "../../../src/brand/ids.js";
+import type { GraphExtraction } from "../../../src/storage/resource/graph.js";
+import type { ProjectId } from "../../../src/brand/index.js";
 
 export interface InputChunk { readonly id: string; readonly text: string }
 export type Handler = (chunks: readonly InputChunk[], request: GenerateRequest) => GraphExtraction | string | Promise<GraphExtraction | string>;

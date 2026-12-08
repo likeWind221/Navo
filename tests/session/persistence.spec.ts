@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
-import { createMessageId, createNodeId, createSessionId, createStepId, createToolCallId, createTurnId } from "../../src/brand/ids.js";
+import { createMessageId, createNodeId, createSessionId, createStepId, createToolCallId, createTurnId } from "../../src/brand/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 import type { ReplayEnvelope } from "../../src/llm/types.js";
 import { modelResponse } from "../helpers/runtime.js";

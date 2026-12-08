@@ -7,14 +7,14 @@ import {
   createStepId,
   createToolCallId,
   createTurnId,
-} from "../../src/brand/ids.js";
+} from "../../src/brand/index.js";
 import {
   interruptedTurnClosers,
   TOOL_NOT_STARTED,
   TOOL_OUTCOME_UNKNOWN,
   TURN_INTERRUPTED,
 } from "../../src/session/repair.js";
-import { SessionStore } from "../../src/session/store.js";
+import { SessionStore } from "../../src/session/index.js";
 
 const sessionId = createSessionId("repair-session");
 const turnId = createTurnId("repair-turn");

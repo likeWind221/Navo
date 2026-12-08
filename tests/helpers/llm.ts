@@ -1,7 +1,7 @@
 import { Context } from "cordis";
 
 import type { GenerateRequest, ModelEvent } from "../../src/llm/types.js";
-import { LLMService } from "../../src/llm/service.js";
+import { LLMService } from "../../src/llm/index.js";
 
 export const textEvents: readonly ModelEvent[] = [
   { type: "content-started", contentIndex: 0, contentType: "text" },

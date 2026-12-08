@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Service, type Context } from "cordis";
-import type { ProjectId } from "../../brand/ids.js";
+import type { ProjectId } from "../../brand/index.js";
 import { currentChunkSource } from "../content/chunks.js";
 import { ResourceIndexError } from "../index/errors.js";
 import { insideFolder, normalizeLibraryPath } from "../library.js";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createAgentTurnV2Handler } from "../../../../src/host/turn/v2.js";
-import { createToolCallId } from "../../../../src/brand/ids.js";
+import { createSessionTurnHandler } from "../../../../src/host/http/session/turn.js";
+import { createToolCallId } from "../../../../src/brand/index.js";
 import {
   createRuntime,
   disposeRuntimes,
@@ -17,7 +17,7 @@ async function collectV2(
   input: { sessionId: string; requestId: string; text: string },
   signal?: AbortSignal,
 ): Promise<unknown[]> {
-  const handler = createAgentTurnV2Handler(kit.ctx, config);
+  const handler = createSessionTurnHandler(kit.ctx, config);
   const iterator = handler(input, signal ?? new AbortController().signal)[Symbol.asyncIterator]();
   const events: unknown[] = [];
   for (;;) {
@@ -121,7 +121,7 @@ describe("Kernel Host agent.turn.v2", () => {
       },
     ]);
     const controller = new AbortController();
-    const handler = createAgentTurnV2Handler(kit.ctx, config);
+    const handler = createSessionTurnHandler(kit.ctx, config);
     const iterator = handler({
       sessionId: "cancel-v2",
       requestId: "cancel-v2-req",

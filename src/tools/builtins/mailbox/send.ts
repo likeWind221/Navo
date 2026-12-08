@@ -1,3 +1,4 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
 import type { JsonObject } from "../../../llm/types.js";
@@ -85,13 +86,8 @@ export function createSendToMainTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const SendToMainTool = Object.assign(
-  function registerSendToMainTool(ctx: Context): () => void {
-    const dispose = ctx.effect(
-      () => ctx.tools.register(createSendToMainTool(ctx)),
-      "mailbox.send-to-main-tool",
-    );
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "mailbox"] },
+export const SendToMainTool = defineToolPlugin(
+  "mailbox.send-to-main-tool",
+  ["projects", "nodes", "mailbox"],
+  createSendToMainTool,
 );

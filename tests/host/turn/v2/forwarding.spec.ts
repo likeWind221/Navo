@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TurnEvent } from "../../../../shared/content.js";
-import { createAgentTurnV2Handler } from "../../../../src/host/turn/v2.js";
+import { createSessionTurnHandler } from "../../../../src/host/http/session/turn.js";
 import { createRuntime, disposeRuntimes, modelResponse } from "../../../helpers/runtime.js";
 
 afterEach(async () => {
@@ -24,7 +24,7 @@ describe("v2 Host forwarding", () => {
       },
     }));
     const forwarded: TurnEvent[] = [];
-    for await (const event of createAgentTurnV2Handler(kit.ctx, config)(input, new AbortController().signal)) {
+    for await (const event of createSessionTurnHandler(kit.ctx, config)(input, new AbortController().signal)) {
       forwarded.push(event);
     }
     expect(forwarded.length).toBeGreaterThan(0);
@@ -40,7 +40,7 @@ describe("v2 Host forwarding", () => {
       selected = input.toolNames;
       return runTurn(input);
     });
-    const handler = createAgentTurnV2Handler(kit.ctx, {
+    const handler = createSessionTurnHandler(kit.ctx, {
       ...config,
       toolNames: ["web_search"],
     });
@@ -52,7 +52,7 @@ describe("v2 Host forwarding", () => {
     const kit = await createRuntime([]);
     const failure = new Error("runtime rejected");
     vi.spyOn(kit.ctx.agentRuntime, "runTurn").mockRejectedValue(failure);
-    const iterator = createAgentTurnV2Handler(kit.ctx, config)(input, new AbortController().signal);
+    const iterator = createSessionTurnHandler(kit.ctx, config)(input, new AbortController().signal);
     await expect(iterator[Symbol.asyncIterator]().next()).rejects.toBe(failure);
   });
 
@@ -61,7 +61,7 @@ describe("v2 Host forwarding", () => {
       { type: "content-started", contentIndex: 0, contentType: "text" },
       { type: "content-delta", contentIndex: 0, contentType: "text", delta: "prefix" },
     ] }]);
-    const iterator = createAgentTurnV2Handler(kit.ctx, config)(
+    const iterator = createSessionTurnHandler(kit.ctx, config)(
       input, new AbortController().signal,
     )[Symbol.asyncIterator]();
     for (let count = 0; count < 4; count++) await iterator.next();

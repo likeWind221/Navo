@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CONTENT_MAX_EVENTS } from "../../../../rpc/content.js";
-import type { TurnEvent as RpcTurnEvent } from "../../../../rpc/content.js";
-import { createTurnOutputValidator } from "../../../../rpc/content/stream.js";
+import { CONTENT_MAX_EVENTS } from "../../../../shared/http/content.js";
+import type { TurnEvent as RpcTurnEvent } from "../../../../shared/http/content.js";
+import { createTurnOutputValidator } from "../../../../shared/http/content/stream.js";
 import { createMessageId, createSessionId, createStepId, createToolCallId,
-  createTurnId } from "../../../../src/brand/ids.js";
-import { createAgentTurnV2Handler } from "../../../../src/host/turn/v2.js";
-import { StreamEventQueue } from "../../../../src/host/turn/queue.js";
+  createTurnId } from "../../../../src/brand/index.js";
+import { createSessionTurnHandler } from "../../../../src/host/http/session/turn.js";
+import { StreamEventQueue } from "../../../../src/host/http/queue.js";
 import { TurnOutput } from "../../../../src/agent/output.js";
 import type { ModelEvent } from "../../../../src/llm/types.js";
 import { createRuntime, disposeRuntimes } from "../../../helpers/runtime.js";
@@ -154,7 +154,7 @@ describe("Kernel Host agent.turn.v2 output limits", () => {
     const input = { sessionId: "no-hidden-step", requestId: "budget", text: "test" };
     const validator = createTurnOutputValidator(input);
     const events: RpcTurnEvent[] = [];
-    for await (const event of createAgentTurnV2Handler(kit.ctx, config)(input, new AbortController().signal)) {
+    for await (const event of createSessionTurnHandler(kit.ctx, config)(input, new AbortController().signal)) {
       events.push(validator.parse(event));
     }
     validator.end();
@@ -181,7 +181,7 @@ async function run(text: string, suffix: string): Promise<unknown[]> {
 
 async function runEvents(modelEvents: readonly ModelEvent[], suffix: string): Promise<unknown[]> {
   const kit = await createRuntime([{ kind: "events", events: modelEvents }]);
-  const handler = createAgentTurnV2Handler(kit.ctx, config);
+  const handler = createSessionTurnHandler(kit.ctx, config);
   const events: unknown[] = [];
   for await (const event of handler({
     sessionId: `${suffix}-session`,

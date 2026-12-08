@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Context } from "cordis";
 import { createApp } from "../src/app.js";
-import type { NodeId, ProjectId, SessionId, TurnId } from "../src/brand/ids.js";
+import type { NodeId, ProjectId, SessionId, TurnId } from "../src/brand/index.js";
 import { projectNode } from "../src/node/projector.js";
 import { projectRoadmap } from "../src/roadmap/projector.js";
 import { createAcceptanceAdapter, resolveAcceptanceHostConfig } from "./acceptance.js";

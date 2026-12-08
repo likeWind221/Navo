@@ -1,18 +1,18 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AgentRuntime } from "../../src/agent/runtime.js";
+import { AgentRuntime } from "../../src/agent/index.js";
 import {
   createMessageId,
   createProjectId,
   createSessionId,
   createToolCallId,
-} from "../../src/brand/ids.js";
-import type { ProjectId } from "../../src/brand/ids.js";
+} from "../../src/brand/index.js";
+import type { ProjectId } from "../../src/brand/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
-import { LLMService } from "../../src/llm/service.js";
+import { LLMService } from "../../src/llm/index.js";
 import type { ToolCallContentBlock } from "../../src/llm/types.js";
-import { NodeStore } from "../../src/node/store.js";
+import { NodeStore } from "../../src/node/index.js";
 import {
   requireMainBinding,
   requireNodeProjectBinding,
@@ -20,8 +20,8 @@ import {
 } from "../../src/project/binding.js";
 import type { AgentBindingErrorCode } from "../../src/project/binding.js";
 import { ProjectStore } from "../../src/project/store.js";
-import { SessionStore } from "../../src/session/store.js";
-import { ToolService } from "../../src/tools/service.js";
+import { SessionStore } from "../../src/session/index.js";
+import { ToolService } from "../../src/tools/index.js";
 import { modelResponse } from "../helpers/runtime.js";
 import { memoryStorage } from "../helpers/storage.js";
 

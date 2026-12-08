@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, SyntheticEvent } from "react";
 
-import type { ProjectCreateInput, ProjectSummaryV1 } from "../../../../rpc/project.js";
-import { PROJECT_GOAL_MAX_CHARS, PROJECT_NAME_MAX_CHARS } from "../../../../rpc/project.js";
-import type { DesktopProjectApi, DesktopProjectResult } from "../../../shared/project.js";
+import type { ProjectCreateInput, ProjectSummaryV1 } from "../../../../shared/http/project.js";
+import { PROJECT_GOAL_MAX_CHARS, PROJECT_NAME_MAX_CHARS } from "../../../../shared/http/project.js";
+import type { ProjectApi, ProjectResult } from "../../../shared/project.js";
 import { checkDraft, emptyDraft } from "./draft";
 import type { ProjectDraft } from "./draft";
 import { projectFailureMessage } from "./failure";
@@ -11,8 +11,8 @@ import { missingBridge } from "./hook";
 import styles from "./style.module.css";
 
 export function ProjectCreate({ api, create, onCreated, onClose }: {
-  readonly api: DesktopProjectApi | undefined;
-  readonly create: (input: ProjectCreateInput) => Promise<DesktopProjectResult<ProjectSummaryV1>>;
+  readonly api: ProjectApi | undefined;
+  readonly create: (input: ProjectCreateInput) => Promise<ProjectResult<ProjectSummaryV1>>;
   readonly onCreated: (projectId: string) => void;
   readonly onClose: () => void;
 }): React.JSX.Element {
@@ -91,7 +91,6 @@ export function ProjectCreate({ api, create, onCreated, onClose }: {
             onClick={() => void chooseWorkspace()}>{choosing ? "选择中…" : "选择目录"}</button>
         </div>
       </div>
-      <p className={styles.hint}>项目目前只保存在内存中，Host 重启后会清空。</p>
       {message !== null && <p className={styles.error} role="alert">{message}</p>}
       <footer className={styles.actions}>
         <button type="button" className={styles.secondary} disabled={submitting} onClick={onClose}>取消</button>

@@ -1,7 +1,7 @@
 import { Context } from "cordis";
 import { describe, expect, it } from "vitest";
 
-import { createMessageId, createSessionId } from "../../src/brand/ids.js";
+import { createMessageId, createSessionId } from "../../src/brand/index.js";
 import type { GenerateRequest } from "../../src/llm/types.js";
 import { inspectContextPressure, publishContextPressure } from "../../src/context/pressure.js";
 

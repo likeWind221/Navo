@@ -2,17 +2,17 @@ import {
   createEventId,
   createNodeId,
   createResourceId,
-} from "../brand/ids.js";
+} from "../brand/index.js";
 import type {
   ProjectId,
   ResourceId,
-} from "../brand/ids.js";
+} from "../brand/index.js";
 import {
   normalizeResourceAccess,
   normalizeResourcePrincipal,
 } from "./access.js";
 import { normalizeLibraryPath, libraryPathKey } from "./library.js";
-import { validateVersionEntryRef } from "./path.js";
+import { validateVersionEntryRef } from "./lifecycle/path.js";
 import { ResourceError } from "./errors.js";
 import type { ResourceEvent } from "./events.js";
 import { freezeResourceEvent } from "./events.js";

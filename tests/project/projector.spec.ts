@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { createProjectId } from "../../src/brand/ids.js";
-import type { NodeId, ProjectId, SessionId } from "../../src/brand/ids.js";
-import { projectProject } from "../../src/project/projector.js";
+import { createProjectId } from "../../src/brand/index.js";
+import type { NodeId, ProjectId, SessionId } from "../../src/brand/index.js";
+import { projectProject } from "../../src/project/store/projector.js";
 
 const id = createProjectId("project");
 const created = {

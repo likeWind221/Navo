@@ -21,12 +21,7 @@
     "electron/**/*.ts",
     "scripts/web.ts",
     "scripts/web/**/*.ts",
-    "scripts/qa/chat.ts",
     "scripts/qa/roadmap.ts",
-    "scripts/qa/autorun.ts",
-    "scripts/qa/node.ts",
-    "scripts/qa/session.ts",
-    "scripts/qa/resource.ts",
     "electron.vite.config.ts",
     "vite.config.ts",
     "vitest.config.ts"

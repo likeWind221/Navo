@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { DesktopProjectFailure } from "../../../shared/project.js";
+import type { ProjectFailure } from "../../../shared/project.js";
 import { stateSymbols } from "./map/model";
 import { Icon } from "../../ui/Icon";
 import type { MapGraph } from "./map/model";
@@ -13,7 +13,7 @@ export function RoadmapMap({ graph, active, planned, onOpen, children, failure: 
   readonly active: string;
   readonly planned: boolean;
   readonly onOpen: (id: string) => void;
-  readonly failure?: DesktopProjectFailure | null;
+  readonly failure?: ProjectFailure | null;
   readonly onReconnect?: () => void;
   readonly children: React.ReactNode;
 }): React.JSX.Element {

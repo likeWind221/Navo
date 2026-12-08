@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Context } from "cordis";
 
 import { createApp } from "../../src/app.js";
-import { createMessageId, createSessionId } from "../../src/brand/ids.js";
-import { createAgentTurnHandler } from "../../src/host/turn.js";
+import { createMessageId, createSessionId } from "../../src/brand/index.js";
+import { createSessionTurnHandler } from "../../src/host/http/session/turn.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 import { removeRoots, temporaryDatabase } from "../helpers/storage.js";
 
@@ -80,11 +80,11 @@ describe("ordinary Session directory", () => {
     const ctx = await app(path);
     ctx.llm.registerAdapter("mock", new MockLLMAdapter([{ kind: "hang" }, { kind: "hang" }]));
     const session = ctx.sessionDirectory.create("Turns");
-    const handler = createAgentTurnHandler(ctx, { model: { provider: "mock", model: "test" } });
+    const handler = createSessionTurnHandler(ctx, { model: { provider: "mock", model: "test" } });
     const firstAbort = new AbortController();
     const first = handler({ sessionId: String(session.sessionId), requestId: "first", text: "one" }, firstAbort.signal)
       [Symbol.asyncIterator]();
-    await expect(first.next()).resolves.toMatchObject({ value: { type: "started" } });
+    await expect(first.next()).resolves.toMatchObject({ value: { type: "turn-started" } });
     expect(() => ctx.sessionDirectory.archive(session.sessionId, session.revision))
       .toThrow(expect.objectContaining({ code: "session-active" }));
 
@@ -98,7 +98,7 @@ describe("ordinary Session directory", () => {
 
     firstAbort.abort();
     await first.return?.(undefined);
-    await expect(secondNext).resolves.toMatchObject({ value: { type: "started" } });
+    await expect(secondNext).resolves.toMatchObject({ value: { type: "turn-started" } });
     expect(() => ctx.sessionDirectory.archive(session.sessionId, session.revision))
       .toThrow(expect.objectContaining({ code: "session-active" }));
 

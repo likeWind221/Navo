@@ -1,21 +1,21 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createMessageId, createSessionId, createToolCallId } from "../../../src/brand/ids.js";
-import { AgentRuntime } from "../../../src/agent/runtime.js";
+import { createMessageId, createSessionId, createToolCallId } from "../../../src/brand/index.js";
+import { AgentRuntime } from "../../../src/agent/index.js";
 import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
-import { LLMService } from "../../../src/llm/service.js";
+import { LLMService } from "../../../src/llm/index.js";
 import type { ToolCallContentBlock } from "../../../src/llm/types.js";
 import { ProjectStore } from "../../../src/project/store.js";
-import { NodeStore } from "../../../src/node/store.js";
-import { SessionStore } from "../../../src/session/store.js";
+import { NodeStore } from "../../../src/node/index.js";
+import { SessionStore } from "../../../src/session/index.js";
 import { MockSearchAdapter } from "../../../src/tools/builtins/search/adapters/mock.js";
 import { SearchError } from "../../../src/tools/builtins/search/errors.js";
 import { SEARCH_OUTPUT_MAX_CHARACTERS } from "../../../src/tools/builtins/search/tool.js";
 import { SearchTool, WEB_SEARCH_TOOL_NAME } from "../../../src/tools/builtins/search/tool.js";
 import type { SearchAdapter, SearchResult } from "../../../src/tools/builtins/search/types.js";
 import { modelResponse } from "../../helpers/runtime.js";
-import { ToolService } from "../../../src/tools/service.js";
+import { ToolService } from "../../../src/tools/index.js";
 import { toolCall } from "../../helpers/tools.js";
 import { memoryStorage } from "../../helpers/storage.js";
 

@@ -10,52 +10,83 @@ import type {
   ProjectSummaryV1,
   ProjectFollowV1,
   ProjectTurnInput,
-} from "../../rpc/project.js";
-import type { AgentTurnV2Event } from "../../rpc/content.js";
-import type { ProjectSessionRecoveryV1 } from "../../rpc/project/session.js";
+} from "../../shared/http/project.js";
+import type { AgentTurnV2Event } from "../../shared/http/content.js";
+import type { ProjectSessionRecoveryV1 } from "../../shared/http/project/session.js";
 
-export interface DesktopProjectApi {
-  list(): Promise<DesktopProjectResult<ProjectListV1>>;
-  create(input: ProjectCreateInput): Promise<DesktopProjectResult<ProjectSummaryV1>>;
-  get(input: ProjectRefInput): Promise<DesktopProjectResult<ProjectDetailV1>>;
-  getSessions(input: ProjectRefInput): Promise<DesktopProjectResult<ProjectSessionRecoveryV1>>;
-  review(input: NodeReviewInput): Promise<DesktopProjectResult<NodeV1>>;
-  autoRunStart(input: ProjectRefInput): Promise<DesktopProjectResult<AutoRunSnapshotV1>>;
-  autoRunPause(input: ProjectRefInput): Promise<DesktopProjectResult<AutoRunSnapshotV1>>;
-  autoRunResume(input: ProjectRefInput): Promise<DesktopProjectResult<AutoRunSnapshotV1>>;
-  autoRunGet(input: ProjectRefInput): Promise<DesktopProjectResult<AutoRunSnapshotV1 | null>>;
-  chooseWorkspace(): Promise<DesktopProjectResult<string | null>>;
-  startTurn(input: ProjectTurnInput): Promise<DesktopProjectResult<DesktopProjectStreamHandle>>;
-  cancel(operationId: string): Promise<DesktopProjectResult<null>>;
-  startFollow(input: ProjectRefInput): Promise<DesktopProjectResult<DesktopProjectStreamHandle>>;
-  onEvent(listener: DesktopProjectEventListener): () => void;
+export interface ProjectApi {
+  list(): Promise<ProjectResult<ProjectListV1>>;
+  create(input: ProjectCreateInput): Promise<ProjectResult<ProjectSummaryV1>>;
+  get(input: ProjectRefInput): Promise<ProjectResult<ProjectDetailV1>>;
+  getSessions(input: ProjectRefInput): Promise<ProjectResult<ProjectSessionRecoveryV1>>;
+  review(input: NodeReviewInput): Promise<ProjectResult<NodeV1>>;
+  autoRunStart(input: ProjectRefInput): Promise<ProjectResult<AutoRunSnapshotV1>>;
+  autoRunPause(input: ProjectRefInput): Promise<ProjectResult<AutoRunSnapshotV1>>;
+  autoRunResume(input: ProjectRefInput): Promise<ProjectResult<AutoRunSnapshotV1>>;
+  autoRunGet(input: ProjectRefInput): Promise<ProjectResult<AutoRunSnapshotV1 | null>>;
+  chooseWorkspace(): Promise<ProjectResult<string | null>>;
+  startTurn(input: ProjectTurnInput): Promise<ProjectResult<ProjectStreamHandle>>;
+  cancel(operationId: string): Promise<ProjectResult<null>>;
+  startFollow(input: ProjectRefInput): Promise<ProjectResult<ProjectStreamHandle>>;
+  onEvent(listener: ProjectEventListener): () => void;
+  activeNode?(projectId: string, nodeId: string): Promise<ActiveNodeRun | null>;
+  observeNode?(projectId: string, run: ActiveNodeRun): string;
+  detach?(operationId: string): void;
 }
 
-export interface DesktopProjectStreamHandle { readonly subscriptionId: string; }
-export type DesktopProjectEventListener = (event: DesktopProjectEvent) => void;
-export type DesktopProjectEvent =
+export interface ActiveNodeRun {
+  readonly runId: string;
+  readonly requestId: string;
+  readonly text: string;
+}
+
+export interface ProjectStreamHandle { readonly subscriptionId: string; }
+export type ProjectEventListener = (event: ProjectEvent) => void;
+export type ProjectEvent =
   | { readonly type: "turn-event"; readonly operationId: string; readonly projectId: string; readonly event: AgentTurnV2Event }
-  | { readonly type: "turn-error"; readonly operationId: string; readonly projectId: string; readonly failure: DesktopProjectFailure }
+  | { readonly type: "turn-error"; readonly operationId: string; readonly projectId: string; readonly failure: ProjectFailure }
   | { readonly type: "follow-snapshot"; readonly operationId: string; readonly projectId: string; readonly snapshot: ProjectFollowV1 }
-  | { readonly type: "follow-error"; readonly operationId: string; readonly projectId: string; readonly failure: DesktopProjectFailure };
+  | { readonly type: "follow-error"; readonly operationId: string; readonly projectId: string; readonly failure: ProjectFailure };
 
-export type DesktopProjectResult<T> = DesktopProjectSuccess<T> | DesktopProjectFailed;
+export type ProjectResult<T> = ProjectSuccess<T> | ProjectFailed;
 
-export interface DesktopProjectSuccess<T> {
+export interface ProjectSuccess<T> {
   readonly type: "ok";
   readonly value: T;
 }
 
-export interface DesktopProjectFailed {
+export interface ProjectFailed {
   readonly type: "failed";
-  readonly failure: DesktopProjectFailure;
+  readonly failure: ProjectFailure;
 }
 
-export interface DesktopProjectFailure {
-  readonly code: DesktopProjectFailureCode;
+export interface ProjectFailure {
+  readonly code: ProjectClientFailureCode;
   readonly message: string;
 }
 
-export type DesktopProjectFailureCode = ProjectFailureCode | DesktopBridgeFailureCode;
+export type ProjectClientFailureCode = ProjectFailureCode | ClientFailureCode;
 
-export type DesktopBridgeFailureCode = "cancelled" | "host-unavailable" | "invalid-input" | "invalid-output" | "bridge-closed";
+export type ClientFailureCode = "cancelled" | "host-unavailable" | "invalid-input" | "invalid-output" | "bridge-closed";
+
+const PROJECT_FAILURE_CODES: readonly ProjectFailureCode[] = [
+  "invalid-request",
+  "project-not-found",
+  "node-not-found",
+  "project-unavailable",
+  "turn-active",
+  "invalid-state",
+  "revision-conflict",
+  "workspace-conflict",
+  "workspace-invalid",
+  "runtime-unavailable",
+  "auto-run-active",
+  "auto-run-not-found",
+  "auto-run-not-paused",
+  "auto-run-unavailable",
+  "internal",
+];
+
+export function isProjectFailureCode(value: unknown): value is ProjectFailureCode {
+  return (PROJECT_FAILURE_CODES as readonly unknown[]).includes(value);
+}

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, close, fixture, open, adapter, publish, settle } from "../graph/fixture.js";
 import { createApp } from "../../../src/app.js";
 import { EmbeddingError } from "../../../src/embedding/errors.js";
-import { parseResourceSearchResult } from "../../../rpc/resource/search/validation.js";
+import { parseResourceSearchResult } from "../../../shared/http/resource/search/validation.js";
 import { contexts } from "../graph/fixture.js";
 
 afterEach(cleanup);

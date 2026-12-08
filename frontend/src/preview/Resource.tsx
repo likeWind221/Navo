@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
-import type { ResourceLibraryInputV1, ResourceLibraryItemV1, ResourceLibrarySnapshotV1, UserImportItemV1 } from "../../../rpc/resource.js";
-import type { ProjectDetailV1 } from "../../../rpc/project.js";
-import type { DesktopResourceApi, DesktopResourceEvent, DesktopResourceResult } from "../../shared/resource.js";
+import type { ResourceLibraryInputV1, ResourceLibraryItemV1, ResourceLibrarySnapshotV1, UserImportItemV1 } from "../../../shared/http/resource.js";
+import type { ProjectDetailV1 } from "../../../shared/http/project.js";
+import type { ResourceApi, ResourceEvent, ResourceResult } from "../../shared/resource.js";
 import { WorkspaceShell } from "../workspace/Shell";
 import { ProjectWorkspace } from "../workspace/project/Workspace";
 
@@ -32,14 +32,14 @@ function resource(resourceId: string, name: string, libraryPath: string, status:
     access: { kind: "private" }, revision: 1, assetGeneration: 1, createdAt: "2026-10-20T00:00:00.000Z", updatedAt: "2026-10-21T00:00:00.000Z", content: status };
 }
 
-function createFixture(project: ProjectDetailV1): { api: DesktopResourceApi; controls: FixtureControls } {
+function createFixture(project: ProjectDetailV1): { api: ResourceApi; controls: FixtureControls } {
   const root: ResourceLibraryItemV1[] = [resource(`${project.project.projectId}-root`, "项目说明.md", "项目说明.md", { status: "ready", errorCode: null, errorMessage: null, updatedAt: "2026-10-21T00:00:00.000Z" }),
     resource(`${project.project.projectId}-failed`, "失败记录.md", "失败记录.md", { status: "failed", errorCode: "parse", errorMessage: "正文解析失败，请稍后重试", updatedAt: "2026-10-21T00:00:00.000Z" }),
     resource(`${project.project.projectId}-metadata`, "仅元数据.md", "仅元数据.md", { status: "metadata_only", errorCode: null, errorMessage: null, updatedAt: "2026-10-21T00:00:00.000Z" }),
     resource(`${project.project.projectId}-unknown`, "尚未处理.md", "尚未处理.md", null)];
   const nested: ResourceLibraryItemV1[] = [resource(`${project.project.projectId}-nested`, "研究笔记.md", "notes/研究笔记.md", { status: "ready", errorCode: null, errorMessage: null, updatedAt: "2026-10-21T00:00:00.000Z" })];
   let directories = [{ path: "notes", explicit: true }, { path: "empty", explicit: true }];
-  const listeners = new Set<(event: DesktopResourceEvent) => void>();
+  const listeners = new Set<(event: ResourceEvent) => void>();
   const active = new Set<string>();
   const imports = new Map<string, { cancelled: boolean }>();
   const importRequests = new Map<string, { subscriptionId: string; state: { cancelled: boolean } }>();
@@ -50,13 +50,13 @@ function createFixture(project: ProjectDetailV1): { api: DesktopResourceApi; con
   let earlyError = false;
   let currentPath: string | null = null;
   let followSubscriptionId = "";
-  const emit = (event: DesktopResourceEvent): void => { listeners.forEach(listener => listener(event)); };
+  const emit = (event: ResourceEvent): void => { listeners.forEach(listener => listener(event)); };
   const currentSnapshot = (): ResourceLibrarySnapshotV1 => ({ projectId: project.project.projectId, path: currentPath,
     directories: currentPath === null ? directories : [], resources: currentPath === "notes" ? nested : currentPath === "empty" ? [] : root });
   const emitCurrent = (): void => { if (followSubscriptionId) emit({ type: "library-snapshot", subscriptionId: followSubscriptionId, snapshot: currentSnapshot() }); };
   const allResources = (): ResourceLibraryItemV1[] => [...root, ...nested];
   const findResource = (resourceId: string): ResourceLibraryItemV1 | undefined => allResources().find(item => item.resourceId === resourceId);
-  const unavailable = <T,>(): Promise<DesktopResourceResult<T>> => Promise.resolve({ type: "failed", failure: { code: "internal", message: "受控资料库操作不可用" } });
+  const unavailable = <T,>(): Promise<ResourceResult<T>> => Promise.resolve({ type: "failed", failure: { code: "internal", message: "受控资料库操作不可用" } });
   const controls: FixtureControls = {
     emitSnapshot(value) { if (followSubscriptionId) emit({ type: "library-snapshot", subscriptionId: followSubscriptionId, snapshot: value }); },
     emitError(message) { if (followSubscriptionId) emit({ type: "stream-error", subscriptionId: followSubscriptionId, failure: { code: "internal", message } }); },
@@ -65,7 +65,7 @@ function createFixture(project: ProjectDetailV1): { api: DesktopResourceApi; con
     remove(resourceId) { const remove = (items: ResourceLibraryItemV1[]) => { const index = items.findIndex(item => item.resourceId === resourceId); if (index >= 0) items.splice(index, 1); }; remove(root); remove(nested); emitCurrent(); },
     activeCount: () => active.size, cancelledIds: () => cancelled, listenerCount: () => listeners.size, importIds: () => importIds,
   };
-  const api: DesktopResourceApi = {
+  const api: ResourceApi = {
     browse: unavailable,
     createFolder: async input => { directories = [...directories, { path: input.path, explicit: true }]; emitCurrent(); return { type: "ok", value: directories.at(-1)! }; },
     organizeFolder: async input => { const source = input.path; const change = (value: string) => input.targetPath + value.slice(source.length); directories = directories.map(folder => folder.path === source ? { ...folder, path: input.targetPath } : folder); const move = (items: ResourceLibraryItemV1[]) => items.forEach((item, index) => { if (item.libraryPath === source || item.libraryPath.startsWith(`${source}/`)) items[index] = { ...item, libraryPath: change(item.libraryPath), revision: item.revision + 1 }; }); move(root); move(nested); emitCurrent(); return { type: "ok", value: { path: input.targetPath, explicit: true } }; },

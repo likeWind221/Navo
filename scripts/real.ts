@@ -3,11 +3,11 @@ import { Context } from "cordis";
 import {
   createMessageId,
   createSessionId,
-} from "../src/brand/ids.js";
-import { AgentRuntime } from "../src/agent/runtime.js";
-import { LLMService } from "../src/llm/service.js";
-import { SessionStore } from "../src/session/store.js";
-import { ToolService } from "../src/tools/service.js";
+} from "../src/brand/index.js";
+import { AgentRuntime } from "../src/agent/index.js";
+import { LLMService } from "../src/llm/index.js";
+import { SessionStore } from "../src/session/index.js";
+import { ToolService } from "../src/tools/index.js";
 import { createAcceptanceAdapter, resolveAcceptanceHostConfig } from "./acceptance.js";
 
 async function main(): Promise<void> {

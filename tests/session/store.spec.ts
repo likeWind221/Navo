@@ -5,8 +5,8 @@ import {
   createMessageId,
   createSessionId,
   createTurnId,
-} from "../../src/brand/ids.js";
-import { SessionStore } from "../../src/session/store.js";
+} from "../../src/brand/index.js";
+import { SessionStore } from "../../src/session/index.js";
 
 const contexts = new Set<Context>();
 

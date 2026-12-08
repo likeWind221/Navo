@@ -1,11 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 
-import { createSessionId } from "../brand/ids.js";
+import { createSessionId } from "../brand/index.js";
 import { SessionError } from "../session/errors.js";
 import { parseSessionHistory } from "../session/history.js";
-import type { StoredHistory } from "./database.js";
+import type { StoredHistory } from "./index.js";
 import { StorageError } from "./errors.js";
-import type { RecoveryFailure } from "./recovery.js";
+import type { RecoveryFailure } from "./session/recovery.js";
 import { EVENT_HISTORY_QUERY } from "./schema.js";
 
 export interface SessionRecovery {

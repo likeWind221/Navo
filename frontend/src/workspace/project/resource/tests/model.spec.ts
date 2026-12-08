@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ResourceLibraryItemV1 } from "../../../../../../rpc/resource.js";
+import type { ResourceLibraryItemV1 } from "../../../../../../shared/http/resource.js";
 import { createPendingFollowEvents, type PendingFollowEvent } from "../follow.js";
 import { resourceFailureMessage } from "../failure.js";
 import { ownerLabel, parentPath, resourceStatus } from "../model.js";
@@ -31,7 +31,7 @@ describe("resource library model", () => {
   });
 
   it("turns bridge failures into actionable Chinese feedback", () => {
-    expect(resourceFailureMessage({ code: "folder-unavailable", message: "RPC stream failed" })).toContain("当前目录");
+    expect(resourceFailureMessage({ code: "folder-unavailable", message: "HTTP stream failed" })).toContain("当前目录");
     expect(resourceFailureMessage({ code: "host-unavailable", message: "Host unavailable" })).toContain("服务未连接");
   });
 });

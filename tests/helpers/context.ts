@@ -1,4 +1,4 @@
-import type { TurnContextSnapshot } from "../../src/context/turn.js";
+import type { TurnContextSnapshot } from "../../src/context/index.js";
 import type { GenerateRequest } from "../../src/llm/types.js";
 
 export function turnSnapshot(request: GenerateRequest): TurnContextSnapshot {

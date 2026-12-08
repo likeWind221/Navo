@@ -1,4 +1,4 @@
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 import type { RunTurnInput, TurnResult } from "./types.js";
 
 type TurnHandler = () => Promise<TurnResult>;

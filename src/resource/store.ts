@@ -1,5 +1,5 @@
-import type { ProjectId, ResourceId } from "../brand/ids.js";
-import type { StorageService, StorageTransaction } from "../storage/database.js";
+import type { ProjectId, ResourceId } from "../brand/index.js";
+import type { StorageService, StorageTransaction } from "../storage/index.js";
 import { ResourceError } from "./errors.js";
 import type { ResourceEvent } from "./events.js";
 import { freezeResourceEvent } from "./events.js";

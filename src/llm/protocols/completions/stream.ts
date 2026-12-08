@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createToolCallId } from "../../../brand/ids.js";
+import { createToolCallId } from "../../../brand/index.js";
 import { LLMProviderError } from "../../errors.js";
 import { readSseData } from "../sse.js";
 import type { ContentBlockType, FinishReason, ModelEvent, TokenUsage } from "../../types.js";
