@@ -1,8 +1,8 @@
-import { DeepSeekAdapter } from "../src/llm/adapters/deepseek.js";
+import { DeepSeekAdapter } from "../src/Agent/adapters/deepseek.js";
 import type { KernelHostConfig } from "../src/host/config.js";
 import { resolveKernelHostConfig } from "../src/host/config.js";
-import { OpenAIAdapter } from "../src/llm/adapters/openai.js";
-import { ChatGPTAuth } from "../src/llm/auth/chatgpt.js";
+import { OpenAIAdapter } from "../src/Agent/adapters/openai.js";
+import { ChatGPTAuth } from "../src/Agent/auth/chatgpt.js";
 
 export const REAL_ACCEPTANCE_MODEL = "gpt-6-luna";
 

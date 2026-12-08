@@ -1,17 +1,17 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { StorageService } from "../../src/storage/index.js";
 import type { ResourceIndexBuildRecord } from "../../src/storage/resource/indexing.js";
 import type { StoredChunk } from "../../src/storage/resource/chunks.js";
 
 const contexts: Context[] = [];
-afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose())); });
+afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.close())); });
 
 describe("resource index storage", () => {
   it("publishes only complete current builds and switches active generations atomically", async () => {
     const ctx = new Context();
     contexts.push(ctx);
-    await ctx.plugin(StorageService, { path: ":memory:" });
+    ctx.storage = new StorageService(ctx, { path: ":memory:" });
     ctx.storage.atomic(tx => tx.putResourceContent(content(1)));
     const first = build("first", 1, 1);
     ctx.storage.atomic(tx => {
@@ -33,7 +33,7 @@ describe("resource index storage", () => {
   it("rejects parallel building rows and rolls back a mismatched batch without partial writes", async () => {
     const ctx = new Context();
     contexts.push(ctx);
-    await ctx.plugin(StorageService, { path: ":memory:" });
+    ctx.storage = new StorageService(ctx, { path: ":memory:" });
     const first = build("first", 1, 2);
     ctx.storage.atomic(tx => {
       tx.insertChunkSet("set", first, [chunk(0), chunk(1)]);

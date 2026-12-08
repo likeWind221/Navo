@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import type { SessionId } from "../../src/brand/index.js";
 import { estimateMessage, estimateRequest } from "../../src/context/meter.js";

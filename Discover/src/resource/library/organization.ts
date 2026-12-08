@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 import type { ProjectId, ResourceId } from "../../brand/index.js";
 import type { StorageTransaction } from "../../storage/index.js";
 import { ResourceError } from "../errors.js";

@@ -1,5 +1,5 @@
 import { defineToolPlugin } from "../../registration.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { JsonObject } from "../../../llm/types.js";
 import { clip } from "../../../project/review/checklist.js";
@@ -109,8 +109,5 @@ function collectCalls(events: readonly SessionEvent[], turnId: string): LoggedCa
   return calls;
 }
 
-export const ReadNodeTurnTool = defineToolPlugin(
-  "project.read-node-turn-tool",
-  ["projects", "nodes", "sessions", "reviews"],
-  createReadNodeTurnTool,
+export const ReadNodeTurnTool = defineToolPlugin(createReadNodeTurnTool,
 );

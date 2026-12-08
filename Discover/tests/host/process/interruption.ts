@@ -13,7 +13,7 @@ export interface HostProcessHarness {
   readonly capture: (stream: NodeJS.ReadableStream) => { readonly value: string };
   readonly collect: <T>(stream: AsyncIterable<T>) => Promise<T[]>;
   readonly withRealHost: <T>(env: Readonly<Record<string, string>>, use: (client: ProcessHttpClient) => Promise<T>,
-    entry?: "src/host/main.ts" | "scripts/host/mock.ts", onPhase?: (phase: HostProcessPhase) => void) => Promise<T>;
+    entry?: "src/main.ts" | "scripts/host/mock.ts", onPhase?: (phase: HostProcessPhase) => void) => Promise<T>;
 }
 
 export interface AssetCrashOptions {
@@ -72,7 +72,7 @@ export function registerAssetCrashTests(
             }
             if (firstSnapshot === undefined) firstSnapshot = snapshot;
             else expect(snapshot).toEqual(firstSnapshot);
-          }, "src/host/main.ts", phase => mark(`restart${restart}.${phase}`));
+          }, "src/main.ts", phase => mark(`restart${restart}.${phase}`));
         }
 
         const retry = harness.startHost("tests/host/process/child.ts", {}, [JSON.stringify({ ...request, mode: "retry" })]);

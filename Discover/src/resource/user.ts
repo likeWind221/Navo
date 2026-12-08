@@ -1,6 +1,6 @@
 import { lstat, readdir } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
-import { Service, type Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import type { ProjectId, ResourceId } from "../brand/index.js";
 import type { ResourceContentRecord } from "../storage/resource/content.js";
 import type { DeleteResourceInput, ReplaceResourceInput, UpdateResourceInput } from "./model.js";
@@ -35,11 +35,8 @@ const MAX_FILES = 256;
 const MAX_DIRECTORIES = 1024;
 const MAX_TOTAL_BYTES = 1024 * 1024 * 1024;
 
-export class UserResourceService extends Service {
-  static inject = ["projects", "resources", "content"];
-
-  constructor(ctx: Context) {
-    super(ctx, "userResources");
+export class UserResourceService {
+  constructor(private readonly ctx: Context) {
   }
 
   update(input: Omit<UpdateResourceInput, "actor">) {
@@ -251,7 +248,7 @@ function failureMessage(code: string): string {
   return "File could not be saved.";
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     userResources: UserResourceService;
   }

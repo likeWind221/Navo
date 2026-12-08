@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createToolCallId } from "../../src/brand/index.js";
-import { TEST_TOOL_NAMES } from "../../src/tools/testing.js";
+import { TEST_TOOL_NAMES } from "../helpers/testtools.js";
 import {
   assertClosed,
   createRuntime,
@@ -137,7 +137,7 @@ describe("AgentRuntime resilience", () => {
       ...turnInput("backoff"),
       signal: controller.signal,
     });
-    await flushUntil(() => vi.getTimerCount() > 0);
+    await flushUntil(() => kit.adapter.requests.length === 1);
     controller.abort("stop retrying");
     await expect(pending).resolves.toMatchObject({ status: "cancelled", steps: 1 });
     expect(kit.adapter.requests).toHaveLength(1);
@@ -283,8 +283,8 @@ describe("AgentRuntime resilience", () => {
 });
 
 async function flushUntil(condition: () => boolean): Promise<void> {
-  for (let index = 0; index < 20 && !condition(); index += 1) {
-    await Promise.resolve();
+  for (let index = 0; index < 100 && !condition(); index += 1) {
+    await vi.advanceTimersByTimeAsync(1);
   }
   if (!condition()) throw new Error("Expected asynchronous boundary was not reached.");
 }

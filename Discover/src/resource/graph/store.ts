@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 import { createProjectId, createResourceId } from "../../brand/index.js";
 import type { GraphBuildRecord } from "../../storage/resource/graph.js";
 import type { ResourceIndexBuildRecord } from "../../storage/resource/indexing.js";

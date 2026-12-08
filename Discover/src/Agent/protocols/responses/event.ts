@@ -1,5 +1,5 @@
-import { LLMProviderError } from "../../errors.js";
-import type { JsonObject } from "../../types.js";
+import { LLMProviderError } from "../../../llm/errors.js";
+import type { JsonObject } from "../../../llm/types.js";
 
 export function parseEvent(payload: string): JsonObject {
   try {

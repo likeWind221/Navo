@@ -18,7 +18,7 @@
 ## 当前目录分工
 
 ```text
-Discover/src/          Agent 内核、领域服务、SQLite 与独立 HTTP Host
+Discover/src/          Fastify Host、Mastra Agent、领域服务和 SQLite
 Discover/shared/       公开启动契约、HTTP 数据契约、验证与共用客户端
 Discover/scripts/      本机 Web Host CLI、后端运行与 CI 脚本
 Discover/tests/        后端单测、HTTP 契约与进程回归
@@ -33,13 +33,14 @@ docs/                 产品、设计、待办和主题笔记
 
 ## 现存 Host 与 Research Workspace 后端入口
 
-后端模块从目录根部的 `index.ts` 开始读，里面是该模块的主要服务或编排实现。进程从 [Host](../Discover/src/host/main.ts) 启动，服务在 [应用装配](../Discover/src/app.ts) 中注册。根目录的 `pnpm dev`、`pnpm host` 和 `pnpm host:http` 启动同一个独立 HTTP Host。
+根目录的 `pnpm dev`、`pnpm host` 和 `pnpm host:http` 进入 [main.ts](../Discover/src/main.ts)。该入口取得当前 OS 用户的 Host 锁，读取启动配置，创建领域服务，然后调用 [server.ts](../Discover/src/server.ts) 装配 Fastify。Web 与 Electron 的 [本机 Host CLI](../Discover/scripts/web/main.ts) 复用同一进程入口和 Fastify 工厂。
 
 | 想找什么 | 从这里读 |
 | --- | --- |
-| 一次模型与工具循环 | [Agent Runtime](../Discover/src/agent/index.ts) · [模型请求](../Discover/src/agent/request.ts) · [LLM 服务](../Discover/src/llm/index.ts) · [工具服务](../Discover/src/tools/index.ts) |
-| 内置工具如何注册和卸载 | [共用注册函数](../Discover/src/tools/registration.ts) · [路线图工具清单](../Discover/src/tools/builtins/roadmap/plugin.ts) · [资料工具清单](../Discover/src/tools/builtins/resource/plugin.ts) |
-| 模型如何发送请求和读取流 | [Chat Completions 请求](../Discover/src/llm/protocols/completions/request.ts) · [流解析](../Discover/src/llm/protocols/completions/stream.ts) · [DeepSeek](../Discover/src/llm/adapters/deepseek.ts) · [Qwen](../Discover/src/llm/adapters/qwen.ts) · [OpenAI Responses](../Discover/src/llm/adapters/openai.ts) |
+| Fastify 健康检查和关闭 | [路由、监听及预关闭](../Discover/src/server.ts) · [领域服务装配](../Discover/src/app.ts) · [逆序清理](../Discover/src/lifecycle.ts) · [进程回归](../Discover/tests/host/process.spec.ts) |
+| 一次模型与工具循环 | [回合与会话队列](../Discover/src/Agent/index.ts) · [Mastra 定义与工具接线](../Discover/src/Agent/mastra.ts) · [模型请求](../Discover/src/Agent/request.ts) · [结果持久化](../Discover/src/Agent/response.ts) · [公开事件](../Discover/src/Agent/output.ts) |
+| 内置工具如何注册和卸载 | [工具校验与执行](../Discover/src/tools/index.ts) · [共用注册函数](../Discover/src/tools/registration.ts) · [路线图工具清单](../Discover/src/tools/builtins/roadmap/plugin.ts) · [资料工具清单](../Discover/src/tools/builtins/resource/plugin.ts) |
+| 模型如何选择、发送请求和读取流 | [配置](../Discover/src/host/config.ts) · [供应商装配](../Discover/src/Agent/providers.ts) · [Chat Completions 请求](../Discover/src/Agent/protocols/completions/request.ts) · [流解析](../Discover/src/Agent/protocols/completions/stream.ts) · [DeepSeek](../Discover/src/Agent/adapters/deepseek.ts) · [Qwen](../Discover/src/Agent/adapters/qwen.ts) · [OpenAI Responses](../Discover/src/Agent/adapters/openai.ts) |
 | 项目 Main、Node、审查和自动推进 | [项目运行](../Discover/src/project/index.ts) · [节点状态](../Discover/src/node/index.ts) · [审查](../Discover/src/project/review.ts) · [自动运行](../Discover/src/project/autorun.ts) |
 | 领域状态和数据库 | [路线图](../Discover/src/roadmap/index.ts) · [会话](../Discover/src/session/index.ts) · [项目记录](../Discover/src/project/store.ts) · [项目工作区](../Discover/src/workspace/index.ts) · [SQLite](../Discover/src/storage/index.ts) |
 | 共享标识、节点消息和上下文 | [领域 ID](../Discover/src/brand/index.ts) · [邮箱](../Discover/src/mailbox/index.ts) · [回合上下文](../Discover/src/context/index.ts) |
@@ -53,7 +54,7 @@ docs/                 产品、设计、待办和主题笔记
 
 | 想找什么 | 从这里读 |
 | --- | --- |
-| HTTP 请求与事件 | [客户端](../Discover/shared/http/client.ts) · [Host 入口](../Discover/src/host/http/server.ts) · [SSE 响应](../Discover/src/host/http/transport.ts) |
+| HTTP 请求与事件 | [客户端](../Discover/shared/http/client.ts) · [Host 入口](../Discover/src/server.ts) · [SSE 响应](../Discover/src/host/http/transport.ts) |
 | 节点执行、进度和取消 | [运行路由](../Discover/src/host/http/project/run.ts) · [运行服务](../Discover/src/project/runs.ts) · [运行存储](../Discover/src/storage/project/runs.ts) · [前端跟随与恢复](../Frontend/src/api/project.ts) |
 | Web／Electron 共用工作区 | [React 装配](../Frontend/src/App.tsx) · [Web 启动](../Discover/scripts/web/main.ts) · [Electron 窗口](../Frontend/electron/main.ts) · [工作区客户端](../Frontend/src/api/workspace.ts) |
 | 两端如何选本机文件和目录 | [共用路径弹窗](../Frontend/src/workspace/Paths.tsx) · [资料客户端](../Frontend/src/api/resource.ts) · [Host 资料路由](../Discover/src/host/http/resource/routes.ts) · [工作区客户端测试](../Frontend/src/api/workspace.spec.ts) |

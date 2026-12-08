@@ -1,5 +1,4 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { CommandAnchor, CommandEvent } from "../../shared/content.js";
 import { DISPLAY_SUMMARY_MAX_CHARS } from "../../shared/content.js";
@@ -11,19 +10,16 @@ import type {
   CommandInput,
 } from "./types.js";
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     commands: CommandService;
   }
 }
 
-export class CommandService extends Service {
-  static inject = ["agentRuntime"];
-
+export class CommandService {
   private readonly definitions = new Map<string, CommandDefinition>();
 
-  constructor(ctx: Context) {
-    super(ctx, "commands");
+  constructor(private readonly ctx: Context) {
     this.register({
       name: "hello",
       mode: "sidecar",

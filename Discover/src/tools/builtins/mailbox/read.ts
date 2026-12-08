@@ -1,5 +1,5 @@
 import { defineToolPlugin } from "../../registration.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { JsonObject } from "../../../llm/types.js";
 import {
@@ -82,8 +82,5 @@ export function createReadMailboxTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const ReadMailboxTool = defineToolPlugin(
-  "mailbox.read-tool",
-  ["projects", "nodes", "mailbox"],
-  createReadMailboxTool,
+export const ReadMailboxTool = defineToolPlugin(createReadMailboxTool,
 );

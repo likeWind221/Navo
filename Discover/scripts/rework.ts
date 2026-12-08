@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../src/lifecycle.js";
 import { createApp } from "../src/app.js";
 import type { NodeId, ProjectId, SessionId, TurnId } from "../src/brand/index.js";
 import { projectNode } from "../src/node/projector.js";
@@ -70,7 +70,7 @@ async function main() {
     const restart = async (label: string) => {
       const sessions = [...new Set(turns.map(turn => turn.sessionId))];
       const before = await durable(app, projectId, sessions);
-      await app.fiber.dispose();
+      await app.close();
       app = await open();
       assert.deepEqual(await durable(app, projectId, sessions), before, `${label} changed durable state`);
       await writeEvidence(evidenceDir, `${String(++sequence).padStart(2, "0")}-${label}`, { state: projectState(app, projectId) });
@@ -155,7 +155,7 @@ async function main() {
     });
     throw error;
   } finally {
-    await app.fiber.dispose();
+    await app.close();
     await rm(root, { recursive: true, force: true });
     await rm(data, { recursive: true, force: true });
   }

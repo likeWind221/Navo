@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import { StorageService } from "../../src/storage/index.js";
 
@@ -19,7 +19,7 @@ export const DROP_CHUNK_STORAGE = `
 export const MEMORY_STORAGE = { path: ":memory:" } as const;
 
 export async function memoryStorage(ctx: Context): Promise<void> {
-  await ctx.plugin(StorageService, MEMORY_STORAGE);
+  ctx.storage = new StorageService(ctx, MEMORY_STORAGE);
 }
 
 export async function temporaryDatabase(roots: string[], prefix: string): Promise<string> {

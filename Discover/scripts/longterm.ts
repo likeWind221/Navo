@@ -135,7 +135,7 @@ async function main() {
     });
     throw error;
   } finally {
-    await app.fiber.dispose();
+    await app.close();
     await rm(root, { recursive: true, force: true });
   }
 }

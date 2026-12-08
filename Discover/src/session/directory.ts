@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import { createSessionId } from "../brand/index.js";
 import type { SessionId } from "../brand/index.js";
@@ -60,29 +59,26 @@ export interface OrdinarySessionListResult {
   readonly nextCursor: OrdinarySessionCursor | null;
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     sessionDirectory: OrdinarySessionDirectory;
   }
 }
 
-export class OrdinarySessionDirectory extends Service {
-  static inject = ["storage", "projects", "nodes", "sessions"];
-
+export class OrdinarySessionDirectory {
   private readonly entries = new Map<SessionId, OrdinarySessionRecord>();
   private readonly active = new Map<SessionId, number>();
   private unavailable = false;
 
-  constructor(ctx: Context) {
-    super(ctx, "sessionDirectory");
+  constructor(private readonly ctx: Context) {
     this.migrate(ctx);
     for (const record of ctx.storage.atomic(tx => tx.listOrdinarySessions())) {
       this.entries.set(createSessionId(record.sessionId), record);
     }
-    this.ctx.effect(() => () => {
+    this.ctx.own(() => {
       this.unavailable = true;
       this.active.clear();
-    }, "sessionDirectory.lifecycle");
+    });
   }
 
   create(title?: string): OrdinarySessionSnapshot {

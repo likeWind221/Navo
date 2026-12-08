@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { JsonObject } from "../../../llm/types.js";
 import type { ToolDefinition } from "../../types.js";

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { createApp } from "../../../src/app.js";
 import type { GraphConfig } from "../../../src/resource/graph/extraction.js";
 import type { GenerateRequest, ModelEvent } from "../../../src/llm/types.js";
@@ -67,8 +67,8 @@ export async function publish(ctx: Context, projectId: ProjectId, workspace: str
 }
 
 export async function settle(ctx: Context) { await ctx.content.idle(); await ctx.resourceIndex.idle(); await ctx.resourceGraph.idle(); }
-export async function close(ctx: Context) { contexts.splice(contexts.indexOf(ctx), 1); await ctx.fiber.dispose(); }
+export async function close(ctx: Context) { contexts.splice(contexts.indexOf(ctx), 1); await ctx.close(); }
 export async function cleanup() {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 }

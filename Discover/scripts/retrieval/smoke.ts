@@ -86,7 +86,7 @@ try {
   assert(visible.every(hit => hit.resourceId !== resources[2]!.id && !JSON.stringify(hit).includes("七百万元")));
   const callsBeforeRestart = calls.length;
   const buildIds = builds.map(build => build.build_id).sort();
-  await ctx.fiber.dispose();
+  await ctx.close();
   ctx = await createApp(config);
   await settle();
   assert.equal(calls.length, callsBeforeRestart);
@@ -99,7 +99,7 @@ try {
   failure = error;
   throw error;
 } finally {
-  await ctx.fiber.dispose();
+  await ctx.close();
   const report = { passed: failure === undefined, error: failure instanceof Error ? failure.message : String(failure ?? ""),
     root, provider: provider.id, model: provider.model, dimension: provider.dimension, calls, checks,
     milliseconds: performance.now() - started, boundary: "No generation model or extracted graph; hybrid has vector evidence only." };

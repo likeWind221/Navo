@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
-import type { RunTurnInput, SessionAgentContext, TurnModelConfig, TurnResult } from "../agent/types.js";
+import type { RunTurnInput, SessionAgentContext, TurnModelConfig, TurnResult } from "../Agent/types.js";
 import { createMessageId } from "../brand/index.js";
 import type { NodeId, ProjectId, SessionId } from "../brand/index.js";
 import { createProjectTurnContext } from "./session/context.js";
@@ -32,22 +31,29 @@ export interface MainSessionTurnResult {
   readonly turn: TurnResult;
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     mainSessions: MainSessionService;
   }
 }
 
-export class MainSessionService extends Service {
-  static inject = ["projects", "nodes", "resources", "agentRuntime", "sessions"];
-
+export class MainSessionService {
   private readonly model: TurnModelConfig;
   private readonly allowFileTools: boolean;
+  private readonly lifetime = new AbortController();
 
-  constructor(ctx: Context, config: MainSessionServiceConfig) {
-    super(ctx, "mainSessions");
+  constructor(private readonly ctx: Context, config: MainSessionServiceConfig) {
     this.model = snapshotModel(config?.model);
     this.allowFileTools = config?.allowFileTools === true;
+    ctx.own(() => this.stop());
+  }
+
+  get available(): boolean {
+    return !this.lifetime.signal.aborted;
+  }
+
+  stop(): void {
+    this.lifetime.abort();
   }
 
   async sendMessage(input: MainSessionMessageInput): Promise<MainSessionTurnResult> {
@@ -71,7 +77,7 @@ export class MainSessionService extends Service {
       systemPrompt: profile.systemPrompt,
       buildTurnContext: () => context.build(),
       toolNames: profile.toolNames,
-      ...(input.signal === undefined ? {} : { signal: input.signal }),
+      signal: input.signal === undefined ? this.lifetime.signal : AbortSignal.any([this.lifetime.signal, input.signal]),
       ...(input.requestId === undefined ? {} : { requestId: input.requestId }),
       ...(input.onEvent === undefined ? {} : { onEvent: input.onEvent }),
     });

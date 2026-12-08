@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { createToolCallId } from "../../../brand/index.js";
-import { LLMProviderError } from "../../errors.js";
+import { LLMProviderError } from "../../../llm/errors.js";
 import { readSseData } from "../sse.js";
-import type { ContentBlockType, FinishReason, ModelEvent, TokenUsage } from "../../types.js";
+import type { ContentBlockType, FinishReason, ModelEvent, TokenUsage } from "../../../llm/types.js";
 
 export interface ChatCompletionsStreamOptions {
   readonly errorLabel: string;

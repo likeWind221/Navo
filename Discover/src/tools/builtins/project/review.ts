@@ -1,5 +1,5 @@
 import { defineToolPlugin } from "../../registration.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
 import { NodeError } from "../../../node/errors.js";
@@ -82,8 +82,5 @@ export function createSubmitReviewTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const SubmitReviewTool = defineToolPlugin(
-  "project.submit-review-tool",
-  ["projects", "nodes", "reviews"],
-  createSubmitReviewTool,
+export const SubmitReviewTool = defineToolPlugin(createSubmitReviewTool,
 );

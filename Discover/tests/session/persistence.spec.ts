@@ -1,10 +1,10 @@
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
 import { createMessageId, createNodeId, createSessionId, createStepId, createToolCallId, createTurnId } from "../../src/brand/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import type { ReplayEnvelope } from "../../src/llm/types.js";
 import { modelResponse } from "../helpers/runtime.js";
 import { rawSql, removeRoots, storedRows, temporaryDatabase } from "../helpers/storage.js";
@@ -17,7 +17,7 @@ const search = () => modelResponse([{
 }], "tool-calls");
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await removeRoots(roots);
 });
 
@@ -42,7 +42,7 @@ async function open(path: string, entries: ConstructorParameters<typeof MockLLMA
 
 async function close(ctx: Context) {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 function storedHistory(path: string, projectId: string) {

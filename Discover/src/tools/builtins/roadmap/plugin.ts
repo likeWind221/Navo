@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import { defineToolPlugin } from "../../registration.js";
 import { createRoadmapMutationTool } from "./modify.js";
@@ -10,15 +10,12 @@ import { CreateRoadmapTool } from "./create-roadmap.js";
 
 const MODIFY_TOOLS = [addNodeTool, editNodeTool, removeNodeTool, setDependencyTool, reorderNodesTool];
 
-const mutationTools = MODIFY_TOOLS.map(spec => defineToolPlugin(
-  `roadmap.${spec.name}-tool`,
-  ["projects", "nodes", "roadmaps"],
-  ctx => createRoadmapMutationTool(ctx, spec),
+const mutationTools = MODIFY_TOOLS.map(spec => defineToolPlugin(ctx => createRoadmapMutationTool(ctx, spec),
 ));
 
-export async function RoadmapToolsPlugin(ctx: Context): Promise<void> {
-  await ctx.plugin(ReadRoadmapTool);
-  await ctx.plugin(ReadNodeTool);
-  await ctx.plugin(CreateRoadmapTool);
-  for (const tool of mutationTools) await ctx.plugin(tool);
+export function RoadmapToolsPlugin(ctx: Context): void {
+  ReadRoadmapTool(ctx);
+  ReadNodeTool(ctx);
+  CreateRoadmapTool(ctx);
+  for (const tool of mutationTools) tool(ctx);
 }

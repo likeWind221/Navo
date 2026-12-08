@@ -1,10 +1,10 @@
-import { Context } from "cordis";
+import { Context } from "../src/lifecycle.js";
 
 import {
   createMessageId,
   createSessionId,
 } from "../src/brand/index.js";
-import { AgentRuntime } from "../src/agent/index.js";
+import { AgentRuntime } from "../src/Agent/index.js";
 import { LLMService } from "../src/llm/index.js";
 import { SessionStore } from "../src/session/index.js";
 import { ToolService } from "../src/tools/index.js";
@@ -14,10 +14,10 @@ async function main(): Promise<void> {
   const config = resolveAcceptanceHostConfig();
   const ctx = new Context();
   try {
-    await ctx.plugin(SessionStore);
-    await ctx.plugin(LLMService);
-    await ctx.plugin(ToolService);
-    await ctx.plugin(AgentRuntime);
+    ctx.sessions = new SessionStore(ctx);
+    ctx.llm = new LLMService();
+    ctx.tools = new ToolService(ctx);
+    ctx.agentRuntime = new AgentRuntime(ctx);
     ctx.llm.registerAdapter(config.provider, createAcceptanceAdapter(config));
     ctx.tools.register({
       name: "echo_for_real_test",
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
     }
     process.stdout.write("Real two-Step AgentRuntime Turn passed.\n");
   } finally {
-    await ctx.fiber.dispose();
+    await ctx.close();
   }
 }
 

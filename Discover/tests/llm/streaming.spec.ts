@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ModelEvent } from "../../src/llm/types.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import type { LLMAdapter } from "../../src/llm/adapter.js";
 import {
   collect,

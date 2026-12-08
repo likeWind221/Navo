@@ -1,5 +1,5 @@
 import { createToolCallId } from "../../src/brand/index.js";
-import type { MockLLMEntry } from "../../src/llm/adapters/mock.js";
+import type { MockLLMEntry } from "../../src/Agent/adapters/mock.js";
 import type { ContentBlock, GenerateRequest, Message, ModelEvent } from "../../src/llm/types.js";
 
 export interface DemoScript {

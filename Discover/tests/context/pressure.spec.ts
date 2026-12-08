@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { describe, expect, it } from "vitest";
 
 import { createMessageId, createSessionId } from "../../src/brand/index.js";

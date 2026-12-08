@@ -1,30 +1,29 @@
 import { httpFailure, normalizeApiKey, normalizeBaseUrl } from "../protocols/completions/http.js";
-import { LLMProviderError } from "../errors.js";
-import type { LLMAdapter } from "../adapter.js";
+import { LLMProviderError } from "../../llm/errors.js";
+import type { LLMAdapter } from "../../llm/adapter.js";
 import { serializeChatCompletionsRequest } from "../protocols/completions/request.js";
 import { translateChatCompletionsSse } from "../protocols/completions/stream.js";
-import type { GenerateRequest, ModelEvent } from "../types.js";
+import type { GenerateRequest, ModelEvent } from "../../llm/types.js";
 
-export interface DeepSeekAdapterConfig {
+export interface QwenChatAdapterConfig {
   readonly baseUrl: string;
   readonly apiKey?: string;
+  /** Qwen chat-template control; defaults to false for visible-answer reliability. */
   readonly enableThinking?: boolean;
-  readonly reasoningEffort?: "low" | "high" | "max";
   readonly fetch?: typeof fetch;
 }
 
-export class DeepSeekAdapter implements LLMAdapter {
+/** OpenAI-compatible Chat Completions SSE adapter used by Qwen/vLLM hosts. */
+export class QwenChatCompletionsAdapter implements LLMAdapter {
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly enableThinking: boolean;
-  private readonly reasoningEffort: "low" | "high" | "max";
   private readonly fetchImpl: typeof fetch;
 
-  constructor(config: DeepSeekAdapterConfig) {
-    this.baseUrl = normalizeBaseUrl(config.baseUrl, "DeepSeek");
-    this.apiKey = normalizeApiKey(config.apiKey, "DeepSeek");
-    this.enableThinking = config.enableThinking ?? true;
-    this.reasoningEffort = config.reasoningEffort ?? "high";
+  constructor(config: QwenChatAdapterConfig) {
+    this.baseUrl = normalizeBaseUrl(config.baseUrl, "Qwen");
+    this.apiKey = normalizeApiKey(config.apiKey, "Qwen");
+    this.enableThinking = config.enableThinking ?? false;
     this.fetchImpl = config.fetch ?? fetch;
   }
 
@@ -41,8 +40,7 @@ export class DeepSeekAdapter implements LLMAdapter {
         },
         body: JSON.stringify({
           ...serializeChatCompletionsRequest(request, { reasoningField: "reasoning_content" }),
-          thinking: { type: this.enableThinking ? "enabled" : "disabled" },
-          ...(this.enableThinking ? { reasoning_effort: this.reasoningEffort } : {}),
+          chat_template_kwargs: { enable_thinking: this.enableThinking },
         }),
         ...(request.signal === undefined ? {} : { signal: request.signal }),
       });
@@ -50,18 +48,18 @@ export class DeepSeekAdapter implements LLMAdapter {
       if (request.signal?.aborted) throw cause;
       throw new LLMProviderError(
         "TRANSPORT",
-        "DeepSeek API request could not be reached.",
+        "Qwen API request could not be reached.",
         { cause },
       );
     }
-    if (!response.ok) throw await httpFailure(response, "DeepSeek");
+    if (!response.ok) throw await httpFailure(response, "Qwen");
     if (response.body === null) {
-      throw new LLMProviderError("EMPTY_RESPONSE", "DeepSeek API returned no response body.");
+      throw new LLMProviderError("EMPTY_RESPONSE", "Qwen API returned no response body.");
     }
     yield* translateChatCompletionsSse(response.body, {
-      errorLabel: "DeepSeek",
-      reasoningField: "reasoning_content",
-      generatedToolCallIdPrefix: "deepseek-generated",
+      errorLabel: "Qwen",
+      reasoningField: "reasoning",
+      generatedToolCallIdPrefix: "qwen-generated",
     });
   }
 }

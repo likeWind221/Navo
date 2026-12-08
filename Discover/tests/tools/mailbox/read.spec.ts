@@ -11,7 +11,7 @@ import { MEMORY_STORAGE } from "../../helpers/storage.js";
 const apps: Awaited<ReturnType<typeof createApp>>[] = [];
 
 afterEach(async () => {
-  await Promise.all(apps.splice(0).map(app => app.fiber.dispose()));
+  await Promise.all(apps.splice(0).map(app => app.close()));
 });
 
 describe("Main mailbox read capability", () => {

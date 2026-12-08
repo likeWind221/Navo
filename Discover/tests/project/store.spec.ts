@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { createMessageId, createProjectId } from "../../src/brand/index.js";
@@ -17,7 +17,7 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
@@ -29,8 +29,8 @@ async function domain(path?: string): Promise<Context> {
   const ctx = new Context();
   contexts.push(ctx);
   if (path === undefined) await memoryStorage(ctx);
-  else await ctx.plugin(StorageService, { path });
-  await ctx.plugin(ProjectStore);
+  else ctx.storage = new StorageService(ctx, { path });
+  ctx.projects = new ProjectStore(ctx);
   return ctx;
 }
 
@@ -42,7 +42,7 @@ async function databasePath(): Promise<string> {
 
 async function close(ctx: Context): Promise<void> {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 function raw(path: string, statement: string): void {

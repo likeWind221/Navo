@@ -5,8 +5,8 @@ import { promisify } from "node:util";
 
 import { expect, it } from "vitest";
 
-import { checkPermissions } from "../../../src/llm/auth/chatgpt/permissions.js";
-import { ChatGPTStore } from "../../../src/llm/auth/chatgpt/store.js";
+import { checkPermissions } from "../../../src/Agent/auth/chatgpt/permissions.js";
+import { ChatGPTStore } from "../../../src/Agent/auth/chatgpt/store.js";
 import { authFixture } from "./fixture.js";
 
 const execute = promisify(execFile);

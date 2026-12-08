@@ -1,15 +1,15 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 
 import { createMessageId, createSessionId } from "../../src/brand/index.js";
-import { AgentRuntime } from "../../src/agent/index.js";
-import type { RunTurnInput } from "../../src/agent/types.js";
+import { AgentRuntime } from "../../src/Agent/index.js";
+import type { RunTurnInput } from "../../src/Agent/types.js";
 import { CommandService } from "../../src/command/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import type { ContentBlock, ModelEvent } from "../../src/llm/types.js";
 import { LLMService } from "../../src/llm/index.js";
 import { SessionStore } from "../../src/session/index.js";
 import { ToolService } from "../../src/tools/index.js";
-import { TestTools } from "../../src/tools/testing.js";
+import { TestTools } from "./testtools.js";
 
 const contexts = new Set<Context>();
 
@@ -23,19 +23,19 @@ export async function createRuntime(
 ): Promise<RuntimeTestkit> {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(SessionStore);
-  await ctx.plugin(LLMService);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(TestTools);
-  await ctx.plugin(AgentRuntime);
-  await ctx.plugin(CommandService);
+  ctx.sessions = new SessionStore(ctx);
+  ctx.llm = new LLMService();
+  ctx.tools = new ToolService(ctx);
+  ctx.own(TestTools(ctx));
+  ctx.agentRuntime = new AgentRuntime(ctx);
+  ctx.commands = new CommandService(ctx);
   const adapter = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", adapter);
   return { ctx, adapter };
 }
 
 export async function disposeRuntimes(): Promise<void> {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 }
 

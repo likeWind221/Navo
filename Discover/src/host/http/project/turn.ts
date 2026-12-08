@@ -1,8 +1,8 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { AgentTurnV2Event } from "../../../../shared/http/content.js";
 import type { ProjectTurnInput, ProjectTurnTarget } from "../../../../shared/http/project.js";
-import type { TurnEvent } from "../../../agent/types.js";
+import type { TurnEvent } from "../../../Agent/types.js";
 import { createNodeId, createProjectId } from "../../../brand/index.js";
 import { StreamEventQueue } from "../queue.js";
 import { toProjectFailure } from "./failure.js";

@@ -8,8 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { authFixture } from "./fixture.js";
 
-vi.mock("../../../src/llm/auth/chatgpt/permissions.js", async original => {
-  const actual = await original<typeof import("../../../src/llm/auth/chatgpt/permissions.js")>();
+vi.mock("../../../src/Agent/auth/chatgpt/permissions.js", async original => {
+  const actual = await original<typeof import("../../../src/Agent/auth/chatgpt/permissions.js")>();
   return { ...actual, checkPermissions: vi.fn(async () => undefined) };
 });
 
@@ -104,7 +104,7 @@ describe("ChatGPT credential sessions", () => {
     try {
       await fixture.make().login();
       await fixture.expire();
-      const entry = pathToFileURL(join(process.cwd(), "src/llm/auth/chatgpt.ts")).href;
+      const entry = pathToFileURL(join(process.cwd(), "src/Agent/auth/chatgpt.ts")).href;
       const script = `import { ChatGPTAuth } from ${JSON.stringify(entry)};
         const auth = new ChatGPTAuth({home: process.env.NAVO_TEST_AUTH_HOME, openBrowser: async () => {},
           fetch: async () => { console.log('REFRESH'); await new Promise(r => setTimeout(r, 300));

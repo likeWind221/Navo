@@ -15,7 +15,7 @@ it("preserves committed success when cleanup fails, then retries it at startup",
     expectedRevision: 1, sourceRef: input.sourceRef, operationId: "replace" });
   expect(operation(ctx, "replace")).toMatchObject({ business_result: "succeeded", execution_state: "cleanup_pending", error_code: "injected file busy" });
   expect(await readFile(join(workspace.assetsRoot, next.id, next.entryRef), "utf8")).toBe("generation one");
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restored = await open(path);
   expect(operation(restored, "replace")).toMatchObject({ business_result: "succeeded", execution_state: "completed" });
   expect(restored.resources.get(input.projectId, next.id)).toEqual(next);
@@ -30,7 +30,7 @@ it("does not report committed creation or deletion as failed when the cleanup pr
   await ctx.resources.delete({ projectId: input.projectId, resourceId: resource.id, actor: input.owner, expectedRevision: 1, operationId: "delete" });
   expect(operation(ctx, "delete")).toMatchObject({ business_result: "succeeded", execution_state: "committed" });
   rawSql(path, "DROP TRIGGER fail_cleanup");
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restored = await open(path);
   expect(operation(restored, "delete").execution_state).toBe("completed");
   expect(restored.resources.get(input.projectId, resource.id)).toBeUndefined();
@@ -40,7 +40,7 @@ it.each(["staging", "prepared"] as const)("compensates an uncommitted %s target 
   const { ctx, input, path, workspace } = await fixture();
   const first = await ctx.resources.publish({ ...input, operationId: "interrupted" });
   ctx.storage.atomic(tx => tx.updateFileOperation({ ...operation(ctx, "interrupted"), execution_state, business_result: "pending" }));
-  await ctx.fiber.dispose();
+  await ctx.close();
   rawSql(path, "DELETE FROM events WHERE domain = 'resource'");
   const restored = await open(path);
   expect(restored.resources.listByProject(input.projectId)).toEqual([]);
@@ -57,13 +57,13 @@ it("cleans an empty version directory left before its ownership marker and allow
   await ctx.resources.replace({ projectId: input.projectId, resourceId: first.id, actor: input.owner, expectedRevision: 1,
     sourceRef: input.sourceRef, operationId: "interrupted" });
   lease.release();
+  await ctx.close();
   await rm(join(workspace.assetsRoot, first.id, "versions", "2"), { recursive: true });
   await mkdir(join(workspace.assetsRoot, first.id, "versions", "2"));
-  ctx.storage.atomic(tx => tx.updateFileOperation({ ...operation(ctx, "interrupted"), execution_state: "staging", business_result: "pending", cleanup_targets_json: "[]" }));
-  await ctx.fiber.dispose();
-  rawSql(path, "DELETE FROM events WHERE domain = 'resource' AND seq = 2");
+  rawSql(path, "BEGIN; UPDATE resource_file_operations SET execution_state = 'staging', business_result = 'pending', cleanup_targets_json = '[]' WHERE operation_id = 'interrupted'; DELETE FROM events WHERE domain = 'resource' AND seq = 2; COMMIT;");
   const restored = await open(path);
-  expect(operation(restored, "interrupted").execution_state).toBe("failed");
+  const recovery = operation(restored, "interrupted");
+  expect(recovery.execution_state, recovery.error_code ?? "Resource cleanup").toBe("failed");
   await expect(stat(join(workspace.assetsRoot, first.id, "versions", "2"))).rejects.toMatchObject({ code: "ENOENT" });
   expect((await restored.resources.replace({ projectId: input.projectId, resourceId: first.id, actor: input.owner,
     expectedRevision: 1, sourceRef: input.sourceRef })).assetGeneration).toBe(2);
@@ -88,7 +88,7 @@ it("reports a missing committed current asset and preserves the recovery evidenc
   ctx.storage.atomic(tx => tx.updateFileOperation({ ...operation(ctx, "missing"), execution_state: "committed" }));
   const { rm } = await import("node:fs/promises");
   await rm(join(workspace.assetsRoot, first.id, first.entryRef));
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restored = await open(path);
   expect(operation(restored, "missing")).toMatchObject({ business_result: "succeeded", execution_state: "cleanup_pending", error_code: expect.stringContaining("ENOENT") });
   await expect(restored.resources.withEntry(input.projectId, first.id, input.owner, async () => "unreachable")).rejects.toMatchObject({ code: "resource-content-unavailable" });
@@ -97,7 +97,7 @@ it("reports a missing committed current asset and preserves the recovery evidenc
 it("refuses old Resource histories explicitly without changing ordinary Project data or user files", async () => {
   const { ctx, input, path, root } = await fixture();
   await ctx.resources.publish(input);
-  await ctx.fiber.dispose();
+  await ctx.close();
   rawSql(path, "UPDATE events SET payload = json_set(payload, '$.version', 3) WHERE domain = 'resource'");
   await expect(open(path)).rejects.toThrow("Legacy Resource history");
   expect(await readFile(join(root, input.sourceRef), "utf8")).toBe("generation one");

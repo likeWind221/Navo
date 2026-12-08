@@ -1,10 +1,10 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { afterEach } from "vitest";
 import { createApp } from "../../../src/app.js";
-import { MockLLMAdapter, type MockLLMEntry } from "../../../src/llm/adapters/mock.js";
+import { MockLLMAdapter, type MockLLMEntry } from "../../../src/Agent/adapters/mock.js";
 import type { GenerateRequest } from "../../../src/llm/types.js";
 import type { EmbeddingProvider } from "../../../src/embedding/types.js";
 import { adapter, settle } from "../../resource/graph/fixture.js";
@@ -55,9 +55,9 @@ export async function world() {
     root, workspace, requests, graph, embedding,
     get app() { return app; },
     enqueue(...entries: MockLLMEntry[]) { queue.push(...entries); },
-    async close() { await app.fiber.dispose(); },
+    async close() { await app.close(); },
     async restart() {
-      await app.fiber.dispose();
+      await app.close();
       app = await open();
       await settle(app);
     },

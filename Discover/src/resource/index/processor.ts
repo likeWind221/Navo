@@ -1,4 +1,4 @@
-import { Service, type Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 import type { EmbeddingProvider } from "../../embedding/types.js";
 import { EmbeddingError } from "../../embedding/errors.js";
 import { createProjectId, createResourceId, type ProjectId, type ResourceId } from "../../brand/index.js";
@@ -18,8 +18,7 @@ export type CurrentResourceIndexStatus =
   | { readonly status: "waiting-config" | "absent" | "stale" }
   | { readonly status: "building" | "active" | "failed"; readonly buildId: string; readonly errorCode: string | null };
 
-export class ResourceIndexProcessor extends Service {
-  static inject = ["storage", "resources", "projects", "content"];
+export class ResourceIndexProcessor {
   private readonly provider: EmbeddingProvider | undefined;
   private readonly store: ResourceIndexStore;
   private readonly batchSize: number;
@@ -31,8 +30,7 @@ export class ResourceIndexProcessor extends Service {
   private requested = false;
   private started = false;
 
-  constructor(ctx: Context, config: ResourceIndexConfig = {}) {
-    super(ctx, "resourceIndex");
+  constructor(private readonly ctx: Context, config: ResourceIndexConfig = {}) {
     this.provider = config.provider;
     this.batchSize = config.batchSize ?? 16;
     if (!Number.isSafeInteger(this.batchSize) || this.batchSize < 1 || this.batchSize > 32) throw new TypeError("Index batchSize must be from 1 through 32.");
@@ -40,7 +38,7 @@ export class ResourceIndexProcessor extends Service {
     for (const build of this.store.builds("failed")) this.blocked.set(identity(build.project_id, build.resource_id), build.source_asset_generation);
     ctx.on("resource/content-changed", (projectId, resourceId) => this.notify(projectId, resourceId));
     const unregister = ctx.storage.beforeClose(() => this.stop());
-    ctx.effect(() => async () => { await this.stop(); unregister(); }, "resource-index.lifecycle");
+    ctx.own(async () => { await this.stop(); unregister(); });
   }
 
   start(): void { if (!this.shutdown.signal.aborted) { this.started = true; this.schedule(); } }
@@ -201,7 +199,7 @@ export class ResourceIndexProcessor extends Service {
 
 function identity(projectId: string, resourceId: string): string { return JSON.stringify([projectId, resourceId]); }
 
-declare module "cordis" {
+declare module "../../lifecycle.js" {
   interface Context { resourceIndex: ResourceIndexProcessor }
   interface Events { "resource/index-changed"(projectId: ProjectId, resourceId: ResourceId): void }
 }

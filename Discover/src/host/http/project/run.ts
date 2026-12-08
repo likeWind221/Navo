@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import type { FastifyRequest } from "fastify";
 import { parseProjectTurnInput } from "../../../../shared/http/project/validation.js";
 import { createNodeId, createProjectId } from "../../../brand/index.js";

@@ -6,7 +6,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { NodeId, ProjectId } from "../../src/brand/index.js";
@@ -24,7 +24,7 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root =>
     rm(root, { recursive: true, force: true })));
 });
@@ -33,10 +33,10 @@ async function fixture() {
   const ctx = new Context();
   contexts.push(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(ProjectWorkspaceStore);
-  await ctx.plugin(ResourceService);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  ctx.resources = new ResourceService(ctx);
 
   const root = await mkdtemp(join(tmpdir(), "navo-node-context-"));
   roots.push(root);

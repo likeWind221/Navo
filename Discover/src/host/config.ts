@@ -1,9 +1,9 @@
-import type { DeepSeekAdapterConfig } from "../llm/adapters/deepseek.js";
+import type { DeepSeekAdapterConfig } from "../Agent/adapters/deepseek.js";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 import type { SessionTurnConfig } from "./http/session/turn.js";
-import type { QwenChatAdapterConfig } from "../llm/adapters/qwen.js";
+import type { QwenChatAdapterConfig } from "../Agent/adapters/qwen.js";
 import { WEB_SEARCH_TOOL_NAME } from "../tools/builtins/search/tool.js";
 import { WEB_FETCH_TOOL_NAME } from "../tools/builtins/fetch/tool.js";
 import { FILE_TOOL_SCHEMAS } from "../tools/builtins/file/types.js";
@@ -140,10 +140,12 @@ export function resolveKernelHostConfig(
   };
   if (provider === "deepseek") {
     const key = env.LLM_API_KEY ?? env.DEEPSEEK_API_KEY;
-    if (!key || /[\r\n]/.test(key)) throw new TypeError("DEEPSEEK_API_KEY or LLM_API_KEY is required and must not contain newlines.");
+    if (key !== undefined && (!key || /[\r\n]/.test(key))) {
+      throw new TypeError("DEEPSEEK_API_KEY or LLM_API_KEY must be non-empty and must not contain newlines.");
+    }
     const mainAdapter = Object.freeze({
       baseUrl: normalizeHttpUrl("LLM_BASE_URL", env.LLM_BASE_URL?.trim() || "https://api.deepseek.com"),
-      apiKey: key,
+      ...(key === undefined ? {} : { apiKey: key }),
       enableThinking: optionalBoolean("LLM_ENABLE_THINKING", env.LLM_ENABLE_THINKING, true),
     });
     const graph = resolveGraphConfig(env, "deepseek", mainAdapter, home);

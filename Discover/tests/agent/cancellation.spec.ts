@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TEST_TOOL_NAMES, TestTools } from "../../src/tools/testing.js";
+import { TEST_TOOL_NAMES, TestTools } from "../helpers/testtools.js";
 import {
   createToolTestKit,
   toolCall,
@@ -42,7 +42,7 @@ describe("ToolService cancellation", () => {
   it("turns a timeout signal into cancellation and clears owned timers", async () => {
     vi.useFakeTimers();
     const ctx = await kit.createContext();
-    await ctx.plugin(TestTools);
+    ctx.own(TestTools(ctx));
     const controller = new AbortController();
     setTimeout(() => controller.abort("tool timeout"), 50);
     const call = toolCall("timeout", TEST_TOOL_NAMES.delay, {

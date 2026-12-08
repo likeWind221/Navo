@@ -15,7 +15,6 @@ type FetchOperation = (
   signal: AbortSignal,
 ) => Promise<unknown>;
 
-/** Internal non-Cordis owner of one bounded Fetch execution path. */
 export class FetchCore {
   private readonly operation: FetchOperation;
   private readonly config: ResolvedFetchCoreConfig;

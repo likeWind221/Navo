@@ -1,5 +1,5 @@
 import type { ResourceSearchInputV1, ResourceSearchResultV1 } from "../../../../shared/http/resource/search.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import { createProjectId } from "../../../brand/index.js";
 import { toResourceFailure } from "./failure.js";
 

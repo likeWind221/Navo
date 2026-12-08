@@ -16,7 +16,7 @@ it("cancels the matching active task and follow reports failed cancellation", as
     return ready();
   });
   const { ctx, project, resource } = await fixture({ extractor: extract });
-  await ctx.plugin(UserResourceService);
+  ctx.userResources = new UserResourceService(ctx);
   ctx.content.start();
   await entered.promise;
   const host = resourceHost(ctx);
@@ -45,7 +45,7 @@ it("does not cancel a pending or wrong-revision task", async () => {
     return ready();
   });
   const { ctx, project, resource, root, input } = await fixture({ extractor: extract });
-  await ctx.plugin(UserResourceService);
+  ctx.userResources = new UserResourceService(ctx);
   await writeFile(join(root, "second.md"), "second");
   const second = await ctx.resources.publish({ ...input, sourceRef: "second.md", name: "Second" });
   ctx.content.start();
@@ -69,7 +69,7 @@ it("accepts a failed retry, emits follow updates, and reports the real terminal 
     return ready("recovered");
   });
   const { ctx, project, resource } = await fixture({ extractor: extract });
-  await ctx.plugin(UserResourceService);
+  ctx.userResources = new UserResourceService(ctx);
   ctx.content.start();
   await ctx.content.idle();
   expect(ctx.content.status(project.id, resource.id)).toMatchObject({ status: "failed", error_code: "empty_content" });
@@ -103,7 +103,7 @@ it("accepts a failed retry, emits follow updates, and reports the real terminal 
 
 it("rejects retries for a non-failed current content state", async () => {
   const { ctx, project, resource } = await fixture({ extractor: async () => ready() });
-  await ctx.plugin(UserResourceService);
+  ctx.userResources = new UserResourceService(ctx);
   ctx.content.start();
   await ctx.content.idle();
   const host = resourceHost(ctx);
@@ -115,7 +115,7 @@ it("rejects retries for a non-failed current content state", async () => {
 it("persists a failed terminal result when explicit retry fails again", async () => {
   const extract = vi.fn(async () => { throw new ContentError("empty_content"); });
   const { ctx, project, resource } = await fixture({ extractor: extract });
-  await ctx.plugin(UserResourceService);
+  ctx.userResources = new UserResourceService(ctx);
   ctx.content.start();
   await ctx.content.idle();
   const host = resourceHost(ctx);
@@ -179,7 +179,7 @@ it("does not cancel an old-generation task after replacement, and rejects its la
     return ready("new generation");
   });
   const { ctx, project, resource, root } = await fixture({ extractor: extract });
-  await ctx.plugin(UserResourceService);
+  ctx.userResources = new UserResourceService(ctx);
   ctx.content.start();
   await entered.promise;
 
@@ -212,7 +212,7 @@ async function failedFixture(waitAfterFailure?: Promise<void>) {
     throw new ContentError("empty_content");
   };
   const state = await fixture({ extractor: extract });
-  await state.ctx.plugin(UserResourceService);
+  state.ctx.userResources = new UserResourceService(state.ctx);
   state.ctx.content.start();
   await state.ctx.content.idle();
   expect(state.ctx.content.status(state.project.id, state.resource.id)?.status).toBe("failed");

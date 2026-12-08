@@ -1,5 +1,4 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { NodeId, ProjectId } from "../brand/index.js";
 import { NodeError } from "../node/errors.js";
@@ -23,19 +22,16 @@ export interface ActiveReview {
   decided: boolean;
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     reviews: ReviewService;
   }
 }
 
-export class ReviewService extends Service {
-  static inject = ["projects", "nodes", "sessions", "resources", "mailbox"];
-
+export class ReviewService {
   private readonly active = new Map<ProjectId, ActiveReview>();
 
-  constructor(ctx: Context) {
-    super(ctx, "reviews");
+  constructor(private readonly ctx: Context) {
   }
 
   requireReviewable(projectId: ProjectId, nodeId: NodeId): NodeSnapshot {

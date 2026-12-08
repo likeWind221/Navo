@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import type { FastifyRequest } from "fastify";
 
 import { parseAgentTurnInput } from "../../../../shared/http/agent.js";

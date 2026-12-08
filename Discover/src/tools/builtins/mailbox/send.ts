@@ -1,5 +1,5 @@
 import { defineToolPlugin } from "../../registration.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { JsonObject } from "../../../llm/types.js";
 import { MailboxError } from "../../../mailbox/errors.js";
@@ -86,8 +86,5 @@ export function createSendToMainTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const SendToMainTool = defineToolPlugin(
-  "mailbox.send-to-main-tool",
-  ["projects", "nodes", "mailbox"],
-  createSendToMainTool,
+export const SendToMainTool = defineToolPlugin(createSendToMainTool,
 );

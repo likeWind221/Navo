@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach } from "vitest";
 import { StorageService } from "../../../src/storage/index.js";
 import { ProjectStore } from "../../../src/project/store.js";
@@ -13,20 +13,20 @@ import { ContentProcessor, type ContentProcessorConfig } from "../../../src/reso
 const contexts: Context[] = [];
 const roots: string[] = [];
 afterEach(async () => {
-  for (const ctx of contexts.splice(0)) await ctx.fiber.dispose();
+  for (const ctx of contexts.splice(0)) await ctx.close();
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
 export async function openContent(path: string, config: ContentProcessorConfig = {}) {
   const ctx = new Context();
   contexts.push(ctx);
-  await ctx.plugin(StorageService, { path });
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(ProjectWorkspaceStore);
-  await ctx.plugin(ResourceService);
-  await ctx.plugin(ResourceRecovery);
-  await ctx.plugin(ContentProcessor, config);
+  ctx.storage = new StorageService(ctx, { path });
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
+  ctx.resources = new ResourceService(ctx);
+  await ResourceRecovery(ctx);
+  ctx.content = new ContentProcessor(ctx, config);
   return ctx;
 }
 

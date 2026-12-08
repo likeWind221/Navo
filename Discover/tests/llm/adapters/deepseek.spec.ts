@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { DeepSeekAdapter } from "../../../src/llm/adapters/deepseek.js";
+import { DeepSeekAdapter } from "../../../src/Agent/adapters/deepseek.js";
 import { createMessageId } from "../../../src/brand/index.js";
 import type { GenerateRequest, ModelEvent } from "../../../src/llm/types.js";
 import { resolveKernelHostConfig } from "../../../src/host/config.js";
@@ -86,8 +86,8 @@ it.each([[401, "AUTH"], [429, "RATE_LIMIT"], [500, "SERVER"], [400, "INVALID_REQ
     await expect(collect(adapter.stream(request))).rejects.not.toThrow("secret-body");
   });
 
-it("requires a key and isolates graph credentials for different endpoints", () => {
-  expect(() => resolveKernelHostConfig({ LLM_PROVIDER: "deepseek" })).toThrow("API_KEY");
+it("permits a credential-free Host and isolates graph credentials for different endpoints", () => {
+  expect(resolveKernelHostConfig({ LLM_PROVIDER: "deepseek" }).adapter).not.toHaveProperty("apiKey");
   const config = resolveKernelHostConfig({ LLM_PROVIDER: "deepseek", DEEPSEEK_API_KEY: "main",
     GRAPH_PROVIDER: "deepseek", GRAPH_MODEL: "deepseek-flash", GRAPH_API_KEY: "graph",
     GRAPH_BASE_URL: "https://graph.test" });

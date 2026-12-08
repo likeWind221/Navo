@@ -1,6 +1,6 @@
 import { defineToolPlugin } from "../../registration.js";
 import { randomUUID } from "node:crypto";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import { createNodeId } from "../../../brand/index.js";
 import type { NodeId, ProjectId } from "../../../brand/index.js";
@@ -284,8 +284,5 @@ function roadmapFailureMessage(error: RoadmapError): string {
   }
 }
 
-export const CreateRoadmapTool = defineToolPlugin(
-  "roadmap.create-roadmap-tool",
-  ["projects", "nodes", "roadmaps"],
-  createCreateRoadmapTool,
+export const CreateRoadmapTool = defineToolPlugin(createCreateRoadmapTool,
 );

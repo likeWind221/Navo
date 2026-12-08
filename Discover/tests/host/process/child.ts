@@ -29,7 +29,7 @@ async function main(): Promise<void> {
       writeSync(1, `${JSON.stringify({ outcome: "failed", code: error.code })}\n`);
     }
   } finally {
-    await ctx.fiber.dispose();
+    await ctx.close();
     await release();
   }
 }

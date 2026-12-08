@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import type { ProjectId, SessionId, TurnId } from "../../src/brand/index.js";
 import type { Message } from "../../src/llm/types.js";

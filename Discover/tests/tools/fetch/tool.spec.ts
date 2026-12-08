@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createToolCallId } from "../../../src/brand/index.js";
@@ -12,7 +12,7 @@ const contexts = new Set<Context>();
 const signal = new AbortController().signal;
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
@@ -33,7 +33,7 @@ describe("web_fetch tool", () => {
       },
     }]);
 
-    await fiber.dispose();
+    await fiber();
     expect(ctx.tools.schemas()).toEqual([]);
   });
 
@@ -109,7 +109,7 @@ describe("web_fetch tool", () => {
     const pending = ctx.tools.execute(call("unload"), signal);
     await Promise.resolve();
 
-    await fiber.dispose();
+    await fiber();
 
     await expect(pending).resolves.toMatchObject({
       kind: "failure",
@@ -125,8 +125,8 @@ describe("web_fetch tool", () => {
 async function createTool(core: MockFetchCore, maxOutputCharacters?: number) {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(ToolService);
-  const fiber = await ctx.plugin(FetchTool, {
+  ctx.tools = new ToolService(ctx);
+  const fiber = FetchTool(ctx, {
     core,
     ...(maxOutputCharacters === undefined ? {} : { maxOutputCharacters }),
   });

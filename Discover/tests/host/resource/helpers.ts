@@ -1,8 +1,8 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { afterEach, expect } from "vitest";
 
 import { parseLibrarySnapshot } from "../../../shared/http/resource/validation.js";
-import { createHttpHost } from "../../../src/host/http/server.js";
+import { createHttpHost } from "../../../src/server.js";
 
 const authorization = "Bearer resource-owner";
 const servers: ReturnType<typeof createHttpHost>[] = [];

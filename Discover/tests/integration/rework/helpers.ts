@@ -1,11 +1,11 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { afterEach } from "vitest";
 import { createApp } from "../../../src/app.js";
 import { createNodeId } from "../../../src/brand/index.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import { removeRoots, temporaryDatabase } from "../../helpers/storage.js";
 import { scenario } from "./script.js";
 
@@ -13,7 +13,7 @@ const apps = new Set<Context>();
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all([...apps].map(app => app.fiber.dispose()));
+  await Promise.all([...apps].map(app => app.close()));
   apps.clear();
   await removeRoots(roots);
 });
@@ -39,7 +39,7 @@ export async function createWorld() {
   const restart = async (app: Context) => {
     consumed += adapter.requests.length;
     apps.delete(app);
-    await app.fiber.dispose();
+    await app.close();
     return open();
   };
   const nodeId = (key: string) => {

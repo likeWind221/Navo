@@ -1,9 +1,9 @@
 import { ChatGPTAuthError } from "../auth/chatgpt.js";
-import { isContextWindowExceeded, LLMProviderError } from "../errors.js";
-import type { LLMAdapter } from "../adapter.js";
+import { isContextWindowExceeded, LLMProviderError } from "../../llm/errors.js";
+import type { LLMAdapter } from "../../llm/adapter.js";
 import { serializeResponsesRequest } from "../protocols/responses/request.js";
 import { translateResponsesSse } from "../protocols/responses/stream.js";
-import type { GenerateRequest, ModelEvent } from "../types.js";
+import type { GenerateRequest, ModelEvent } from "../../llm/types.js";
 
 export interface OpenAIAdapterConfig {
   readonly auth: { accessToken(accountId?: string, signal?: AbortSignal): Promise<string> };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createGenerateRequest } from "../../../src/agent/request.js";
+import { createGenerateRequest } from "../../../src/Agent/request.js";
 import { resolveContextBudget } from "../../../src/context/budget.js";
 import { measureContext } from "../../../src/context/meter.js";
 import { DEFAULT_MODEL, appendAssistant, appendUser, host, session } from "./helpers.js";

@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -17,18 +17,16 @@ function createContext(): Context {
 }
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
 describe("SessionStore", () => {
-  it("generates unique UUID event IDs across store instances", async () => {
+  it("generates unique UUID event IDs across store instances", () => {
     const firstContext = createContext();
     const secondContext = createContext();
-    await Promise.all([
-      firstContext.plugin(SessionStore),
-      secondContext.plugin(SessionStore),
-    ]);
+    firstContext.sessions = new SessionStore(firstContext);
+    secondContext.sessions = new SessionStore(secondContext);
 
     const first = firstContext.sessions.append({
       sessionId: createSessionId("session-first-store"),
@@ -50,7 +48,7 @@ describe("SessionStore", () => {
 
   it("appends events in a strictly increasing order within each session", async () => {
     const ctx = createContext();
-    await ctx.plugin(SessionStore);
+    ctx.sessions = new SessionStore(ctx);
     const firstSessionId = createSessionId("session-a");
     const secondSessionId = createSessionId("session-b");
 
@@ -78,7 +76,7 @@ describe("SessionStore", () => {
 
   it("detaches and deeply freezes committed events", async () => {
     const ctx = createContext();
-    await ctx.plugin(SessionStore);
+    ctx.sessions = new SessionStore(ctx);
     const sessionId = createSessionId("session-immutable");
     const originalBlock = { type: "text" as const, text: "original" };
     const draft = {
@@ -116,7 +114,7 @@ describe("SessionStore", () => {
 
   it("publishes only after the event is committed", async () => {
     const ctx = createContext();
-    await ctx.plugin(SessionStore);
+    ctx.sessions = new SessionStore(ctx);
     const sessionId = createSessionId("session-observed");
     let observedCommittedEvent: boolean | undefined;
 
@@ -136,7 +134,7 @@ describe("SessionStore", () => {
 
   it("isolates synchronous and asynchronous observer failures", async () => {
     const ctx = createContext();
-    await ctx.plugin(SessionStore);
+    ctx.sessions = new SessionStore(ctx);
     const sessionId = createSessionId("session-observer-failure");
     const observed: string[] = [];
 
@@ -165,16 +163,5 @@ describe("SessionStore", () => {
     expect(observed).toEqual(["throwing", "rejecting", "healthy"]);
     await Promise.resolve();
     await Promise.resolve();
-  });
-
-  it("registers and releases the service with its Cordis fiber", async () => {
-    const ctx = createContext();
-    const fiber = await ctx.plugin(SessionStore);
-
-    expect(ctx.sessions).toBeInstanceOf(SessionStore);
-
-    await fiber.dispose();
-
-    expect(Reflect.get(ctx, "sessions")).toBeUndefined();
   });
 });

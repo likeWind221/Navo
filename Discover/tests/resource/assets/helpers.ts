@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { afterEach } from "vitest";
 import { createApp } from "../../../src/app.js";
 import type { FileOperation } from "../../../src/storage/resource/operations.js";
@@ -10,7 +10,7 @@ import { removeRoots, temporaryDatabase } from "../../helpers/storage.js";
 const roots: string[] = [];
 const contexts: Context[] = [];
 afterEach(async () => {
-  for (const ctx of contexts.splice(0)) await ctx.fiber.dispose();
+  for (const ctx of contexts.splice(0)) await ctx.close();
   await removeRoots(roots);
 });
 

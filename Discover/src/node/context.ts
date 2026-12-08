@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { ResourceId } from "../brand/index.js";
 import { changedFacts } from "../session/reminder.js";

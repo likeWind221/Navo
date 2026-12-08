@@ -20,7 +20,7 @@ it("reconciles missing/stale/interrupted rows and reverse-scans deleted, absent 
     }
   });
   const before = ctx.resources.getEvents(project.id);
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restored = await openContent(path);
   expect(restored.content.status(project.id, resource.id)).toMatchObject({ status: "pending", processing_attempt_id: null });
   expect(restored.content.status(project.id, missing.id)?.status).toBe("pending");
@@ -30,7 +30,7 @@ it("reconciles missing/stale/interrupted rows and reverse-scans deleted, absent 
   expect(restored.content.read(project.id, resource.id)?.body).toBe("# Original\n");
   expect(restored.content.read(project.id, missing.id)?.body).toBe("other");
   expect(restored.resources.getEvents(project.id)).toEqual(before);
-  await restored.fiber.dispose();
+  await restored.close();
   const repeated = await openContent(path);
   expect(repeated.storage.atomic(tx => tx.listResourceContent()).every(row => row.status === "ready")).toBe(true);
   expect(repeated.resources.getEvents(project.id)).toEqual(before);
@@ -44,7 +44,7 @@ it("invalidates stale ready and reconstructs the current generation on restart",
   await writeFile(join(root, "new.txt"), "new");
   await ctx.resources.replace({ projectId: project.id, resourceId: resource.id, actor: { kind: "main" }, expectedRevision: 1, sourceRef: "new.txt" });
   expect(ctx.content.read(project.id, resource.id)).toBeUndefined();
-  await ctx.fiber.dispose();
+  await ctx.close();
   const restored = await openContent(path);
   expect(restored.content.status(project.id, resource.id)).toMatchObject({ status: "pending", source_asset_generation: 2, body: null });
   restored.content.start();
@@ -54,7 +54,7 @@ it("invalidates stale ready and reconstructs the current generation on restart",
 
 it("retains unavailable Project rows instead of treating failed recovery as deletion", async () => {
   const { ctx, project, resource, path } = await fixture();
-  await ctx.fiber.dispose();
+  await ctx.close();
   rawSql(path, `UPDATE events SET payload = '{' WHERE domain = 'project' AND project_id = '${project.id}'`);
   const restored = await openContent(path);
   expect(restored.projects.get(project.id)).toBeUndefined();
@@ -74,7 +74,7 @@ it("does not spin or publish partial ready after a SQLite result write fails; ne
     await ctx.content.idle();
     expect(extract).toHaveBeenCalledOnce();
     expect(diagnostic).toHaveBeenCalledOnce();
-    await ctx.fiber.dispose();
+    await ctx.close();
     rawSql(path, "DROP TRIGGER ready_failure;");
     const restored = await openContent(path, { extractor: extract });
     restored.content.start();
@@ -120,7 +120,7 @@ it("keeps SQLite open until active extractor cleanup finishes during application
   ctx.content.start();
   await entered.promise;
   const settled = vi.fn();
-  const disposal = ctx.fiber.dispose().then(settled);
+  const disposal = ctx.close().then(settled);
   await cleaning.promise;
   expect(settled).not.toHaveBeenCalled();
   const db = new DatabaseSync(path, { readOnly: true });

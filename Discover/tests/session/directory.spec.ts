@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import { createApp } from "../../src/app.js";
 import { createMessageId, createSessionId } from "../../src/brand/index.js";
 import { createSessionTurnHandler } from "../../src/host/http/session/turn.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import { removeRoots, temporaryDatabase } from "../helpers/storage.js";
 
 const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await removeRoots(roots);
 });
 
@@ -50,7 +50,7 @@ describe("ordinary Session directory", () => {
     expect(ctx.sessionDirectory.list({ query: "renamed", status: "active", limit: 10 }).entries).toEqual([]);
     const restored = ctx.sessionDirectory.restore(first.sessionId, archived.revision);
     expect(restored.status).toBe("active");
-    await ctx.fiber.dispose();
+    await ctx.close();
     contexts.splice(contexts.indexOf(ctx), 1);
     const reopened = await app(path);
     expect(reopened.sessionDirectory.list({ query: "renamed", status: "active", limit: 10 }).entries)
@@ -133,7 +133,7 @@ describe("ordinary Session directory", () => {
       .toThrow(expect.objectContaining({ code: "session-not-ordinary" }));
     expect(() => first.sessionDirectory.rename(nodeSession, "No", 1))
       .toThrow(expect.objectContaining({ code: "session-not-ordinary" }));
-    await first.fiber.dispose();
+    await first.close();
     contexts.splice(contexts.indexOf(first), 1);
 
     const restarted = await app(path);

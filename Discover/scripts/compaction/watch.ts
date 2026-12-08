@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../src/lifecycle.js";
 
 import type { NodeId, ProjectId } from "../../src/brand/index.js";
 import { MIN_PRESSURE_COMPACTIONS } from "./config.js";

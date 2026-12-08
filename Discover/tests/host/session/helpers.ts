@@ -1,18 +1,18 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../src/lifecycle.js";
 import { afterEach, expect } from "vitest";
 
 import { parseSessionContextFollowEvent, parseSessionContextSnapshot, parseSessionHistory } from "../../../shared/http/session/validation.js";
 import type { SessionHistoryInputV1 } from "../../../shared/http/session.js";
 import { createApp } from "../../../src/app.js";
-import type { TurnModelConfig } from "../../../src/agent/types.js";
-import { createGenerateRequest } from "../../../src/agent/request.js";
+import type { TurnModelConfig } from "../../../src/Agent/types.js";
+import { createGenerateRequest } from "../../../src/Agent/request.js";
 import { createMessageId, createSessionId, createStepId, createTurnId } from "../../../src/brand/index.js";
 import type { SessionId } from "../../../src/brand/index.js";
 import { resolveContextBudget } from "../../../src/context/budget.js";
 import { compactSession } from "../../../src/context/compaction/compact.js";
-import { createHttpHost } from "../../../src/host/http/server.js";
-import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { createHttpHost } from "../../../src/server.js";
+import type { MockLLMEntry } from "../../../src/Agent/adapters/mock.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import type { StorageConfig } from "../../../src/storage/index.js";
 import { MEMORY_STORAGE } from "../../helpers/storage.js";
 
@@ -58,7 +58,7 @@ export async function host(
   });
   cleanups.push(async () => {
     await server.close();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
   let origin: Promise<string> | undefined;
   const client = {

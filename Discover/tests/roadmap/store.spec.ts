@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNodeId, createSessionId } from "../../src/brand/index.js";
 import { NodeStore } from "../../src/node/index.js";
@@ -7,13 +7,13 @@ import { RoadmapStore } from "../../src/roadmap/index.js";
 import { memoryStorage } from "../helpers/storage.js";
 
 const contexts: Context[] = [];
-afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose())); });
+afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.close())); });
 const objective = { title: "Research", description: "Inspect sources", acceptanceCriteria: ["Sources reviewed"] };
 
 async function kit() {
   const ctx = new Context(); contexts.push(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore); await ctx.plugin(NodeStore); await ctx.plugin(RoadmapStore);
+  ctx.projects = new ProjectStore(ctx); ctx.nodes = new NodeStore(ctx); ctx.roadmaps = new RoadmapStore(ctx);
   const projectId = ctx.projects.create({ name: "Project", goal: "Research project" }).id;
   const a = ctx.nodes.create({ projectId, objective }).node.id;
   const b = ctx.nodes.create({ projectId, objective }).node.id;

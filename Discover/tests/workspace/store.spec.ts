@@ -11,7 +11,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
@@ -30,7 +30,7 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
@@ -44,9 +44,9 @@ async function domain(path?: string): Promise<Context> {
   const ctx = new Context();
   contexts.push(ctx);
   if (path === undefined) await memoryStorage(ctx);
-  else await ctx.plugin(StorageService, { path });
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(ProjectWorkspaceStore);
+  else ctx.storage = new StorageService(ctx, { path });
+  ctx.projects = new ProjectStore(ctx);
+  ctx.projectWorkspaces = new ProjectWorkspaceStore(ctx);
   return ctx;
 }
 
@@ -260,7 +260,7 @@ describe("Project Workspace root migration", () => {
 describe("Project Workspace persistence", () => {
   async function restart(ctx: Context, path: string): Promise<Context> {
     contexts.splice(contexts.indexOf(ctx), 1);
-    await ctx.fiber.dispose();
+    await ctx.close();
     return domain(path);
   }
 

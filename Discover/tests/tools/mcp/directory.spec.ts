@@ -1,5 +1,5 @@
 import { UnsupportedProtocolVersionError } from "@modelcontextprotocol/client";
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { describe, expect, it, vi } from "vitest";
 import { McpDirectoryService } from "../../../src/tools/mcp/directory.js";
 import type { McpConnection, McpRemoteTool } from "../../../src/tools/mcp/client.js";
@@ -31,7 +31,7 @@ describe("McpDirectoryService", () => {
     expect(snapshot.tools[0]?.schemaCompatibility).toEqual({ kind: "supported" });
     expect(snapshot.tools[1]?.schemaCompatibility.kind).toBe("unsupported");
     await directory.stop();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
   it("rejects duplicate tool names without exposing an ambiguous directory", async () => {
     const remote = connection([{ name: "same", inputSchema: { type: "object" } }, { name: "same", inputSchema: { type: "object" } }]);
@@ -41,7 +41,7 @@ describe("McpDirectoryService", () => {
     expect(directory.getSnapshot().servers[0]?.status).toBe("error");
     expect(directory.getSnapshot().tools).toEqual([]);
     await directory.stop();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
   it("does not expose connection diagnostics and closes failed connections", async () => {
     const remote: McpConnection = {
@@ -57,7 +57,7 @@ describe("McpDirectoryService", () => {
     expect(JSON.stringify(directory.getSnapshot())).not.toContain("private transport diagnostic");
     expect(remote.close).toHaveBeenCalledOnce();
     await directory.stop();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
   it("refreshes and closes the connection when a refresh fails", async () => {
     const remote = connection([{ name: "first", inputSchema: { type: "object" } }]);
@@ -70,7 +70,7 @@ describe("McpDirectoryService", () => {
     expect(refreshed.tools).toEqual([]);
     expect(remote.close).toHaveBeenCalledOnce();
     await directory.stop();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
   it("keeps same-named tools from different servers distinct", async () => {
     const ctx = new Context();
@@ -80,7 +80,7 @@ describe("McpDirectoryService", () => {
     await directory.start();
     expect(directory.getSnapshot().tools.map(tool => tool.qualifiedName)).toEqual(["mcp:alpha/same", "mcp:beta/same"]);
     await directory.stop();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
   it("keeps a healthy server when another server is unavailable", async () => {
     const offline: McpConnection = {
@@ -98,7 +98,7 @@ describe("McpDirectoryService", () => {
     expect(snapshot.servers.map(server => [server.serverId, server.status])).toEqual([["offline", "error"], ["online", "ready"]]);
     expect(snapshot.tools.map(tool => tool.qualifiedName)).toEqual(["mcp:online/search"]);
     await directory.stop();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
   it("reports unsupported protocol versions explicitly", async () => {
     const remote: McpConnection = {
@@ -119,6 +119,6 @@ describe("McpDirectoryService", () => {
       message: "The MCP server does not support a protocol version accepted by Navo.",
     }]);
     await directory.stop();
-    await ctx.fiber.dispose();
+    await ctx.close();
   });
 });

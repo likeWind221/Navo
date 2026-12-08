@@ -1,7 +1,7 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { SessionContextSnapshotV1 } from "../../../../shared/http/session.js";
-import { createGenerateRequest } from "../../../agent/request.js";
+import { createGenerateRequest } from "../../../Agent/request.js";
 import type { SessionId } from "../../../brand/index.js";
 import { resolveContextBudget } from "../../../context/budget.js";
 import { measureContext } from "../../../context/meter.js";

@@ -7,7 +7,7 @@ import { createMessageId, createSessionId, createStepId, createToolCallId,
   createTurnId } from "../../../../src/brand/index.js";
 import { createSessionTurnHandler } from "../../../../src/host/http/session/turn.js";
 import { StreamEventQueue } from "../../../../src/host/http/queue.js";
-import { TurnOutput } from "../../../../src/agent/output.js";
+import { TurnOutput } from "../../../../src/Agent/output.js";
 import type { ModelEvent } from "../../../../src/llm/types.js";
 import { createRuntime, disposeRuntimes } from "../../../helpers/runtime.js";
 

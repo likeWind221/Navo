@@ -5,7 +5,7 @@ import {
   isRetryableModelFailure,
   modelRetryDelayMs,
   resolveAgentRuntimeLimits,
-} from "../../src/agent/limits.js";
+} from "../../src/Agent/limits.js";
 
 describe("Agent runtime limits", () => {
   it("uses the project Step budget and Harness-compatible model defaults", () => {

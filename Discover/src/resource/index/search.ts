@@ -1,4 +1,4 @@
-import { Service, type Context } from "cordis";
+import type { Context } from "../../lifecycle.js";
 import type { EmbeddingProvider } from "../../embedding/types.js";
 import type { ProjectId, ResourceId } from "../../brand/index.js";
 import type { ProjectResource, ResourcePrincipal } from "../model.js";
@@ -34,13 +34,11 @@ export interface IndexSearchResult {
 
 export interface IndexSearchConfig { readonly provider?: EmbeddingProvider; readonly scanBatchSize?: number }
 
-export class IndexSearch extends Service {
-  static inject = ["storage", "resources"];
+export class IndexSearch {
   private readonly provider: EmbeddingProvider | undefined;
   private readonly scanBatchSize: number;
 
-  constructor(ctx: Context, config: IndexSearchConfig = {}) {
-    super(ctx, "indexSearch");
+  constructor(private readonly ctx: Context, config: IndexSearchConfig = {}) {
     this.provider = config.provider;
     this.scanBatchSize = config.scanBatchSize ?? 256;
     if (!Number.isSafeInteger(this.scanBatchSize) || this.scanBatchSize < 1 || this.scanBatchSize > 4096) {
@@ -110,4 +108,4 @@ function insertTop(values: Scored[], value: Scored, limit: number): void {
   if (values.length > limit) values.pop();
 }
 
-declare module "cordis" { interface Context { indexSearch: IndexSearch } }
+declare module "../../lifecycle.js" { interface Context { indexSearch: IndexSearch } }

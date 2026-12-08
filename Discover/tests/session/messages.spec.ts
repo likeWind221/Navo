@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createMessageId, createSessionId } from "../../src/brand/index.js";
@@ -7,7 +7,7 @@ import { SessionStore } from "../../src/session/index.js";
 const contexts = new Set<Context>();
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
@@ -60,7 +60,7 @@ describe("SessionStore.deriveMessages", () => {
 async function session(): Promise<Context> {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(SessionStore);
+  ctx.sessions = new SessionStore(ctx);
   return ctx;
 }
 

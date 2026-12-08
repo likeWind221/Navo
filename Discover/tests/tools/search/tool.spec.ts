@@ -1,9 +1,9 @@
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createMessageId, createSessionId, createToolCallId } from "../../../src/brand/index.js";
-import { AgentRuntime } from "../../../src/agent/index.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { AgentRuntime } from "../../../src/Agent/index.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import { LLMService } from "../../../src/llm/index.js";
 import type { ToolCallContentBlock } from "../../../src/llm/types.js";
 import { ProjectStore } from "../../../src/project/store.js";
@@ -25,29 +25,29 @@ const signal = new AbortController().signal;
 async function createToolContext(adapter?: SearchAdapter): Promise<Context> {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(SearchTool, adapter === undefined ? {} : { adapter });
+  ctx.tools = new ToolService(ctx);
+  SearchTool(ctx, adapter === undefined ? {} : { adapter });
   return ctx;
 }
 
 async function createRuntime(adapter: SearchAdapter, entries: ConstructorParameters<typeof MockLLMAdapter>[0]) {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(SessionStore);
-  await ctx.plugin(LLMService);
-  await ctx.plugin(ToolService);
+  ctx.sessions = new SessionStore(ctx);
+  ctx.llm = new LLMService();
+  ctx.tools = new ToolService(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
-  await ctx.plugin(SearchTool, { adapter });
-  await ctx.plugin(AgentRuntime);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
+  SearchTool(ctx, { adapter });
+  ctx.agentRuntime = new AgentRuntime(ctx);
   const llm = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", llm);
   return { ctx, llm };
 }
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
@@ -55,8 +55,8 @@ describe("web_search tool boundary", () => {
   it("registers its exact schema and unloads with the plugin", async () => {
     const ctx = new Context();
     contexts.add(ctx);
-    await ctx.plugin(ToolService);
-    const fiber = await ctx.plugin(SearchTool);
+    ctx.tools = new ToolService(ctx);
+    const fiber = SearchTool(ctx);
 
     expect(ctx.tools.schemas()).toEqual([{
       name: "web_search",
@@ -72,7 +72,7 @@ describe("web_search tool boundary", () => {
       },
     }]);
 
-    await fiber.dispose();
+    await fiber();
     expect(ctx.tools.schemas()).toEqual([]);
   });
 
@@ -162,15 +162,15 @@ describe("web_search tool boundary", () => {
     const ctx = new Context();
     contexts.add(ctx);
     const adapter = new MockSearchAdapter([{ kind: "hang" }]);
-    await ctx.plugin(ToolService);
-    const fiber = await ctx.plugin(SearchTool, { adapter });
+    ctx.tools = new ToolService(ctx);
+    const fiber = SearchTool(ctx, { adapter });
     const pending = ctx.tools.execute(
       toolCall("unload", WEB_SEARCH_TOOL_NAME, { query: "q" }),
       signal,
     );
     await Promise.resolve();
 
-    await fiber.dispose();
+    await fiber();
 
     await expect(pending).resolves.toMatchObject({
       kind: "failure",

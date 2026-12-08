@@ -1,7 +1,7 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AgentRuntime } from "../../src/agent/index.js";
+import { AgentRuntime } from "../../src/Agent/index.js";
 import {
   createMessageId,
   createProjectId,
@@ -9,7 +9,7 @@ import {
   createToolCallId,
 } from "../../src/brand/index.js";
 import type { ProjectId } from "../../src/brand/index.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import { LLMService } from "../../src/llm/index.js";
 import type { ToolCallContentBlock } from "../../src/llm/types.js";
 import { NodeStore } from "../../src/node/index.js";
@@ -28,7 +28,7 @@ import { memoryStorage } from "../helpers/storage.js";
 const contexts = new Set<Context>();
 
 afterEach(async () => {
-  await Promise.all([...contexts].map((ctx) => ctx.fiber.dispose()));
+  await Promise.all([...contexts].map((ctx) => ctx.close()));
   contexts.clear();
 });
 
@@ -36,21 +36,21 @@ async function createBindingContext(): Promise<Context> {
   const ctx = new Context();
   contexts.add(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
   return ctx;
 }
 
 async function createRuntimeContext(): Promise<Context> {
   const ctx = new Context();
   contexts.add(ctx);
-  await ctx.plugin(SessionStore);
-  await ctx.plugin(LLMService);
-  await ctx.plugin(ToolService);
-  await ctx.plugin(AgentRuntime);
+  ctx.sessions = new SessionStore(ctx);
+  ctx.llm = new LLMService();
+  ctx.tools = new ToolService(ctx);
+  ctx.agentRuntime = new AgentRuntime(ctx);
   await memoryStorage(ctx);
-  await ctx.plugin(ProjectStore);
-  await ctx.plugin(NodeStore);
+  ctx.projects = new ProjectStore(ctx);
+  ctx.nodes = new NodeStore(ctx);
   return ctx;
 }
 

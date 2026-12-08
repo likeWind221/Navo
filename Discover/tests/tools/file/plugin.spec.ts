@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createSessionId, createToolCallId } from "../../../src/brand/index.js";
@@ -17,7 +17,7 @@ const sessionId = createSessionId("file-plugin-session");
 
 beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "skillworld-file-plugin-")); });
 afterEach(async () => {
-  await ctx?.fiber.dispose();
+  await ctx?.close();
   ctx = undefined;
   await rm(root, { recursive: true, force: true });
 });
@@ -25,7 +25,7 @@ afterEach(async () => {
 describe("ToolsPlugin file capability", () => {
   it("keeps file tools unregistered until the host explicitly enables a file environment", async () => {
     ctx = new Context();
-    await ctx.plugin(ToolsPlugin, {
+    await ToolsPlugin(ctx, {
       search: { adapter: new MockSearchAdapter([]) },
       fetch: { core: new MockFetchCore([]) },
     });
@@ -38,7 +38,7 @@ describe("ToolsPlugin file capability", () => {
   it("registers four file tools over one observation store", async () => {
     await writeFile(join(root, "existing.txt"), "old", "utf8");
     ctx = new Context();
-    await ctx.plugin(ToolsPlugin, {
+    await ToolsPlugin(ctx, {
       search: { adapter: new MockSearchAdapter([]) },
       fetch: { core: new MockFetchCore([]) },
       file: { resolveFileEnvironment: () => ({ cwd: root }) },
@@ -73,7 +73,7 @@ describe("ToolsPlugin file capability", () => {
   it("keeps Shell independent from file observation state", async () => {
     await writeFile(join(root, "existing.txt"), "old", "utf8");
     ctx = new Context();
-    await ctx.plugin(ToolsPlugin, {
+    await ToolsPlugin(ctx, {
       search: { adapter: new MockSearchAdapter([]) },
       fetch: { core: new MockFetchCore([]) },
       file: { resolveFileEnvironment: () => ({ cwd: root }) },

@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 import type { FastifyRequest } from "fastify";
 import type { ProjectRefInput, ProjectSummaryV1 } from "../../../../shared/http/project.js";
 import { projectFollowContract } from "../../../../shared/http/project.js";

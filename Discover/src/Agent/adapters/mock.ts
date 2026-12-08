@@ -1,8 +1,8 @@
 import type {
   GenerateRequest,
   ModelEvent,
-} from "../types.js";
-import type { LLMAdapter } from "../adapter.js";
+} from "../../llm/types.js";
+import type { LLMAdapter } from "../../llm/adapter.js";
 
 export type MockLLMEntry =
   | MockLLMEventsEntry

@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { createToolCallId } from "../../../src/brand/index.js";
-import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
+import type { MockLLMEntry } from "../../../src/Agent/adapters/mock.js";
 import type { GenerateRequest } from "../../../src/llm/types.js";
 import { modelResponse } from "../../helpers/runtime.js";
 

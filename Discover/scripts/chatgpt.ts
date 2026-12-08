@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-import { ChatGPTAuth, ChatGPTAuthError } from "../src/llm/auth/chatgpt.js";
+import { ChatGPTAuth, ChatGPTAuthError } from "../src/Agent/auth/chatgpt.js";
 
 const execute = promisify(execFile);
 const controller = new AbortController();

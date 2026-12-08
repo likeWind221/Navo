@@ -1,7 +1,6 @@
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
-import type { SessionAgentContext, TurnModelConfig } from "../agent/types.js";
+import type { SessionAgentContext, TurnModelConfig } from "../Agent/types.js";
 import type { SessionId } from "../brand/index.js";
 import { resolveAgentBinding } from "../project/binding.js";
 import { CommandError } from "./errors.js";
@@ -14,20 +13,17 @@ export interface SessionContextResolverConfig {
   };
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     sessionContexts: SessionContextResolver;
   }
 }
 
 /** Resolves the execution context a Session would use without starting any work. */
-export class SessionContextResolver extends Service {
-  static inject = ["projects", "nodes", "mainSessions", "nodeSessions"];
-
+export class SessionContextResolver {
   private readonly agent: SessionAgentContext | undefined;
 
-  constructor(ctx: Context, config: SessionContextResolverConfig = {}) {
-    super(ctx, "sessionContexts");
+  constructor(private readonly ctx: Context, config: SessionContextResolverConfig = {}) {
     this.agent = config.agent === undefined ? undefined : Object.freeze({
       model: snapshotModel(config.agent.model),
       systemPrompt: config.agent.systemPrompt ?? "",

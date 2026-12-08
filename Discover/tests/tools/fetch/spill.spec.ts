@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Context } from "cordis";
+import { Context } from "../../../src/lifecycle.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createSessionId, createToolCallId } from "../../../src/brand/index.js";
@@ -17,7 +17,7 @@ const sessionId = createSessionId("fetch-spill-session");
 
 beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "skillworld-fetch-spill-")); });
 afterEach(async () => {
-  await ctx?.fiber.dispose();
+  await ctx?.close();
   ctx = undefined;
   await rm(root, { recursive: true, force: true });
 });
@@ -26,8 +26,8 @@ describe("web_fetch spill", () => {
   it("stores the complete result and returns a bounded preview plus file_path", async () => {
     const body = "source-line\n".repeat(600);
     ctx = new Context();
-    await ctx.plugin(ToolService);
-    await ctx.plugin(FetchTool, {
+    ctx.tools = new ToolService(ctx);
+    FetchTool(ctx, {
       core: new MockFetchCore([{ kind: "result", result: {
         url: "https://example.test/long",
         statusCode: 200,
@@ -56,8 +56,8 @@ describe("web_fetch spill", () => {
 
   it("does not write a spill when even its metadata cannot fit the output budget", async () => {
     ctx = new Context();
-    await ctx.plugin(ToolService);
-    await ctx.plugin(FetchTool, {
+    ctx.tools = new ToolService(ctx);
+    FetchTool(ctx, {
       core: new MockFetchCore([{ kind: "result", result: {
         url: "https://example.test/tiny-budget",
         statusCode: 200,

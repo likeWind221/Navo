@@ -3,17 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../../src/app.js";
-import { createGenerateRequest } from "../../../src/agent/request.js";
+import { createGenerateRequest } from "../../../src/Agent/request.js";
 import { createMessageId, createStepId, createToolCallId, createTurnId } from "../../../src/brand/index.js";
 import { compactSession } from "../../../src/context/compaction/compact.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
+import { MockLLMAdapter } from "../../../src/Agent/adapters/mock.js";
 import { reminderTexts, turnSnapshot } from "../../helpers/context.js";
 import { modelResponse } from "../../helpers/runtime.js";
 
 const apps: Awaited<ReturnType<typeof createApp>>[] = [];
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(apps.splice(0).map(app => app.fiber.dispose()));
+  await Promise.all(apps.splice(0).map(app => app.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
@@ -76,7 +76,7 @@ describe("F13.4a durable recovery", () => {
     app.resources.setAccess({ projectId: project.id, resourceId: resource.id, actor: { kind: "main" },
       expectedRevision: resource.revision, access: { kind: "shared", nodeIds: [node.node.id] } });
     apps.splice(apps.indexOf(app), 1);
-    await app.fiber.dispose();
+    await app.close();
     app = await createApp(config);
     apps.push(app);
     const resumed = new MockLLMAdapter([done(), done()]);

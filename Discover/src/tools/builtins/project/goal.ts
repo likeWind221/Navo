@@ -1,5 +1,5 @@
 import { defineToolPlugin } from "../../registration.js";
-import type { Context } from "cordis";
+import type { Context } from "../../../lifecycle.js";
 
 import type { JsonObject } from "../../../llm/types.js";
 import { AgentBindingError, requireMainBinding } from "../../../project/binding.js";
@@ -78,8 +78,5 @@ function goalFailureMessage(error: ProjectError): string {
   }
 }
 
-export const SetProjectGoalTool = defineToolPlugin(
-  "project.set-goal-tool",
-  ["projects", "nodes", "roadmaps"],
-  createSetProjectGoalTool,
+export const SetProjectGoalTool = defineToolPlugin(createSetProjectGoalTool,
 );

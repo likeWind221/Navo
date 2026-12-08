@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
-import { createGenerateRequest } from "../../src/agent/request.js";
+import { createGenerateRequest } from "../../src/Agent/request.js";
 import { createToolCallId } from "../../src/brand/index.js";
-import type { MockLLMEntry } from "../../src/llm/adapters/mock.js";
-import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
+import type { MockLLMEntry } from "../../src/Agent/adapters/mock.js";
+import { MockLLMAdapter } from "../../src/Agent/adapters/mock.js";
 import type { GenerateRequest } from "../../src/llm/types.js";
 import { reminderTexts, turnSnapshot } from "../helpers/context.js";
 import { modelResponse } from "../helpers/runtime.js";
@@ -15,7 +15,7 @@ import { MEMORY_STORAGE } from "../helpers/storage.js";
 const apps: Awaited<ReturnType<typeof createApp>>[] = [];
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(apps.splice(0).map(app => app.fiber.dispose()));
+  await Promise.all(apps.splice(0).map(app => app.close()));
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 

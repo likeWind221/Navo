@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 import { createProjectId, createResourceId } from "../brand/index.js";
 import type { ProjectId, ResourceId } from "../brand/index.js";
 import type { FileOperation } from "../storage/resource/operations.js";

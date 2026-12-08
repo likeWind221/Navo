@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { Service } from "cordis";
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { ProjectId } from "../brand/index.js";
-import type { TurnEvent, TurnResult } from "../agent/types.js";
+import type { TurnEvent, TurnResult } from "../Agent/types.js";
 import type { NodeSnapshot } from "../node/model.js";
 import type { NodeSessionTurnResult } from "../node/session.js";
 import { ProjectError } from "./errors.js";
@@ -69,31 +68,28 @@ interface AutoRunRun {
   activeTurn: AutoRunObservedTurn | undefined;
 }
 
-declare module "cordis" {
+declare module "../lifecycle.js" {
   interface Context {
     autoRun: AutoRunService;
   }
 }
 
-export class AutoRunService extends Service {
-  static inject = ["projects", "nodes", "roadmaps", "reviews", "projectRuntime"];
-
+export class AutoRunService {
   private readonly runs = new Map<ProjectId, AutoRunRun>();
   private readonly limits: AutoRunLimits;
   private readonly observer = new AutoRunObserver();
   private unavailable = false;
 
-  constructor(ctx: Context, config: AutoRunServiceConfig = {}) {
-    super(ctx, "autoRun");
+  constructor(private readonly ctx: Context, config: AutoRunServiceConfig = {}) {
     this.limits = resolveAutoRunLimits(config);
-    this.ctx.effect(() => async () => {
+    this.ctx.own(async () => {
       this.unavailable = true;
       const runs = [...this.runs.values()];
       for (const run of runs) run.controller.abort();
       await Promise.all(runs.map(run => run.done));
       this.runs.clear();
       this.observer.close();
-    }, "autoRun.lifecycle");
+    });
   }
 
   start(projectId: ProjectId): Promise<AutoRunSnapshot> {

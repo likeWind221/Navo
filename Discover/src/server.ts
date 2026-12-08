@@ -1,12 +1,13 @@
-import type { Context } from "cordis";
+import { timingSafeEqual } from "node:crypto";
+import type { Context } from "./lifecycle.js";
 import Fastify from "fastify";
 import type { FastifyRequest, FastifyServerFactory } from "fastify";
-import { registerProjectRoutes } from "./project/routes.js";
-import { registerRunRoutes } from "./project/run.js";
-import type { KernelHostConfig } from "../config.js";
-import { registerResourceRoutes } from "./resource/routes.js";
-import { registerSessionRoutes } from "./session/routes.js";
-import { HttpFailure, httpFailure } from "./transport.js";
+import { registerProjectRoutes } from "./host/http/project/routes.js";
+import { registerRunRoutes } from "./host/http/project/run.js";
+import type { KernelHostConfig } from "./host/config.js";
+import { registerResourceRoutes } from "./host/http/resource/routes.js";
+import { registerSessionRoutes } from "./host/http/session/routes.js";
+import { HttpFailure, httpFailure } from "./host/http/transport.js";
 
 export interface HttpHostOptions {
   readonly authenticate: (token: string) => string | undefined;
@@ -64,6 +65,8 @@ export function createHttpHost(ctx: Context, options: HttpHostOptions) {
     if (!options.mayAccessProject(identity, projectId)) throw denied();
   }
 
+  server.get("/health", () => ({ status: "ok" }));
+
   const stop = options.stop;
   if (stop !== undefined) {
     server.post(`${prefix}/local/shutdown`, (request, reply) => {
@@ -79,4 +82,37 @@ export function createHttpHost(ctx: Context, options: HttpHostOptions) {
   registerResourceRoutes(ctx, transport);
   if (options.agent !== undefined) registerSessionRoutes(ctx, transport, options.agent);
   return server;
+}
+
+export async function startConfiguredHttpHost(
+  ctx: Context, env: NodeJS.ProcessEnv, agent: KernelHostConfig["agent"], stop: () => void,
+) {
+  const configuredPort = env.NAVO_HTTP_PORT ?? "3340";
+  const token = env.NAVO_HTTP_TOKEN;
+  const port = Number(configuredPort);
+  if (!/^\d+$/.test(configuredPort) || !Number.isInteger(port) || port < 0 || port > 65_535) {
+    throw new Error("NAVO_HTTP_PORT must be a valid port number.");
+  }
+  if (token === undefined || !/^[-_A-Za-z0-9]{32,256}$/.test(token)) {
+    throw new Error("NAVO_HTTP_TOKEN must contain 32–256 URL-safe characters.");
+  }
+  const secret = Buffer.from(token);
+  const origin = env.NAVO_HTTP_ORIGIN;
+  const host = createHttpHost(ctx, {
+    authenticate(candidate) {
+      const bytes = Buffer.from(candidate);
+      return bytes.length === secret.length && timingSafeEqual(bytes, secret) ? "owner" : undefined;
+    },
+    mayAccessProject: principal => principal === "owner",
+    agent, stop,
+    ...(origin === undefined ? {} : { origin }),
+  });
+  try {
+    const address = await host.listen({ host: "127.0.0.1", port });
+    process.stderr.write(`[navo-http] ${address}\n`);
+    return host;
+  } catch (error) {
+    await host.close();
+    throw error;
+  }
 }

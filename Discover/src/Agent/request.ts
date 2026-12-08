@@ -1,4 +1,4 @@
-import type { Context } from "cordis";
+import type { Context } from "../lifecycle.js";
 
 import type { MessageId, SessionId, StepId } from "../brand/index.js";
 import { collectStream } from "../llm/collect.js";

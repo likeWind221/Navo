@@ -1,4 +1,4 @@
-import { Context } from "cordis";
+import { Context } from "../../src/lifecycle.js";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -13,13 +13,13 @@ const contexts: Context[] = [];
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
+  await Promise.all(contexts.splice(0).map(ctx => ctx.close()));
   await removeRoots(roots);
 });
 
 async function close(ctx: Context) {
   contexts.splice(contexts.indexOf(ctx), 1);
-  await ctx.fiber.dispose();
+  await ctx.close();
 }
 
 async function app(path: string) {
@@ -114,7 +114,7 @@ describe("Known schema v1 upgrade", () => {
     const original = snapshot(path);
     const ctx = new Context();
     contexts.push(ctx);
-    await expect(ctx.plugin(StorageService, { path })).rejects.toMatchObject({ code: "storage-unavailable" });
+    expect(() => new StorageService(ctx, { path })).toThrow(expect.objectContaining({ code: "storage-unavailable" }));
     expect(snapshot(path)).toEqual(original);
   });
 });
