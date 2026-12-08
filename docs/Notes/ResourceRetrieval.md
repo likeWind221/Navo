@@ -42,7 +42,7 @@
 
 - 按用户确认，将项目内 Resource 的集合定位为项目资料库：统一组织参考资料与 Agent 成果，通过权限内检索、按需阅读和可核验引用支持长程任务。
 - 在 [后端计划](PlanningHistory.md#backend-plan) 登记 F13.0–F13.6 功能目标，并将 F13.1 拆为 F13.1a 共享资产生命周期内核、F13.1b 正文处理恢复和 F13.1c 用户资料补充与管理接入。
-- 在 [前端计划](PlanningHistory.md#frontend-plan) 登记桌面消费与验收边界；更新 [PRD](../PRD.md) 的旧阶段定义，使 Phase 11 自动推进、Phase 12 上下文压缩、Phase 13 项目资料库与当前计划一致；在 [索引](../README.md) 登记本记录。
+- 在 [前端计划](PlanningHistory.md#frontend-plan) 登记桌面消费与验收边界；更新 [原 Navo PRD](ResearchWorkspacePRD.md) 的旧阶段定义，使 Phase 11 自动推进、Phase 12 上下文压缩、Phase 13 项目资料库与当前计划一致；在 [索引](../README.md) 登记本记录。
 - 当前 Agent 串行维护上述共享文档；仅授权文档更新与推送，不实施代码、公共契约或真实模型实验。
 
 ### 关键决策
@@ -3046,7 +3046,7 @@ F13.6 保持进行中，前端状态不变。保留本轮失败现场与 Draft P
 
 ### 做了什么
 
-将改造拆成三个可沿现有入口独立交付的功能。实施状态见[后端待办](../Plan.md#后端)。
+将改造拆成三个可沿现有入口独立交付的功能。实施状态见[历史后端计划](PlanningHistory.md#backend-plan)。
 
 | 步骤 | 单独交付后的行为 | 设计边界 |
 | --- | --- | --- |

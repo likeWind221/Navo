@@ -1,147 +1,22 @@
-# Navo PRD：自适应长程 Agent 框架
+# Navo Discover 产品需求
 
-**版本：** v1.0（品牌与方向迁移）  
-**日期：** 2026-09-14  
-**定位：** Navo 是一个面向长程任务的自适应 Agent 框架。系统核心不绑定具体应用域，Research Workspace 是当前首个重点应用。
+以 Obsidian 中的 [Navo Discover 产品需求文档（PRD）](obsidian://open?vault=%E7%9F%A5%E8%AF%86%E5%BA%93&file=%E9%A1%B9%E7%9B%AE%E5%BC%80%E5%8F%91%2FNavo%20Discover%20%E4%BA%A7%E5%93%81%E9%9C%80%E6%B1%82%E6%96%87%E6%A1%A3%EF%BC%88PRD%EF%BC%89) 为产品依据。此处概述 v0.2（初步方案，待评审）的定位和范围，实施次序见 [开发待办](Plan.md)。
 
----
+## 产品定位
 
-## 1. 一句话描述
+Navo Discover 是本地优先的个性化内容发现与知识管理助手，面向希望持续发现专业内容并找回收藏资料的个人。首期从 AI、Agent、多模态模型和技术实践等主题验证。
 
-给定一个长程目标，Navo 将其组织为可执行、可动态修改的 Adaptive Roadmap，调度 Agent 与工具完成任务，并依据可检查的结果进行 Verification；当执行失败、证据不足或环境变化时，系统通过 Replanning 修改后续路线，而不是把计划视为一次性静态输出。
+用户设置兴趣与来源，本机主动查询可用来源，对统一条目去重并排序。用户浏览个性化 Feed 后可收藏或标记「不感兴趣」，反馈用于更新本地偏好。收藏逐步成为可检索的个人知识。
 
-## 2. 核心循环
+## 版本范围
 
-```text
-Goal
-  ↓
-Adaptive Roadmap
-  ↓
-Task / Agent / Tool Scheduling
-  ↓
-Execution
-  ↓
-Verification
-  ├─ Pass → Next Task
-  └─ Fail → Replanning / Roadmap Mutation
-                    ↓
-              Continue Execution
-```
+| 阶段 | 用户可获得的能力 |
+| --- | --- |
+| 首版 · 本地 Discover Feed | 以小红书为首个来源，在 Web 和 Electron 按需连接平台账号、发起关键词查询、查看采集状态、浏览结果及打开原文。本机去重并缓存结果，离线或失败时仍能浏览已缓存条目。随后完善兴趣设置、带理由的规则排序、收藏恢复和反馈。 |
+| 下一优先来源 · 抖音 | 验证授权、查询范围和可返回的视频字段，再据此排期。 |
+| 本地知识库 | 整理收藏，添加笔记和标签，离线检索并保留来源。 |
+| 多设备同步 | 用户主动开启同步，使用 Navo 账号同步选定的知识条目，支持增量补传、删除传播与冲突版本。 |
 
-核心原则：
+首版 Feed 在本机运行，使用时无需注册 Navo 账号或配置模型 Key。LLM 摘要、多模态理解、语义检索和 DeepSearch 按需求扩展，Multi-Agent、Roadmap 和 DAG 在 DeepSearch 出现具体编排需求时再评估。
 
-1. **Roadmap 是活的执行计划**：规划结果允许在执行中插入、跳过、替换、重排节点。
-2. **规划、执行与验证分离**：执行结果不能由执行者自行宣布为完成。当前由 Human 或协调节点的 Main Agent 判断节点是否完成，不设独立验证者。
-3. **证据驱动完成**：关键结论和任务完成状态需要可检查的 Artifact / Evidence 支撑。
-4. **Replanning 是一等能力**：失败、信息不足和目标变化都可以触发局部或全局重规划。
-5. **执行轨迹可追溯**：Roadmap 变化、任务执行、验证结果和关键产物应能被记录和重放。
-6. **核心与应用域分离**：Research、Coding、Learning 等模式通过领域适配层使用同一套 Core，不把领域语义写进通用 Runtime。
-
-## 3. Adaptive Roadmap
-
-Navo 不把整个规划模型限定为严格 DAG。Roadmap 可以包含多种关系和执行语义：
-
-```text
-Hard dependency     A → B
-Soft order          A ⇢ B
-Parallel            A ─┬→ B
-                       └→ C
-Skippable           A ─────→ C
-Replaceable         B → B'
-Dynamic insertion   A → X → B
-```
-
-具体数据结构由 Phase 9 设计确定，但 Core 需要能够表达：
-
-- 强依赖与弱依赖；
-- 推荐顺序与可并行任务；
-- 可跳过、可替换和动态插入任务；
-- Roadmap 版本与修改原因；
-- 当前可执行任务集合；
-- 用户确认点与自动执行边界。
-
-## 4. 核心架构
-
-```text
-Navo Core
-├─ Agent Runtime
-├─ Tool Runtime
-├─ Session / Event Record
-├─ Adaptive Roadmap
-├─ Scheduler
-├─ Verification
-├─ Memory
-└─ Mode Adapter
-    └─ Research Workspace   ← 当前重点
-```
-
-Session、LLM、Tool、Agent Runtime、Search / Fetch 与文件工具构成 Navo 的通用执行基础。工作区通过 HTTP 使用这些能力，浏览器与 Electron 加载同一个应用。
-
-## 5. Research Workspace
-
-Research 是 Navo 当前优先验证的垂直应用，但不是 Core 的唯一目标域。
-
-```text
-Research Goal
-      ↓
-Adaptive Research Roadmap
-      ↓
-Literature / Code / Data Execution
-      ↓
-Evidence
-      ↓
-Claim-Evidence Graph
-      ↓
-Verification
-      ↓
-Research Artifact
-      ↓
-Replanning
-```
-
-Research Workspace 后续可包含：
-
-- 文献检索与论文库；
-- Claim-Evidence Graph；
-- 代码实验与数据分析；
-- RAG / Domain Knowledge；
-- Research Memory；
-- LaTeX Editor 与 PDF Preview；
-- 人机共同干预 Roadmap 的工作区。
-
-这些属于 Research 领域能力，不应反向污染 Navo Core 的通用抽象。
-
-## 6. 近期阶段
-
-| Phase | 核心问题 | 目标产物 |
-|---|---|---|
-| Phase 9 | Agent 如何可靠执行长程任务？ | Adaptive Roadmap Runtime |
-| Phase 10 | 项目如何跨重启持续推进，系统如何知道任务真的完成？ | Durable Project（持久化与恢复）+ Main 判断节点完成 |
-| Phase 11 | 项目能否在无人逐个确认时自动推进？ | 人工 / 全自动两种推进模式 |
-| Phase 12 | 长程任务接近上下文上限时如何继续？ | Session 上下文压缩、主动压缩与超窗恢复 |
-| Phase 13 | 用户和 Agent 如何找到并使用项目中的资料？ | 基于 Resource 的项目资料库、权限内内容检索与可核验引用 |
-
-Phase 13 将项目内 Resource 的集合升级为项目资料库，统一组织用户参考资料与 Agent 成果，让 Main / Node 按需查找、阅读和引用相关内容，支持有依据的长程任务执行。RAG 服务于这条任务流程；分类、来源与权限保留明确的产品规则。当前阶段限定项目内，不包含跨项目知识库、Session 历史召回、外部知识库同步或复杂扫描件理解。用户于 2026-10-22 明确选择 GraphRAG 路线，具体图谱、Embedding、向量存储与检索算法按 F13.3a 技术设计及后续验收确定。
-
-阶段拆分与状态以 [后端计划](Notes/PlanningHistory.md#backend-plan) 为准，桌面消费与正式 UI 验收由 [前端计划](Notes/PlanningHistory.md#frontend-plan) 承接。已确认阶段规划不等于开始或完成任何子步骤，详见 [F13 规划记录](Notes/ResourceRetrieval.md#devlog-f13-plan)。Research Memory、Claim-Evidence Graph 与 Human-AI Co-evolution 保留为后续方向，暂不分配新阶段编号。
-
-Coding 与 Learning 暂作为验证 Core 通用性的后续 Mode Adapter，不在当前阶段同时做成完整产品。
-
-## 7. 当前边界
-
-本 PRD 当前不规定：
-
-- Adaptive Roadmap 的最终 Schema、调度算法和持久化格式；
-- Multi-Agent 的固定角色数量；
-- Verification 的具体模型、评分器或阈值；
-- RAG、长期记忆或自进化的最终实现；
-- Research Workspace 的最终 UI 布局；
-- Coding / Learning 模式的完整产品设计。
-
-这些内容应在对应 Phase 中按可验收目标逐步确定，而不是在品牌迁移阶段提前固化。
-
-## 8. 与 SkillWorld 的关系
-
-SkillWorld 是 Navo 的前身。Phase 0–8 主要完成 Agent Harness 与早期 Learning Prototype，验证了 Session、LLM、Tools、Agent Runtime、Node、Search / Fetch、文件工具、RPC 与 Electron 全链路。
-
-自 2026-09-14 起，项目品牌迁移为 Navo，并将产品主线从“Learning-first DAG Agent”调整为“通用 Long-Horizon Agent Core + Research-first Workspace”。原 SkillWorld PRD 作为历史设计保留，不再作为当前产品定义。
+当前演示状态和后续模块边界见 [系统设计](SystemDesign.md)。此前的长程 Agent 框架和 Research Workspace 产品定义归入 [项目历史](README.md#research-workspace-与-agent-框架历史)。
