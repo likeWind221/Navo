@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { host, workspace } from "./helpers.js";
 
@@ -15,7 +16,7 @@ it("authenticates and validates the project creation route before changing works
   const response = await server.inject({ ...create(), headers });
   expect(response.statusCode).toBe(201);
   const created = response.json();
-  expect(created).toMatchObject(payload);
+  expect(created).toMatchObject({ ...payload, workspaceRoot: await realpath(payload.workspaceRoot) });
   expect((await server.inject({ url: projects, headers })).json()).toEqual({ projects: [created] });
 });
 
