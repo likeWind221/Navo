@@ -16,24 +16,14 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "test": "vitest run",
-    "qa:f2-6": "electron out/main/chat.js",
-    "qa:f3-6": "electron out/main/f36.js",
     "qa:icons": "electron scripts/qa/icons.cjs",
-    "qa:markdown": "electron out/main/markdown.js",
-    "qa:process": "electron scripts/qa/process.cjs",
-    "qa:project": "electron out/main/project.js",
-    "qa:main": "electron out/main/main.js",
-    "qa:node": "electron out/main/node.js",
-    "qa:review": "electron out/main/review.js",
-    "qa:session-context": "electron out/main/session.js",
-    "qa:resource": "electron out/main/resource.js",
     "qa:f71": "electron scripts/qa/f71.cjs",
     "qa:f72": "electron scripts/qa/f72.cjs",
-    "qa:f72-real": "electron scripts/qa/f72-real.cjs",
-    "qa:f71-real": "electron scripts/qa/f71-real.cjs",
     "qa:visual": "electron scripts/qa/visual.cjs",
     "demo:visual": "node scripts/demo/visual.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "qa:http": "electron scripts/qa/http.cjs",
+    "qa:f18": "playwright test --config scripts/qa/f18/playwright.config.mjs"
   },
   "dependencies": {
     "katex": "0.16.47",
@@ -52,6 +42,7 @@
     "three": "0.186.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/mdast": "4.0.4",
     "@types/node": "24.13.3",
     "@types/react": "19.2.18",

@@ -1,9 +1,9 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEventId, createMessageId, createSessionId, createTurnId } from "../../src/brand/ids.js";
+import { createEventId, createMessageId, createSessionId, createTurnId } from "../../src/brand/index.js";
 import { parseSessionHistory } from "../../src/session/history.js";
-import { SessionStore } from "../../src/session/store.js";
+import { SessionStore } from "../../src/session/index.js";
 
 const id = createSessionId("history");
 const ctx = new Context();

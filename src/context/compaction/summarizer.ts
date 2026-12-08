@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Context } from "cordis";
 
-import { createMessageId } from "../../brand/ids.js";
+import { createMessageId } from "../../brand/index.js";
 import { collectStream } from "../../llm/collect.js";
 import type { Message, TokenUsage } from "../../llm/types.js";
 import { runWithModelRetries } from "../../agent/limits.js";

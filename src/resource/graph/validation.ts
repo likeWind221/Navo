@@ -1,5 +1,5 @@
 import type { JsonObject, ToolSchema } from "../../llm/types.js";
-import type { ExtractedEntity, ExtractedRelation, GraphExtraction } from "../../storage/graph.js";
+import type { ExtractedEntity, ExtractedRelation, GraphExtraction } from "../../storage/resource/graph.js";
 import { GraphError } from "./errors.js";
 
 export const GRAPH_TOOL: ToolSchema = {

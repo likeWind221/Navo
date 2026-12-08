@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { MessageId, SessionId, StepId } from "../brand/ids.js";
+import type { MessageId, SessionId, StepId } from "../brand/index.js";
 import { collectStream } from "../llm/collect.js";
 import type { CollectedStream } from "../llm/collect.js";
 import type { FinishReason, GenerateRequest, LlmFailure } from "../llm/types.js";
@@ -11,8 +11,8 @@ import type { ModelCompletion, TurnModelConfig, TurnScope } from "./types.js";
 import { inspectContextPressure, publishContextPressure } from "../context/pressure.js";
 import { compactSession } from "../context/compaction/compact.js";
 import { estimateMessage, measureContext } from "../context/meter.js";
-import { turnContextMessage } from "../context/turn.js";
-import type { TurnContextSnapshot } from "../context/turn.js";
+import { turnContextMessage } from "../context/index.js";
+import type { TurnContextSnapshot } from "../context/index.js";
 
 export async function requestModel(
   ctx: Context,

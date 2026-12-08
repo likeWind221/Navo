@@ -1,10 +1,10 @@
 import type { Context } from "cordis";
 
-import { createResourceId } from "../../../brand/ids.js";
+import { createResourceId } from "../../../brand/index.js";
 import type {
   ResourceId,
   SessionId,
-} from "../../../brand/ids.js";
+} from "../../../brand/index.js";
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
 import {
   AgentBindingError,

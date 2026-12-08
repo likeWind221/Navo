@@ -7,6 +7,35 @@ import { resolveKernelHostConfig } from "../../src/host/config.js";
 
 const DEFAULT_ENV = { DEEPSEEK_API_KEY: "test-key" } as const;
 
+describe("Kernel Host model and search config", () => {
+  it("defaults to thinking mode with a bounded output budget", () => {
+    const config = resolveKernelHostConfig(DEFAULT_ENV);
+    expect(config).toMatchObject({
+      provider: "deepseek",
+      adapter: { enableThinking: true },
+      agent: {
+        model: { model: "deepseek-flash", maxTokens: 8_192 },
+        toolNames: ["web_fetch", "read", "shell", "edit", "write"],
+      },
+    });
+    expect(config.search).toBeUndefined();
+  });
+
+  it("enables web search only when a trusted Exa key is configured", () => {
+    const config = resolveKernelHostConfig({ ...DEFAULT_ENV, EXA_API_KEY: "exa-secret" });
+    expect(config.search).toEqual({ apiKey: "exa-secret" });
+    expect(config.agent.toolNames).toEqual(["web_search", "web_fetch", "read", "shell", "edit", "write"]);
+    expect(Object.isFrozen(config.agent.toolNames)).toBe(true);
+  });
+
+  it("validates explicit thinking and output-budget overrides", () => {
+    expect(resolveKernelHostConfig({ ...DEFAULT_ENV, LLM_ENABLE_THINKING: "false", LLM_MAX_TOKENS: "4096" }))
+      .toMatchObject({ adapter: { enableThinking: false }, agent: { model: { maxTokens: 4_096 } } });
+    expect(() => resolveKernelHostConfig({ ...DEFAULT_ENV, LLM_MAX_TOKENS: "65537" })).toThrow("LLM_MAX_TOKENS");
+    expect(() => resolveKernelHostConfig({ ...DEFAULT_ENV, EXA_API_KEY: "not printable\n" })).toThrow("EXA_API_KEY");
+  });
+});
+
 describe("Kernel Host storage config", () => {
   it("stores Navo state under the user home by default", () => {
     expect(resolveKernelHostConfig(DEFAULT_ENV).storage).toEqual({ path: join(homedir(), ".navo", "navo.db") });

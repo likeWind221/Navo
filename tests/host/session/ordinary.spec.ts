@@ -1,40 +1,116 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { createAgentTurnHandler } from "../../../src/host/turn.js";
-import { createAgentTurnV2Handler } from "../../../src/host/turn/v2.js";
-import { createApp } from "../../../src/app.js";
-import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
-import type { Context } from "cordis";
+import type { OrdinarySessionEntryV1 } from "../../../shared/http/session.js";
+import { modelResponse } from "../../helpers/runtime.js";
+import { host, sessionsPath } from "./helpers.js";
 
-const contexts: Context[] = [];
+describe("HTTP ordinary sessions", () => {
+  it("creates, lists, renames, archives, and restores an ordinary session", async () => {
+    const { client, server } = await host();
+    const denied = await server.inject({ url: sessionsPath });
+    expect(denied.statusCode).toBe(401);
 
-afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()));
-});
+    const created = await client.inject("POST", sessionsPath, { title: "Original" });
+    expect(created.statusCode).toBe(201);
+    const { sessionId, revision } = created.json<OrdinarySessionEntryV1>();
+    const path = `${sessionsPath}/${sessionId}`;
+    const initial = await client.inject("GET", `${sessionsPath}?query=ORIGINAL&status=active&limit=1`);
+    expect(initial.json()).toMatchObject({ entries: [{ sessionId, title: "Original" }] });
 
-describe("ordinary Session Host turn gates", () => {
-  it("rejects archived Sessions before starting agent.turn.v1", async () => {
-    await assertArchived(createAgentTurnHandler);
+    const mismatch = await client.inject("POST", `${path}/rename`, { sessionId: "another", title: "Invalid", expectedRevision: revision });
+    expect(mismatch.statusCode).toBe(400);
+    const renamed = await client.inject("POST", `${path}/rename`, { title: "Updated", expectedRevision: revision });
+    expect(renamed.json()).toMatchObject({ sessionId, title: "Updated", revision: revision + 1 });
+    const conflict = await client.inject("POST", `${path}/archive`, { expectedRevision: revision });
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({ code: "session-revision-conflict" });
+
+    const archived = await client.inject("POST", `${path}/archive`, { expectedRevision: revision + 1 });
+    expect(archived.json()).toMatchObject({ sessionId, status: "archived" });
+    const restored = await client.inject("POST", `${path}/restore`, { expectedRevision: revision + 2 });
+    expect(restored.json()).toMatchObject({ sessionId, status: "active" });
   });
 
-  it("rejects archived Sessions before starting agent.turn.v2", async () => {
-    await assertArchived(createAgentTurnV2Handler);
+  it("rejects archived sessions before running the model", async () => {
+    const { ctx, client, adapter } = await host();
+    const { sessionId, revision } = ctx.sessionDirectory.create("Archived");
+    ctx.sessionDirectory.archive(sessionId, revision);
+
+    const response = await client.inject("POST", `${sessionsPath}/${sessionId}/turns`, {
+      requestId: "archived", text: "hello",
+    });
+    expect(response.headers["content-type"]).toContain("text/event-stream");
+    expect(response.body).toContain("event: error");
+    expect(response.body).toContain('"code":"session-archived"');
+    expect(adapter.requests).toHaveLength(0);
+  });
+
+  it("streams a model turn and makes the messages available in history", async () => {
+    const { ctx, client, server } = await host([modelResponse([{ type: "text", text: "hello back" }])]);
+    const { sessionId } = ctx.sessionDirectory.create("Conversation");
+    const url = `${sessionsPath}/${sessionId}/turns`;
+
+    const invalid = await server.inject({ method: "POST", url,
+      headers: { authorization: "Bearer session-test", "content-type": "application/json" }, payload: "not-json" });
+    expect(invalid.statusCode).toBe(400);
+    const response = await client.inject("POST", url, {
+      requestId: "turn", text: "hello",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('"type":"turn-started"');
+    expect(response.body).toContain('"type":"turn-completed"');
+    expect((await client.history({ sessionId, limit: 50 })).entries).toMatchObject([
+      { message: { role: "user", content: [{ type: "text", text: "hello" }] } },
+      { message: { role: "assistant", content: [{ type: "text", text: "hello back" }] } },
+    ]);
+  });
+
+  it("cancels a running turn when the SSE connection closes", async () => {
+    const { ctx, server, adapter } = await host([{ kind: "hang", eventsBeforeHang: [
+      { type: "content-started", contentIndex: 0, contentType: "text" },
+      { type: "content-delta", contentIndex: 0, contentType: "text", delta: "partial" },
+    ] }]);
+    const { sessionId } = ctx.sessionDirectory.create("Conversation");
+    const origin = await server.listen({ host: "127.0.0.1", port: 0 });
+    const controller = new AbortController();
+    const response = await fetch(`${origin}${sessionsPath}/${sessionId}/turns`, {
+      method: "POST", signal: controller.signal,
+      headers: { authorization: "Bearer session-test", "content-type": "application/json", connection: "close" },
+      body: JSON.stringify({ requestId: "cancel", text: "hello" }),
+    });
+    try {
+      expect(response.headers.get("content-type")).toContain("text/event-stream");
+      await expect.poll(() => adapter.requests).toHaveLength(1);
+    } finally {
+      controller.abort();
+    }
+    await expect.poll(() => ctx.sessions.getEvents(sessionId).at(-1)).toMatchObject({
+      type: "turn-ended", data: { status: "cancelled" },
+    });
+    expect(adapter.requests[0]?.signal?.aborted).toBe(true);
+  });
+
+  it("streams session commands with the invocation identifier", async () => {
+    const { ctx, client } = await host();
+    const { sessionId } = ctx.sessionDirectory.create();
+    const response = await client.inject("POST", `${sessionsPath}/${sessionId}/commands`, {
+      commandId: "command", name: "hello", args: "",
+    });
+    expect(response.statusCode).toBe(200);
+    const events = response.body.split("\n").flatMap(line =>
+      line.startsWith("data: ") ? [JSON.parse(line.slice(6))] : []);
+    expect(events).toMatchObject([
+      { commandId: "command", type: "command-started" },
+      { commandId: "command", type: "command-completed", summary: "hello" },
+    ]);
+  });
+
+  it("applies project authorization to a project-bound session", async () => {
+    const { ctx, client } = await host();
+    const { mainSessionId } = ctx.projects.create({ name: "Private project", goal: "Private goal" });
+    await expect(client.context(mainSessionId)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    await expect(client.history({ sessionId: mainSessionId, limit: 50 })).rejects.toMatchObject({ status: 403 });
+    const response = await client.inject("POST", `${sessionsPath}/context/events`, { sessionId: mainSessionId });
+    expect(response.statusCode).toBe(403);
   });
 });
-
-async function assertArchived(createHandler: typeof createAgentTurnHandler | typeof createAgentTurnV2Handler): Promise<void> {
-    const ctx = await createApp({
-      storage: { path: ":memory:" },
-      node: { session: { model: { provider: "mock", model: "test" } } },
-    });
-    contexts.push(ctx);
-    ctx.llm.registerAdapter("mock", new MockLLMAdapter([]));
-    const session = ctx.sessionDirectory.create("Archived");
-    ctx.sessionDirectory.archive(session.sessionId, session.revision);
-    const handler = createHandler(ctx, { model: { provider: "mock", model: "test" } });
-    const iterator = handler({ sessionId: String(session.sessionId), requestId: "request", text: "hello" }, new AbortController().signal)
-      [Symbol.asyncIterator]();
-    await expect(iterator.next()).rejects.toMatchObject({
-      code: "remote-error", failure: { code: "session-archived" },
-    });
-}

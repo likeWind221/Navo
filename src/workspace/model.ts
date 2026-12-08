@@ -1,4 +1,4 @@
-import type { ProjectId } from "../brand/ids.js";
+import type { ProjectId } from "../brand/index.js";
 
 export interface ProjectWorkspace {
   readonly projectId: ProjectId;

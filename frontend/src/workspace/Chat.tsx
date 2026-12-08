@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import type { UIEvent } from "react";
-import type { DesktopAgentApi } from "../../shared/agent.js";
+import type { AgentApi } from "../../shared/agent.js";
 import { Composer } from "./chat/Composer";
 import { MessageList } from "./chat/List";
 import { useAgentConversation } from "./chat/conversation/hook";
 import styles from "./style.module.css";
 
-export function ChatWorkspace({ api }: { api?: DesktopAgentApi | undefined }): React.JSX.Element {
+export function ChatWorkspace({ api }: { api?: AgentApi | undefined }): React.JSX.Element {
   const { state, isBusy, send, cancel } = useAgentConversation(api);
   const historyRef = useRef<HTMLDivElement>(null);
   const shouldFollowMessages = useRef(true);

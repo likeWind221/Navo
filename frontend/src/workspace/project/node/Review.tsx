@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { NodeV1 } from "../../../../../rpc/project.js";
-import { PROJECT_REVIEW_REASON_MAX_CHARS } from "../../../../../rpc/project.js";
-import type { DesktopProjectFailure } from "../../../../shared/project.js";
+import type { NodeV1 } from "../../../../../shared/http/project.js";
+import { PROJECT_REVIEW_REASON_MAX_CHARS } from "../../../../../shared/http/project.js";
+import type { ProjectFailure } from "../../../../shared/project.js";
 import { projectFailureMessage } from "../failure";
 import styles from "./style.module.css";
 
@@ -9,7 +9,7 @@ export type NodeReviewAction = "complete" | "rework" | "skip";
 
 export interface NodeReviewControls {
   readonly busy: boolean;
-  readonly failure: DesktopProjectFailure | null;
+  readonly failure: ProjectFailure | null;
   readonly mainReviewBusy: boolean;
   readonly onReview: (action: NodeReviewAction, reason: string) => Promise<boolean>;
   readonly onAskMain: () => void;
@@ -123,7 +123,7 @@ export function NodeReview({ node, controls }: { readonly node: NodeV1; readonly
         <div><button type="button" onClick={() => { setSelected(null); setReason(""); }}>取消</button>
           <button type="submit" disabled={busy || !reason.trim()}>{busy ? "提交中…" : actionLabels[selected]}</button></div>
       </form>}
-      {controls === undefined && <p className={styles.muted}>验收操作仅在桌面应用中可用。</p>}
+      {controls === undefined && <p className={styles.muted}>项目服务未连接，无法验收。</p>}
       {controls !== undefined && !node.actions.complete && !node.actions.rework && !node.actions.skip && !node.actions.review && !busy && <p className={styles.muted}>当前没有可用的验收操作。</p>}
     </section>
   </section>;

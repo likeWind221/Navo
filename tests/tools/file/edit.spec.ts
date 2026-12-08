@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { SessionId, ToolCallId } from "../../../src/brand/ids.js";
+import type { SessionId, ToolCallId } from "../../../src/brand/index.js";
 import { createEditTool, editTextFile } from "../../../src/tools/builtins/file/edit.js";
 import { FILE_LIMITS, type EditRequest } from "../../../src/tools/builtins/file/types.js";
 

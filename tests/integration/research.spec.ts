@@ -1,7 +1,7 @@
 import type { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 import { MockFetchCore } from "../../src/tools/builtins/fetch/mock.js";
 import { READ_MAILBOX_TOOL_NAME } from "../../src/tools/builtins/mailbox/read.js";

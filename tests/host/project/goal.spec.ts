@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { AgentTurnV2Event, ProjectFollowV1 } from "../../../rpc/index.js";
-import { projectCreateMethod, projectFollowMethod, projectGetMethod, projectTurnMethod } from "../../../rpc/index.js";
-import { createProjectId } from "../../../src/brand/ids.js";
+import type { AgentTurnV2Event } from "../../../shared/http/content.js";
+import type { ProjectFollowV1 } from "../../../shared/http/project.js";
+import { createProjectId } from "../../../src/brand/index.js";
 import { SET_PROJECT_GOAL_TOOL_NAME } from "../../../src/tools/builtins/project/goal.js";
 import { CREATE_ROADMAP_TOOL_NAME } from "../../../src/tools/builtins/roadmap/create-roadmap.js";
 import { modelResponse } from "../../helpers/runtime.js";
 import { toolCall } from "../../helpers/tools.js";
-import { call, host, workspace } from "./helpers.js";
+import { host, workspace } from "./helpers.js";
 
 const plan = {
   reason: "User agreed to the restated goal",
@@ -33,16 +33,16 @@ describe("Kernel Host Project goal confirmation", () => {
       modelResponse([toolCall("late", SET_PROJECT_GOAL_TOOL_NAME, { goal: "Something else" })], "tool-calls"),
       modelResponse([{ type: "text", text: "Goal is locked." }]),
     ]);
-    const created = await call(client, projectCreateMethod, { name: "Draft", goal: null, workspaceRoot: await workspace() });
+    const created = await client.createProject({ name: "Draft", goal: null, workspaceRoot: await workspace() });
     expect(created).toMatchObject({ goal: null, revision: 1 });
 
     const follow = new AbortController();
-    const frames = client.stream(projectFollowMethod, { projectId: created.projectId }, { signal: follow.signal })
+    const frames = client.follow(created.projectId, follow.signal)
       [Symbol.asyncIterator]();
     const next = async (): Promise<ProjectFollowV1> => (await frames.next()).value as ProjectFollowV1;
     expect((await next()).detail.project).toMatchObject({ goal: null, revision: 1 });
 
-    const first = await collect(client.stream(projectTurnMethod, {
+    const first = await collect(client.turn({
       projectId: created.projectId, requestId: "agree", text: "Yes, plan it.", target: { kind: "main" },
     }));
     expect(first.at(-1)?.type).toBe("turn-completed");
@@ -52,17 +52,17 @@ describe("Kernel Host Project goal confirmation", () => {
     let frame = await next();
     while (frame.detail.project.goal === null) frame = await next();
     expect(frame.detail.project).toMatchObject({ goal: "Survey agent memory", revision: 2 });
-    const detail = await call(client, projectGetMethod, { projectId: created.projectId });
+    const detail = await client.getProject(created.projectId);
     expect(detail.project).toMatchObject({ goal: "Survey agent memory", revision: 2 });
     expect(detail.roadmap?.nodes.map(node => node.title)).toEqual(["Survey"]);
 
-    await collect(client.stream(projectTurnMethod, {
+    await collect(client.turn({
       projectId: created.projectId, requestId: "change", text: "Change the goal", target: { kind: "main" },
     }));
     expect(JSON.stringify(adapter.requests[5]?.messages)).toContain("goal is locked");
     expect(ctx.projects.getEvents(createProjectId(created.projectId)).map(event => event.type))
       .toEqual(["project-created", "project-goal-set"]);
-    expect((await call(client, projectGetMethod, { projectId: created.projectId })).project.goal)
+    expect((await client.getProject(created.projectId)).project.goal)
       .toBe("Survey agent memory");
 
     follow.abort();

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import { resolveKernelHostConfig } from "../../src/host/config.js";
-import { createAgentTurnV2Handler } from "../../src/host/turn/v2.js";
+import { createSessionTurnHandler } from "../../src/host/http/session/turn.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 
 import { createFileEnvironment } from "../../src/tools/builtins/file/path.js";
@@ -71,7 +71,7 @@ describe("desktop Host tool availability", () => {
       ]);
       ctx.llm.registerAdapter(config.provider, adapter);
       const events = [];
-      const handler = createAgentTurnV2Handler(ctx, config.agent);
+      const handler = createSessionTurnHandler(ctx, config.agent);
       for await (const event of handler({
         sessionId: "tool-audit", requestId: "tool-audit-turn", text: "List available tools",
       }, new AbortController().signal)) events.push(event);

@@ -1,8 +1,8 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createMessageId, createSessionId } from "../../src/brand/ids.js";
-import { SessionStore } from "../../src/session/store.js";
+import { createMessageId, createSessionId } from "../../src/brand/index.js";
+import { SessionStore } from "../../src/session/index.js";
 
 const contexts = new Set<Context>();
 

@@ -6,7 +6,7 @@ import { FileObservationStore } from "../../../src/tools/builtins/file/observati
 import { createReadTool, readTextFile } from "../../../src/tools/builtins/file/read.js";
 import { buildReadWindow, formatReadResult } from "../../../src/tools/builtins/file/read/window.js";
 import { FILE_LIMITS, type ReadRequest, type ReadResult } from "../../../src/tools/builtins/file/types.js";
-import type { SessionId, ToolCallId } from "../../../src/brand/ids.js";
+import type { SessionId, ToolCallId } from "../../../src/brand/index.js";
 
 let root: string;
 const signal = new AbortController().signal;

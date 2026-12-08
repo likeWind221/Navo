@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { JsonObject } from "../../src/llm/types.js";
 import { TEST_TOOL_NAMES, TestTools } from "../../src/tools/testing.js";
-import { ToolExecutionError } from "../../src/tools/service.js";
+import { ToolExecutionError } from "../../src/tools/index.js";
 import {
   createToolTestKit,
   toolCall,

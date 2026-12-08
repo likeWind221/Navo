@@ -4,13 +4,13 @@ import { Service } from "cordis";
 import type { Context } from "cordis";
 
 import type { RunTurnInput, SessionAgentContext, TurnModelConfig, TurnResult } from "../agent/types.js";
-import { createMessageId } from "../brand/ids.js";
-import type { NodeId, ProjectId, SessionId } from "../brand/ids.js";
-import { createProjectTurnContext } from "./context.js";
+import { createMessageId } from "../brand/index.js";
+import type { NodeId, ProjectId, SessionId } from "../brand/index.js";
+import { createProjectTurnContext } from "./session/context.js";
 import { requireMainBinding } from "./binding.js";
 import { ProjectError } from "./errors.js";
 import type { ProjectSnapshot } from "./model.js";
-import { createMainAgentProfile } from "./profile.js";
+import { createMainAgentProfile } from "./session/profile.js";
 
 export interface MainSessionServiceConfig {
   readonly model: TurnModelConfig;

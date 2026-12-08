@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ProjectId, SessionId } from "../../src/brand/ids.js";
+import type { ProjectId, SessionId } from "../../src/brand/index.js";
 import { projectNode } from "../../src/node/projector.js";
 import { projectRoadmap } from "../../src/roadmap/projector.js";
 import { createWorld, flushUntil } from "./autorun/helpers.js";

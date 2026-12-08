@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { ProjectId } from "../../src/brand/ids.js";
+import type { ProjectId } from "../../src/brand/index.js";
 import { abortActive } from "./setup.js";
 import { captureRestartState, restartEvidence } from "./state.js";
 

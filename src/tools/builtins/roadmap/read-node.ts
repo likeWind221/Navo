@@ -1,6 +1,7 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
-import { createNodeId } from "../../../brand/ids.js";
+import { createNodeId } from "../../../brand/index.js";
 import type { JsonObject } from "../../../llm/types.js";
 import { AgentBindingError, requireMainBinding } from "../../../project/binding.js";
 import { ToolExecutionError } from "../../errors.js";
@@ -78,10 +79,8 @@ export function createReadNodeTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const ReadNodeTool = Object.assign(
-  function registerReadNodeTool(ctx: Context): () => void {
-    const dispose = ctx.effect(() => ctx.tools.register(createReadNodeTool(ctx)), "roadmap.read-node-tool");
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes"] },
+export const ReadNodeTool = defineToolPlugin(
+  "roadmap.read-node-tool",
+  ["projects", "nodes"],
+  createReadNodeTool,
 );

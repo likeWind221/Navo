@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import type { DesktopProjectApi, DesktopProjectEvent } from "../../../shared/project.js";
-import type { NodeV1, ProjectDetailV1 } from "../../../../rpc/project.js";
+import type { ProjectApi, ProjectEvent } from "../../../shared/project.js";
+import type { NodeV1, ProjectDetailV1 } from "../../../../shared/http/project.js";
 import { ProjectWorkspace } from "../../../src/workspace/project/Workspace";
 import "../../../src/styles.css";
 
@@ -16,16 +16,16 @@ let detail: ProjectDetailV1 = {
   main: { sessionId: "main-qa", turnActive: false },
   roadmap: { revision: 1, nodes, edges: [{ from: "1", to: "2" }, { from: "1", to: "3" }, { from: "1", to: "4" }, { from: "2", to: "5" }, { from: "3", to: "5" }, { from: "4", to: "5" }] },
 };
-const listeners = new Set<(event: DesktopProjectEvent) => void>();
+const listeners = new Set<(event: ProjectEvent) => void>();
 let follows = 0;
 let turns = 0;
-function emit(event: DesktopProjectEvent): void { for (const listener of listeners) listener(event); }
+function emit(event: ProjectEvent): void { for (const listener of listeners) listener(event); }
 function publish(): void { emit({ type: "follow-snapshot", projectId: detail.project.projectId, operationId: "follow-" + follows, snapshot: { mailboxSequence: 0, resourceRevision: 0, detail } }); }
 const unsupported = async (): Promise<never> => { throw new Error("Unexpected QA API call"); };
-const api: DesktopProjectApi = {
+const api: ProjectApi = {
   list: unsupported, create: unsupported, get: unsupported, review: unsupported, autoRunStart: unsupported, autoRunPause: unsupported, autoRunResume: unsupported, autoRunGet: unsupported, chooseWorkspace: unsupported,
   async getSessions() { return { type: "ok", value: { projectId: detail.project.projectId, sessions: nodes.map(node => ({ owner: { kind: "node" as const, nodeId: node.nodeId }, status: "unestablished" as const })) } }; },
-  onEvent(listener: (event: DesktopProjectEvent) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  onEvent(listener: (event: ProjectEvent) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   async startFollow() { follows += 1; queueMicrotask(publish); return { type: "ok", value: { subscriptionId: "follow-" + follows } }; },
   async cancel() { return { type: "ok", value: null }; },
   async startTurn() { turns += 1; return { type: "failed", failure: { code: "invalid-state", message: "QA does not run agents" } }; },

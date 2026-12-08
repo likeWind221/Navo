@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import type { Context } from "cordis";
 
-import type { SessionId } from "../../src/brand/ids.js";
+import type { SessionId } from "../../src/brand/index.js";
 import { estimateMessage, estimateRequest } from "../../src/context/meter.js";
 import type { Message } from "../../src/llm/types.js";
 import type { SessionEvent } from "../../src/session/types.js";

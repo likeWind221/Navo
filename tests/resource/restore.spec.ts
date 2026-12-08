@@ -9,11 +9,11 @@ import { tmpdir } from "node:os";
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { ProjectId } from "../../src/brand/ids.js";
-import { NodeStore } from "../../src/node/store.js";
+import type { ProjectId } from "../../src/brand/index.js";
+import { NodeStore } from "../../src/node/index.js";
 import { ProjectStore } from "../../src/project/store.js";
-import { ResourceService } from "../../src/resource/service.js";
-import { ProjectWorkspaceStore } from "../../src/workspace/store.js";
+import { ResourceService } from "../../src/resource/index.js";
+import { ProjectWorkspaceStore } from "../../src/workspace/index.js";
 import { memoryStorage } from "../helpers/storage.js";
 
 const contexts: Context[] = [];

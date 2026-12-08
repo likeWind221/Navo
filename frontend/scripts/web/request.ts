@@ -1,4 +1,5 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
+import { workspaceIdentityHeader, workspaceIdentityPath, workspaceShutdownHeader } from "./discovery.js";
 
 const apiRoute = /^\/api\/v1(?:[/?]|$)/;
 
@@ -8,6 +9,8 @@ export function localWebRequest(request: IncomingMessage, response: ServerRespon
   readonly api: RequestListener;
   readonly page: RequestListener | undefined;
   readonly shutdown: () => void;
+  readonly shutdownKey: string | null | undefined;
+  readonly instanceId: string | undefined;
 }): void {
   if (!apiRoute.test(request.url ?? "")) {
     if (options.page === undefined) response.writeHead(503).end();
@@ -19,7 +22,17 @@ export function localWebRequest(request: IncomingMessage, response: ServerRespon
     response.end(JSON.stringify({ message: "本机 Host 只接受来自 Navo Web 页面的请求。" }));
     return;
   }
+  if (request.method === "GET" && request.url === workspaceIdentityPath) {
+    if (options.instanceId === undefined) response.writeHead(404).end();
+    else response.writeHead(204, { "Cache-Control": "no-store", [workspaceIdentityHeader]: options.instanceId }).end();
+    return;
+  }
   if (request.method === "POST" && request.url === "/api/v1/local/shutdown") {
+    if (options.shutdownKey === undefined
+      || (options.shutdownKey !== null && request.headers[workspaceShutdownHeader.toLowerCase()] !== options.shutdownKey)) {
+      response.writeHead(403, { "Cache-Control": "no-store" }).end();
+      return;
+    }
     response.writeHead(204, { "Cache-Control": "no-store" });
     response.end(options.shutdown);
     return;
@@ -34,5 +47,5 @@ export function acceptsLocalApiRequest({ method, headers }: Pick<IncomingMessage
   if (site !== undefined && site !== "same-origin" && site !== "none") return false;
   const origin = `http://${headers.host}`;
   if (method === "GET" || method === "HEAD") return headers.origin === undefined || headers.origin === origin;
-  return method === "POST" && headers.origin === origin;
+  return (method === "POST" || method === "PATCH" || method === "DELETE") && headers.origin === origin;
 }

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "cordis";
 import { createApp } from "../../../src/app.js";
 import type { EmbeddingProvider, EmbeddingRequest } from "../../../src/embedding/types.js";
-import { CHUNKER_VERSION } from "../../../src/resource/index/chunker.js";
+import { CHUNKER_VERSION } from "../../../src/resource/content/chunker.js";
 import { encodeVector, VECTOR_ENCODING_VERSION } from "../../../src/resource/index/vector.js";
 
 const contexts: Context[] = [];

@@ -3,7 +3,7 @@ import { setTimeout } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it, vi } from "vitest";
 import { HOST_LOCK_TARGET } from "../../../src/host/lock.js";
-import type { ResourceContentRecord } from "../../../src/storage/content.js";
+import type { ResourceContentRecord } from "../../../src/storage/resource/content.js";
 import type { HostProcessHarness } from "./interruption.js";
 import { seedCrashFixture, removeCrashFixture } from "./fixture.js";
 import { OLD_CONTENT } from "./protocol.js";

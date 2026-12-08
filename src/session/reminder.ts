@@ -1,6 +1,6 @@
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 import type { JsonValue } from "../llm/types.js";
-import type { SessionStore } from "./store.js";
+import type { SessionStore } from "./index.js";
 import type { ContextFact } from "./types.js";
 
 export interface ContextChange {

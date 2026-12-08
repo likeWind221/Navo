@@ -6,7 +6,7 @@ import {
   createMessageId,
   createSessionId,
   createToolCallId,
-} from "../../src/brand/ids.js";
+} from "../../src/brand/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 import type { JsonObject, ToolCallContentBlock } from "../../src/llm/types.js";
 import { NODE_AGENT_TOOL_NAMES } from "../../src/node/profile.js";

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { sessionContextMethod } from "../../../rpc/session.js";
 import { createGenerateRequest } from "../../../src/agent/request.js";
 import { resolveContextBudget } from "../../../src/context/budget.js";
 import { measureContext } from "../../../src/context/meter.js";
-import { DEFAULT_MODEL, appendAssistant, appendUser, call, failureOf, host, session } from "./helpers.js";
+import { DEFAULT_MODEL, appendAssistant, appendUser, host, session } from "./helpers.js";
 
-describe("Kernel Host session.context.v1", () => {
+describe("HTTP session context", () => {
   it("measures the same request envelope as a real Turn without mutating the Session", async () => {
     const { ctx, client, adapter } = await host();
     const sessionId = session("context-snapshot");
@@ -15,7 +14,7 @@ describe("Kernel Host session.context.v1", () => {
     const beforeEvents = ctx.sessions.getEvents(sessionId);
     const beforeSurface = ctx.sessions.getSurfaceSnapshot(sessionId);
 
-    const snapshot = await call(client, sessionContextMethod, { sessionId: String(sessionId) });
+    const snapshot = await client.context(sessionId);
 
     const context = ctx.sessionContexts.resolve(sessionId);
     const request = createGenerateRequest(ctx, {
@@ -56,7 +55,7 @@ describe("Kernel Host session.context.v1", () => {
     const sessionId = session("context-disabled");
     appendUser(ctx, sessionId, "disabled-user", "hello");
 
-    const snapshot = await call(client, sessionContextMethod, { sessionId: String(sessionId) });
+    const snapshot = await client.context(sessionId);
 
     expect(snapshot.measurement.estimatedRequestTokens).toBeGreaterThan(0);
     expect(snapshot.budget).toEqual({ kind: "disabled", reason: "missing-capacity" });
@@ -68,7 +67,7 @@ describe("Kernel Host session.context.v1", () => {
     const sessionId = session("context-no-room");
     appendUser(ctx, sessionId, "no-room-user", "hello");
 
-    const snapshot = await call(client, sessionContextMethod, { sessionId: String(sessionId) });
+    const snapshot = await client.context(sessionId);
 
     expect(snapshot.budget).toEqual({ kind: "disabled", reason: "no-pressure-budget" });
   });
@@ -78,8 +77,8 @@ describe("Kernel Host session.context.v1", () => {
     const sessionId = session("context-unresolvable");
     appendUser(ctx, sessionId, "unresolvable-user", "hello");
 
-    expect(await failureOf(client, sessionContextMethod, { sessionId: String(sessionId) }))
-      .toMatchObject({ code: "session-context-unavailable" });
+    await expect(client.context(sessionId)).rejects
+      .toMatchObject({ status: 404, code: "session-context-unavailable" });
   });
 
   it("matches the configured auto-compact limit", async () => {
@@ -92,7 +91,7 @@ describe("Kernel Host session.context.v1", () => {
     const sessionId = session("context-limit");
     appendUser(ctx, sessionId, "limit-user", "hello");
 
-    const snapshot = await call(client, sessionContextMethod, { sessionId: String(sessionId) });
+    const snapshot = await client.context(sessionId);
 
     expect(snapshot.budget).toMatchObject({ kind: "enabled", thresholdTokens: 4_000 });
   });

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Context } from "cordis";
 
-import { createMessageId } from "../../brand/ids.js";
-import type { SessionId, TurnId } from "../../brand/ids.js";
+import { createMessageId } from "../../brand/index.js";
+import type { SessionId, TurnId } from "../../brand/index.js";
 import type { GenerateRequest, UserMessage } from "../../llm/types.js";
 import type { TurnModelConfig } from "../../agent/types.js";
 import { resolveContextBudget, HEADROOM_TOKENS } from "../budget.js";

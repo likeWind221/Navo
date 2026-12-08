@@ -1,3 +1,4 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
 import type { JsonObject } from "../../../llm/types.js";
@@ -81,13 +82,8 @@ export function createReadMailboxTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const ReadMailboxTool = Object.assign(
-  function registerReadMailboxTool(ctx: Context): () => void {
-    const dispose = ctx.effect(
-      () => ctx.tools.register(createReadMailboxTool(ctx)),
-      "mailbox.read-tool",
-    );
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "mailbox"] },
+export const ReadMailboxTool = defineToolPlugin(
+  "mailbox.read-tool",
+  ["projects", "nodes", "mailbox"],
+  createReadMailboxTool,
 );

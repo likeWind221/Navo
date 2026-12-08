@@ -7,7 +7,7 @@ import {
   createStepId,
   createToolCallId,
   createTurnId,
-} from "../../src/brand/ids.js";
+} from "../../src/brand/index.js";
 import { estimateMessage, estimateRequest, estimateText, measureContext } from "../../src/context/meter.js";
 import type { ContextRequest } from "../../src/context/meter.js";
 import type { AssistantMessage, Message, TokenUsage, ToolSchema } from "../../src/llm/types.js";

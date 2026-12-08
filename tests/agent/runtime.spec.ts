@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createSessionId } from "../../src/brand/ids.js";
+import { createSessionId } from "../../src/brand/index.js";
 import { TEST_TOOL_NAMES } from "../../src/tools/testing.js";
 import {
   assertClosed,

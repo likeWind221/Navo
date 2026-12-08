@@ -1,33 +1,15 @@
-import {
-  agentTurnMethod,
-  agentTurnV2Method,
-  sessionCommandMethod,
-  StreamRpcRouter,
-  StreamRpcServer,
-} from "../../rpc/index.js";
 import { join } from "node:path";
 
 import { createApp } from "../../src/app.js";
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
-import type { ModelEvent } from "../../src/llm/types.js";
-import { createSessionCommandHandler } from "../../src/host/command.js";
-import { registerProjectMethods } from "../../src/host/project.js";
-import { registerResourceMethods } from "../../src/host/resource.js";
-import { registerSessionMethods } from "../../src/host/session.js";
+import type { JsonObject, ModelEvent } from "../../src/llm/types.js";
 import { isDirectExecution } from "../../src/host/main.js";
 import type { KernelHostOptions, KernelHttpSurface } from "../../src/host/main.js";
-import {
-  createMockAgentTurnHandler,
-  resolveMockAgentTurnConfig,
-} from "../../src/host/turn/mock.js";
-import { createAgentTurnV2Handler } from "../../src/host/turn/v2.js";
-import { StdioRpcServerTransport } from "../../src/host/stdio.js";
-import { startConfiguredHttpHost } from "../../src/http/launch.js";
+import { startConfiguredHttpHost } from "../../src/host/http/launch.js";
 
 export async function runMockHost(options: KernelHostOptions = {}): Promise<void> {
   const env = options.env ?? process.env;
-  const config = resolveMockAgentTurnConfig(env, () => process.exit(23));
   const home = env.NAVO_HOME?.trim();
   const mode = env.NAVO_MOCK_LLM_MODE ?? "completed";
   const contextModel = mode === "session-context"
@@ -45,33 +27,20 @@ export async function runMockHost(options: KernelHostOptions = {}): Promise<void
     ...(mode === "session-context" ? { agent: { model: contextModel, toolNames: [] } } : {}),
   });
   const unregister = ctx.llm.registerAdapter("mock", createMockLlmAdapter(env));
-  const transport = options.httpOnly ? undefined : new StdioRpcServerTransport(process.stdin, process.stdout);
-  const router = new StreamRpcRouter();
-  router.register(agentTurnMethod, createMockAgentTurnHandler(config));
-  router.register(agentTurnV2Method, createAgentTurnV2Handler(ctx, {
-    model: { provider: "mock", model: "mock" },
-  }));
-  router.register(sessionCommandMethod, createSessionCommandHandler(ctx));
-  registerProjectMethods(router, ctx);
-  registerResourceMethods(router, ctx);
-  registerSessionMethods(router, ctx);
-  const server = transport === undefined ? undefined : new StreamRpcServer(transport, router);
   const lifetime = Promise.withResolvers<void>();
-  const stop = (): void => {
-    lifetime.resolve();
-    void server?.dispose();
-  };
+  const stop = (): void => lifetime.resolve();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   options.signal?.addEventListener("abort", stop, { once: true });
   let http: KernelHttpSurface | undefined;
   try {
     if (options.signal?.aborted) return;
-    http = await (options.startHttp?.(ctx, router) ?? startConfiguredHttpHost(ctx, env));
+    const agent = { model: contextModel };
+    http = await (options.startHttp?.(ctx, agent) ?? startConfiguredHttpHost(ctx, env, agent, stop));
     if (options.signal?.aborted) return;
     process.stderr.write("[mock-kernel-host] ready\n");
     http?.announce?.();
-    await (server === undefined ? lifetime.promise : server.serve());
+    await lifetime.promise;
   } finally {
     process.removeListener("SIGINT", stop);
     process.removeListener("SIGTERM", stop);
@@ -81,7 +50,6 @@ export async function runMockHost(options: KernelHostOptions = {}): Promise<void
     } finally {
       unregister();
       await ctx.fiber.dispose();
-      await transport?.close();
     }
   }
 }
@@ -121,6 +89,32 @@ function createMockLlmAdapter(env: NodeJS.ProcessEnv): MockLLMAdapter {
       { kind: "handler", handle: () => completedEvents() },
     ]);
   }
+  if (mode === "f18") {
+    const pending = { kind: "hang", eventsBeforeHang: completedEvents("F18 run waiting for cancellation").slice(0, 2) } as const;
+    return new MockLLMAdapter([
+      { kind: "events", events: completedEvents() },
+      { kind: "events", events: createRoadmapEvents() },
+      { kind: "events", events: completedEvents() },
+      { kind: "events", events: toolEvents("register_resource", {
+        path: "report.md", name: "F18 report", description: "F18 acceptance deliverable", type: "text/markdown",
+      }) },
+      { kind: "handler", handle: ({ messages }) => {
+        const result = messages.flatMap(message => message.content).findLast(block =>
+          block.type === "tool-result" && block.toolCallId === "mock-register_resource");
+        const text = result?.type === "tool-result" ? result.content.find(block => block.type === "text")?.text : undefined;
+        const resourceId = /^Resource ID: (\S+)$/m.exec(text ?? "")?.[1];
+        if (resourceId === undefined) throw new Error("F18 fixture did not register its deliverable.");
+        return toolEvents("submit_completion", {
+          summary: "F18 report is ready for review",
+          resource_ids: [resourceId],
+          criteria: [{ criterion_index: 1, satisfied: true, note: "Registered report.md" }],
+          remaining: [],
+        });
+      } },
+      pending,
+      pending,
+    ]);
+  }
   if (mode === "hang") {
     return new MockLLMAdapter([{
       kind: "hang",
@@ -142,10 +136,10 @@ function createMockLlmAdapter(env: NodeJS.ProcessEnv): MockLLMAdapter {
   throw new TypeError("NAVO_MOCK_LLM_MODE is invalid.");
 }
 
-function completedEvents(): readonly ModelEvent[] {
+function completedEvents(text = "mock"): readonly ModelEvent[] {
   return [
     { type: "content-started", contentIndex: 0, contentType: "text" },
-    { type: "content-delta", contentIndex: 0, contentType: "text", delta: "mock" },
+    { type: "content-delta", contentIndex: 0, contentType: "text", delta: text },
     { type: "content-completed", contentIndex: 0, contentType: "text" },
     { type: "finished", reason: { kind: "stop" } },
   ];
@@ -169,7 +163,7 @@ function createRoadmapEvents(): readonly ModelEvent[] {
   ];
 }
 
-function toolEvents(name: string, args: Record<string, string>): readonly ModelEvent[] {
+function toolEvents(name: string, args: JsonObject): readonly ModelEvent[] {
   const toolCallId = createToolCallId(`mock-${name}`);
   return [
     { type: "content-started", contentIndex: 0, contentType: "tool-call", toolCallId },

@@ -1,19 +1,25 @@
 import type { Context } from "cordis";
 
-import { DeleteResourceTool } from "./delete.js";
-import { FetchResourceTool } from "./fetch.js";
-import { RegisterResourceTool } from "./register.js";
-import { UpdateResourceTool } from "./update.js";
-import { SetResourceAccessTool } from "./access.js";
-import { ListResourcesTool } from "./list.js";
-import { SearchResourcesTool } from "./search.js";
+import { defineToolPlugin } from "../../registration.js";
+import { createSetResourceAccessTool } from "./access.js";
+import { createDeleteResourceTool } from "./delete.js";
+import { createFetchResourceTool } from "./fetch.js";
+import { createListResourcesTool } from "./list.js";
+import { createRegisterResourceTool } from "./register.js";
+import { createSearchResourcesTool } from "./search.js";
+import { createUpdateResourceTool } from "./update.js";
 
 export async function ResourceToolsPlugin(ctx: Context): Promise<void> {
-  await ctx.plugin(RegisterResourceTool);
-  await ctx.plugin(ListResourcesTool);
-  await ctx.plugin(SearchResourcesTool);
-  await ctx.plugin(FetchResourceTool);
-  await ctx.plugin(UpdateResourceTool);
-  await ctx.plugin(DeleteResourceTool);
-  await ctx.plugin(SetResourceAccessTool);
+  for (const tool of tools) await ctx.plugin(tool);
 }
+
+const resources = ["projects", "nodes", "resources"] as const;
+const tools = [
+  defineToolPlugin("resource.register-tool", resources, createRegisterResourceTool),
+  defineToolPlugin("resource.list-tool", resources, createListResourcesTool),
+  defineToolPlugin("resource.search-tool", ["projects", "nodes", "retrieval"], createSearchResourcesTool),
+  defineToolPlugin("resource.fetch-tool", resources, createFetchResourceTool),
+  defineToolPlugin("resource.update-tool", resources, createUpdateResourceTool),
+  defineToolPlugin("resource.delete-tool", resources, createDeleteResourceTool),
+  defineToolPlugin("resource.access-tool", resources, createSetResourceAccessTool),
+];

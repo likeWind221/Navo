@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkText } from "../../../src/resource/index/chunker.js";
+import { chunkText } from "../../../src/resource/content/chunker.js";
 
 describe("resource Chunker", () => {
   it("keeps deterministic UTF-16 source ranges, headings, emoji and complete coverage", () => {

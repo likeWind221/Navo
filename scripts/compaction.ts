@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import type { Context } from "cordis";
 
-import type { ProjectId, SessionId } from "../src/brand/ids.js";
+import type { ProjectId, SessionId } from "../src/brand/index.js";
 import { resolveAcceptanceHostConfig } from "./acceptance.js";
 import { assertArtifacts, assertCompactions, assertCompletion } from "./compaction/checks.js";
 import {

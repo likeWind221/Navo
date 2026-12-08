@@ -7,7 +7,7 @@ import {
   createStepId,
   createToolCallId,
   createTurnId,
-} from "../../src/brand/ids.js";
+} from "../../src/brand/index.js";
 import type { GenerateRequest, ModelEvent } from "../../src/llm/types.js";
 
 const idFactories = [

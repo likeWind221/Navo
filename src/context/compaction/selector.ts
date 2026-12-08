@@ -1,6 +1,6 @@
 import type { Message, MessageContent } from "../../llm/types.js";
 import { estimateMessage } from "../meter.js";
-import type { SurfaceSnapshotEntry } from "../../session/store.js";
+import type { SurfaceSnapshotEntry } from "../../session/index.js";
 
 export interface CompactionSelection {
   readonly coveredEntries: readonly SurfaceSnapshotEntry[];

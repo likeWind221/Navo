@@ -75,7 +75,7 @@ Navo Core
     └─ Research Workspace   ← 当前重点
 ```
 
-现有 Phase 0–8 已完成的 Session、LLM、Tool、Agent Runtime、RPC、Electron、Search / Fetch 与文件工具继续作为 Navo 的通用执行基础。Navo 品牌迁移不改变这些通用模块的职责名称。
+Session、LLM、Tool、Agent Runtime、Search / Fetch 与文件工具构成 Navo 的通用执行基础。工作区通过 HTTP 使用这些能力，浏览器与 Electron 加载同一个应用。
 
 ## 5. Research Workspace
 

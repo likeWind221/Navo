@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { SessionId, ToolCallId } from "../../../src/brand/ids.js";
+import type { SessionId, ToolCallId } from "../../../src/brand/index.js";
 import type { JsonObject } from "../../../src/llm/types.js";
 import { createShellTool } from "../../../src/tools/builtins/shell/tool.js";
 import { createToolTestKit } from "../../helpers/tools.js";

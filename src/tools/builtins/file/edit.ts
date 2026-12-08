@@ -1,7 +1,7 @@
 import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import type { SessionId } from "../../../brand/ids.js";
+import type { SessionId } from "../../../brand/index.js";
 import { ToolExecutionError } from "../../errors.js";
 import type { ToolDefinition } from "../../types.js";
 import { atomicWriteFile } from "./atomic.js";

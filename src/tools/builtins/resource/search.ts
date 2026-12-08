@@ -74,11 +74,3 @@ function relationPath(path: RelationPath) {
     })),
   };
 }
-
-export const SearchResourcesTool = Object.assign(
-  function registerSearchResourcesTool(ctx: Context): () => void {
-    const dispose = ctx.effect(() => ctx.tools.register(createSearchResourcesTool(ctx)), "resource.search-tool");
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "retrieval"] },
-);

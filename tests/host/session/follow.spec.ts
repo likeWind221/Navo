@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sessionContextFollowMethod } from "../../../rpc/session.js";
-import type { SessionContextFollowEventV1 } from "../../../rpc/session.js";
+import type { SessionContextFollowEventV1 } from "../../../shared/http/session.js";
 import type { ModelEvent } from "../../../src/llm/types.js";
 import {
   appendAssistant,
@@ -44,14 +43,13 @@ async function close(
   await iterator.return?.();
 }
 
-describe("Kernel Host session.context.follow.v1", () => {
+describe("HTTP session context events", () => {
   it("starts with a snapshot before any other frame", async () => {
     const { ctx, client } = await host();
     const sessionId = session("follow-snapshot");
     appendUser(ctx, sessionId, "follow-snapshot-user", "hello");
     const controller = new AbortController();
-    const iterator = client.stream(sessionContextFollowMethod,
-      { sessionId: String(sessionId) }, { signal: controller.signal })[Symbol.asyncIterator]();
+    const iterator = client.follow(sessionId, controller.signal)[Symbol.asyncIterator]();
 
     const first = await nextFrame(iterator);
     expect(first.done).toBe(false);
@@ -66,8 +64,7 @@ describe("Kernel Host session.context.follow.v1", () => {
     const { ctx, client } = await host();
     const sessionId = session("follow-updates");
     const controller = new AbortController();
-    const iterator = client.stream(sessionContextFollowMethod,
-      { sessionId: String(sessionId) }, { signal: controller.signal })[Symbol.asyncIterator]();
+    const iterator = client.follow(sessionId, controller.signal)[Symbol.asyncIterator]();
     await nextFrame(iterator);
 
     appendUser(ctx, sessionId, "follow-user-1", "one");
@@ -91,16 +88,14 @@ describe("Kernel Host session.context.follow.v1", () => {
     const sessionId = session("follow-isolated");
     const otherId = session("follow-other");
     const controller = new AbortController();
-    const iterator = client.stream(sessionContextFollowMethod,
-      { sessionId: String(sessionId) }, { signal: controller.signal })[Symbol.asyncIterator]();
+    const iterator = client.follow(sessionId, controller.signal)[Symbol.asyncIterator]();
     await nextFrame(iterator);
 
     appendUser(ctx, otherId, "other-user", "not mine");
     await expectNoFrame(iterator, controller);
 
     const secondController = new AbortController();
-    const second = client.stream(sessionContextFollowMethod,
-      { sessionId: String(sessionId) }, { signal: secondController.signal })[Symbol.asyncIterator]();
+    const second = client.follow(sessionId, secondController.signal)[Symbol.asyncIterator]();
     await nextFrame(second);
     appendUser(ctx, sessionId, "isolated-user", "mine");
     const update = await nextFrame(second);
@@ -117,8 +112,7 @@ describe("Kernel Host session.context.follow.v1", () => {
     const sessionId = session("follow-compaction");
     seedConversation(ctx, sessionId, 8, 1_200);
     const controller = new AbortController();
-    const iterator = client.stream(sessionContextFollowMethod,
-      { sessionId: String(sessionId) }, { signal: controller.signal })[Symbol.asyncIterator]();
+    const iterator = client.follow(sessionId, controller.signal)[Symbol.asyncIterator]();
     await nextFrame(iterator);
 
     const running = compact(ctx, sessionId);
@@ -168,8 +162,7 @@ describe("Kernel Host session.context.follow.v1", () => {
     });
 
     const controller = new AbortController();
-    const iterator = client.stream(sessionContextFollowMethod,
-      { sessionId: String(sessionId) }, { signal: controller.signal })[Symbol.asyncIterator]();
+    const iterator = client.follow(sessionId, controller.signal)[Symbol.asyncIterator]();
     const first = await nextFrame(iterator);
     expect(first.value?.type).toBe("snapshot");
     const startedSequence = ctx.sessions.getEvents(sessionId)
@@ -198,12 +191,11 @@ describe("Kernel Host session.context.follow.v1", () => {
     const { ctx, client } = await host();
     const sessionId = session("follow-cancel");
     const controller = new AbortController();
-    const iterator = client.stream(sessionContextFollowMethod,
-      { sessionId: String(sessionId) }, { signal: controller.signal })[Symbol.asyncIterator]();
+    const iterator = client.follow(sessionId, controller.signal)[Symbol.asyncIterator]();
     await nextFrame(iterator);
 
     controller.abort();
-    await expect(iterator.next()).rejects.toMatchObject({ code: "cancelled" });
+    await expect(iterator.next()).rejects.toMatchObject({ name: "AbortError" });
     appendUser(ctx, sessionId, "after-cancel", "ignored");
     await delay(20);
   });

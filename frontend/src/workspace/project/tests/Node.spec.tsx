@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import type { NodeV1, RoadmapV1 } from "../../../../../rpc/project.js";
-import { NodeDetails, nodeHasSubmission } from "../Node";
+import type { NodeV1, RoadmapV1 } from "../../../../../shared/http/project.js";
+import { NodeDetails, nodeHasSubmission } from "../node/Details";
 import type { NodeReviewControls } from "../node/Review";
 
 const node: NodeV1 = {

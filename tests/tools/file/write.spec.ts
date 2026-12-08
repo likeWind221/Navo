@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { SessionId, ToolCallId } from "../../../src/brand/ids.js";
+import type { SessionId, ToolCallId } from "../../../src/brand/index.js";
 import { FileObservationStore } from "../../../src/tools/builtins/file/observation.js";
 import { createReadTool } from "../../../src/tools/builtins/file/read.js";
 import { FILE_LIMITS } from "../../../src/tools/builtins/file/types.js";

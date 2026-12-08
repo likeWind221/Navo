@@ -3,7 +3,7 @@ import {
   createSessionId,
   createStepId,
   createTurnId,
-} from "../../../src/brand/ids.js";
+} from "../../../src/brand/index.js";
 import {
   SUMMARY_CLOSE_TAG,
   SUMMARY_OPEN_TAG,

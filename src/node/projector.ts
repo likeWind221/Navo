@@ -1,4 +1,4 @@
-import type { NodeId } from "../brand/ids.js";
+import type { NodeId } from "../brand/index.js";
 import { NodeError } from "./errors.js";
 import type { NodeEvent } from "./events.js";
 import type { NodeObjective, NodeSnapshot, NodeStatus, NodeSubmissionInput } from "./model.js";

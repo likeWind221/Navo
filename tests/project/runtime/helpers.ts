@@ -1,25 +1,25 @@
 import { ContentProcessor } from "../../../src/resource/content.js";
 import { ResourceGraph } from "../../../src/resource/graph.js";
-import { IndexSearch } from "../../../src/resource/search.js";
+import { IndexSearch } from "../../../src/resource/index/search.js";
 import { ResourceRetrieval } from "../../../src/resource/retrieval.js";
 import { Context } from "cordis";
 import { afterEach } from "vitest";
 
-import { AgentRuntime } from "../../../src/agent/runtime.js";
+import { AgentRuntime } from "../../../src/agent/index.js";
 import type { AgentRuntimeLimits } from "../../../src/agent/types.js";
-import type { NodeId, ProjectId } from "../../../src/brand/ids.js";
-import { LLMService } from "../../../src/llm/service.js";
+import type { NodeId, ProjectId } from "../../../src/brand/index.js";
+import { LLMService } from "../../../src/llm/index.js";
 import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
-import { MailboxStore } from "../../../src/mailbox/store.js";
+import { MailboxStore } from "../../../src/mailbox/index.js";
 import { NodeSessionService } from "../../../src/node/session.js";
-import { NodeStore } from "../../../src/node/store.js";
-import { ProjectRuntime } from "../../../src/project/runtime.js";
+import { NodeStore } from "../../../src/node/index.js";
+import { ProjectRuntime } from "../../../src/project/index.js";
 import { AutoRunService } from "../../../src/project/autorun.js";
 import type { AutoRunServiceConfig } from "../../../src/project/autorun.js";
 import { ProjectStore } from "../../../src/project/store.js";
-import { ResourceService } from "../../../src/resource/service.js";
-import { RoadmapStore } from "../../../src/roadmap/store.js";
-import { SessionStore } from "../../../src/session/store.js";
+import { ResourceService } from "../../../src/resource/index.js";
+import { RoadmapStore } from "../../../src/roadmap/index.js";
+import { SessionStore } from "../../../src/session/index.js";
 import { MockFetchCore } from "../../../src/tools/builtins/fetch/mock.js";
 import { FetchTool } from "../../../src/tools/builtins/fetch/tool.js";
 import { SendToMainTool } from "../../../src/tools/builtins/mailbox/send.js";
@@ -30,8 +30,8 @@ import { SubmitCompletionTool } from "../../../src/tools/builtins/node/submit.js
 import { ResourceToolsPlugin } from "../../../src/tools/builtins/resource/plugin.js";
 import { MockSearchAdapter } from "../../../src/tools/builtins/search/adapters/mock.js";
 import { SearchTool } from "../../../src/tools/builtins/search/tool.js";
-import { ToolService } from "../../../src/tools/service.js";
-import { ProjectWorkspaceStore } from "../../../src/workspace/store.js";
+import { ToolService } from "../../../src/tools/index.js";
+import { ProjectWorkspaceStore } from "../../../src/workspace/index.js";
 
 import { MainSessionService } from "../../../src/project/session.js";
 import { ReadMailboxTool } from "../../../src/tools/builtins/mailbox/read.js";

@@ -1,4 +1,4 @@
-import type { MessageId, ToolCallId } from "../brand/ids.js";
+import type { MessageId, ToolCallId } from "../brand/index.js";
 
 /** Canonical, provider-independent events emitted by one model request. */
 export type ModelEvent =

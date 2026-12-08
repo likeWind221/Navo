@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { AgentTurnV2Event } from "../../../../rpc/content.js";
-import type { NodeReviewInput, NodeV1, ProjectDetailV1, ProjectTurnInput, ProjectTurnTarget } from "../../../../rpc/project.js";
-import type { DesktopProjectApi, DesktopProjectEvent, DesktopProjectResult } from "../../../shared/project.js";
+import type { AgentTurnV2Event } from "../../../../shared/http/content.js";
+import type { NodeReviewInput, NodeV1, ProjectDetailV1, ProjectTurnInput, ProjectTurnTarget } from "../../../../shared/http/project.js";
+import type { ProjectApi, ProjectEvent, ProjectResult } from "../../../shared/project.js";
 import { ProjectRuntime } from "./runtime.js";
 
 const detail: ProjectDetailV1 = {
@@ -262,7 +262,7 @@ function completed(requestId: string, turnId = "turn-1"): AgentTurnV2Event {
   return { type: "turn-completed", sessionId: "session-1", requestId, turnId };
 }
 
-class FakeProjectApi implements DesktopProjectApi {
+class FakeProjectApi implements ProjectApi {
   readonly turnInputs: ProjectTurnInput[] = [];
   readonly reviewInputs: NodeReviewInput[] = [];
   readonly cancelled: string[] = [];
@@ -270,16 +270,16 @@ class FakeProjectApi implements DesktopProjectApi {
   getCalls = 0;
   deferFollow = false;
   private followIndex = 0;
-  private readonly followReplies: ((result: DesktopProjectResult<{ readonly subscriptionId: string }>) => void)[] = [];
-  private readonly turnReplies = new Map<string, (result: DesktopProjectResult<{ readonly subscriptionId: string }>) => void>();
-  private readonly reviewReplies: ((result: DesktopProjectResult<NodeV1>) => void)[] = [];
-  private listener: ((event: DesktopProjectEvent) => void) | null = null;
+  private readonly followReplies: ((result: ProjectResult<{ readonly subscriptionId: string }>) => void)[] = [];
+  private readonly turnReplies = new Map<string, (result: ProjectResult<{ readonly subscriptionId: string }>) => void>();
+  private readonly reviewReplies: ((result: ProjectResult<NodeV1>) => void)[] = [];
+  private listener: ((event: ProjectEvent) => void) | null = null;
 
   list = async () => ({ type: "ok", value: { projects: [] } } as const);
   create = async () => ({ type: "failed", failure: { code: "host-unavailable" as const, message: "unused" } } as const);
   get = async () => { this.getCalls += 1; return { type: "ok", value: this.detailValue } as const; };
   getSessions = async () => ({ type: "ok", value: { projectId: "p-1", sessions: [] } } as const);
-  review = (input: NodeReviewInput): Promise<DesktopProjectResult<NodeV1>> => {
+  review = (input: NodeReviewInput): Promise<ProjectResult<NodeV1>> => {
     this.reviewInputs.push(input);
     return new Promise(resolve => this.reviewReplies.push(resolve));
   };
@@ -288,17 +288,17 @@ class FakeProjectApi implements DesktopProjectApi {
   autoRunResume = this.autoRunStart;
   autoRunGet = async () => ({ type: "ok", value: null } as const);
   chooseWorkspace = async () => ({ type: "ok", value: null } as const);
-  startTurn = (input: ProjectTurnInput): Promise<DesktopProjectResult<{ readonly subscriptionId: string }>> => {
+  startTurn = (input: ProjectTurnInput): Promise<ProjectResult<{ readonly subscriptionId: string }>> => {
     this.turnInputs.push(input);
     return new Promise(resolve => { this.turnReplies.set(input.requestId, resolve); });
   };
-  startFollow = (): Promise<DesktopProjectResult<{ readonly subscriptionId: string }>> => {
+  startFollow = (): Promise<ProjectResult<{ readonly subscriptionId: string }>> => {
     const subscriptionId = this.deferFollow ? (this.followIndex++ === 0 ? "follow-old" : "follow-new") : "follow-1";
     if (!this.deferFollow) return Promise.resolve({ type: "ok", value: { subscriptionId } });
     return new Promise(resolve => this.followReplies.push(result => resolve(result)));
   };
   cancel = async (operationId: string) => { this.cancelled.push(operationId); return { type: "ok", value: null } as const; };
-  onEvent = (listener: (event: DesktopProjectEvent) => void): (() => void) => { this.listener = listener; return () => { this.listener = null; }; };
+  onEvent = (listener: (event: ProjectEvent) => void): (() => void) => { this.listener = listener; return () => { this.listener = null; }; };
 
   resolveTurn(requestId: string, subscriptionId: string): void {
     const reply = this.turnReplies.get(requestId);
@@ -306,11 +306,11 @@ class FakeProjectApi implements DesktopProjectApi {
     this.turnReplies.delete(requestId);
     reply({ type: "ok", value: { subscriptionId } });
   }
-  resolveReview(result: DesktopProjectResult<NodeV1>): void {
+  resolveReview(result: ProjectResult<NodeV1>): void {
     const reply = this.reviewReplies.shift();
     if (reply === undefined) throw new Error("No pending review");
     reply(result);
   }
   resolveFollow(subscriptionId: string): void { this.followReplies.shift()?.({ type: "ok", value: { subscriptionId } }); }
-  emit(event: DesktopProjectEvent): void { this.listener?.(event); }
+  emit(event: ProjectEvent): void { this.listener?.(event); }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createMessageId, createToolCallId } from "../../../src/brand/ids.js";
+import { createMessageId, createToolCallId } from "../../../src/brand/index.js";
 import {
   serializeResponsesRequest,
 } from "../../../src/llm/protocols/responses/request.js";

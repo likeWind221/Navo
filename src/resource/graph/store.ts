@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Context } from "cordis";
-import { createProjectId, createResourceId } from "../../brand/ids.js";
-import type { GraphBuildRecord } from "../../storage/graph.js";
-import type { ResourceIndexBuildRecord } from "../../storage/indexing.js";
-import { CHUNKER_VERSION } from "../index/chunker.js";
+import { createProjectId, createResourceId } from "../../brand/index.js";
+import type { GraphBuildRecord } from "../../storage/resource/graph.js";
+import type { ResourceIndexBuildRecord } from "../../storage/resource/indexing.js";
+import { CHUNKER_VERSION } from "../content/chunker.js";
 
 export type GraphResourceStatus = "absent" | "building" | "active" | "failed" | "stale";
 

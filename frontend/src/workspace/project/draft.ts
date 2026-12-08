@@ -1,9 +1,9 @@
-import type { ProjectCreateInput } from "../../../../rpc/project.js";
+import type { ProjectCreateInput } from "../../../../shared/http/project.js";
 import {
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_NAME_MAX_CHARS,
   PROJECT_WORKSPACE_ROOT_MAX_CHARS,
-} from "../../../../rpc/project.js";
+} from "../../../../shared/http/project.js";
 
 export interface ProjectDraft {
   readonly name: string;

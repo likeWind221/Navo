@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import { createNodeId } from "../../../brand/ids.js";
+import { createNodeId } from "../../../brand/index.js";
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
 import {
   AgentBindingError,
@@ -88,17 +88,6 @@ export function createSetResourceAccessTool(ctx: Context): ToolDefinition {
     },
   };
 }
-
-export const SetResourceAccessTool = Object.assign(
-  function registerSetResourceAccessTool(ctx: Context): () => void {
-    const dispose = ctx.effect(
-      () => ctx.tools.register(createSetResourceAccessTool(ctx)),
-      "resource.set-access-tool",
-    );
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "resources"] },
-);
 
 function parseAccess(value: JsonValue | undefined): ResourceAccess {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {

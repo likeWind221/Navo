@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CommandError } from "../../src/command/errors.js";
 import type { CommandEvent } from "../../shared/content.js";
-import { createSessionId } from "../../src/brand/ids.js";
+import { createSessionId } from "../../src/brand/index.js";
 import { createRuntime, disposeRuntimes, modelResponse, turnInput } from "../helpers/runtime.js";
-import { createSessionCommandHandler } from "../../src/host/command.js";
+import { createSessionCommandHandler } from "../../src/host/http/session/command.js";
 
 afterEach(disposeRuntimes);
 

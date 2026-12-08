@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { graphSearch } from "../../../src/resource/retrieval/graph.js";
 import { fuseRanks } from "../../../src/resource/retrieval/fusion.js";
 import type { GraphSnapshot } from "../../../src/resource/graph/read.js";
-import { createResourceId } from "../../../src/brand/ids.js";
-import { CHUNKER_VERSION } from "../../../src/resource/index/chunker.js";
+import { createResourceId } from "../../../src/brand/index.js";
+import { CHUNKER_VERSION } from "../../../src/resource/content/chunker.js";
 import { cleanup, fixture, publish } from "../graph/fixture.js";
 
 afterEach(cleanup);

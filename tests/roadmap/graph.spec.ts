@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createNodeId, createProjectId } from "../../src/brand/ids.js";
-import type { NodeId } from "../../src/brand/ids.js";
+import { createNodeId, createProjectId } from "../../src/brand/index.js";
+import type { NodeId } from "../../src/brand/index.js";
 import { buildRoadmapGraph } from "../../src/roadmap/graph.js";
 import type { RoadmapDefinition, RoadmapGraph } from "../../src/roadmap/model.js";
 

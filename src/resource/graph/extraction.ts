@@ -1,9 +1,9 @@
-import { createMessageId } from "../../brand/ids.js";
-import type { LLMService } from "../../llm/service.js";
+import { createMessageId } from "../../brand/index.js";
+import type { LLMService } from "../../llm/index.js";
 import { collectStream } from "../../llm/collect.js";
 import type { GenerateRequest } from "../../llm/types.js";
-import type { ResourceChunkRecord } from "../../storage/indexing.js";
-import type { GraphExtraction } from "../../storage/graph.js";
+import type { ResourceChunkRecord } from "../../storage/resource/indexing.js";
+import type { GraphExtraction } from "../../storage/resource/graph.js";
 import { GraphError } from "./errors.js";
 import { GRAPH_TOOL, validateGraph } from "./validation.js";
 

@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { ProjectId } from "../../../brand/ids.js";
+import type { ProjectId } from "../../../brand/index.js";
 import type { JsonObject, JsonValue } from "../../../llm/types.js";
 import { NodeError } from "../../../node/errors.js";
 import { AgentBindingError, requireMainBinding } from "../../../project/binding.js";

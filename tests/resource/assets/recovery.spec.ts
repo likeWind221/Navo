@@ -1,7 +1,7 @@
 import { stat, readFile, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import * as assets from "../../../src/resource/assets.js";
+import * as assets from "../../../src/resource/lifecycle/assets.js";
 import { rawSql } from "../../helpers/storage.js";
 import { fixture, open, operation } from "./helpers.js";
 

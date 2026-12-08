@@ -1,33 +1,9 @@
-import { join } from "node:path";
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, shell } from "electron";
 import { externalHref } from "../shared/link.js";
-import { HTTP_HOST_CONNECTION_CHANNEL } from "../shared/http.js";
-import { KernelHostProcess } from "./host/process.js";
-import { resolveHttpHostLaunchConfig } from "./host/launch.js";
-import { AgentCommandController } from "./ipc/command/controller.js";
-import { AgentTurnV2Controller } from "./ipc/agent/v2.js";
-import { cancelAgentSessionOwner, registerAgentSessionIpc } from "./ipc/session.js";
-import { registerSessionContextIpc } from "./ipc/session-context.js";
-import { SessionContextController } from "./ipc/session-context/controller.js";
-import { registerProjectIpc } from "./ipc/project.js";
-import { ProjectController } from "./ipc/project/controller.js";
-import { registerResourceIpc } from "./ipc/resource.js";
-import { ResourceController } from "./ipc/resource/controller.js";
+import { launchWorkspace } from "./host/window.js";
 
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
-let quittingAfterCleanup = false;
-let kernelHost: KernelHostProcess | undefined;
-let agentTurns: AgentTurnV2Controller | undefined;
-let agentCommands: AgentCommandController | undefined;
-let sessionContext: SessionContextController | undefined;
-let resources: ResourceController | undefined;
-let projects: ProjectController | undefined;
-let unregisterAgentSessionIpc: (() => void) | undefined;
-let unregisterProjectIpc: (() => void) | undefined;
-let unregisterSessionContextIpc: (() => void) | undefined;
-let unregisterResourceIpc: (() => void) | undefined;
-
-function createWindow(): void {
+function createWindow(url: string): void {
+  const origin = new URL(url).origin;
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -35,98 +11,50 @@ function createWindow(): void {
     minHeight: 640,
     show: false,
     backgroundColor: "#f4f1ea",
-    webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-
   window.on("ready-to-show", () => window.show());
   window.webContents.setWindowOpenHandler(({ url }) => {
     const href = externalHref(url);
-    if (href !== null) void shell.openExternal(href).catch((error: unknown) => console.error("[external-link]", error));
+    if (href !== null) void shell.openExternal(href).catch(error => console.error("[external-link]", error));
     return { action: "deny" };
   });
-  window.webContents.on("will-navigate", (event) => event.preventDefault());
-  const ownerId = window.webContents.id;
-  window.webContents.once("destroyed", () => {
-    if (agentTurns !== undefined && agentCommands !== undefined) {
-      cancelAgentSessionOwner(agentTurns, agentCommands, ownerId);
-    }
-    sessionContext?.cancelOwner(ownerId);
-    resources?.cancelOwner(ownerId);
-    projects?.cancelOwner(ownerId);
+  window.webContents.on("will-navigate", (event, destination) => {
+    if (new URL(destination).origin !== origin) event.preventDefault();
   });
-
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL;
-  if (rendererUrl !== undefined) {
-    void window.loadURL(rendererUrl);
-  } else {
-    void window.loadFile(join(__dirname, "../renderer/index.html"));
-  }
-}
-
-if (!hasSingleInstanceLock) {
-  app.quit();
-} else {
-  app.on("second-instance", () => {
-    const window = BrowserWindow.getAllWindows()[0];
-    if (window === undefined) return;
-    if (window.isMinimized()) window.restore();
-    window.focus();
-  });
-
-  app.whenReady().then(() => {
-    const rendererUrl = process.env.ELECTRON_RENDERER_URL;
-    const origin = rendererUrl === undefined ? "null" : new URL(rendererUrl).origin;
-    const host = kernelHost = new KernelHostProcess(resolveHttpHostLaunchConfig({ appPath: app.getAppPath() }, origin));
-    ipcMain.handle(HTTP_HOST_CONNECTION_CHANNEL, event => {
-      if (event.senderFrame !== event.sender.mainFrame || BrowserWindow.fromWebContents(event.sender) === null) {
-        throw new Error("HTTP Host connection is only available to the application window.");
-      }
-      return host.httpConnection();
-    });
-    agentTurns = new AgentTurnV2Controller(kernelHost);
-    agentCommands = new AgentCommandController(kernelHost);
-    sessionContext = new SessionContextController(kernelHost);
-    resources = new ResourceController(kernelHost);
-    projects = new ProjectController(kernelHost);
-    unregisterAgentSessionIpc = registerAgentSessionIpc(agentTurns, agentCommands);
-    unregisterProjectIpc = registerProjectIpc(kernelHost, undefined, projects);
-    unregisterSessionContextIpc = registerSessionContextIpc(sessionContext);
-    unregisterResourceIpc = registerResourceIpc(resources);
-    void kernelHost.start().catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : "Unknown Kernel Host startup failure";
-      console.error(`[electron-main] ${message}`);
-    });
-    createWindow();
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    });
-  });
-
-  app.on("before-quit", (event) => {
-    if (quittingAfterCleanup || kernelHost === undefined) return;
-    event.preventDefault();
-    quittingAfterCleanup = true;
-    unregisterAgentSessionIpc?.();
-    unregisterProjectIpc?.();
-    unregisterSessionContextIpc?.();
-    unregisterResourceIpc?.();
-    ipcMain.removeHandler(HTTP_HOST_CONNECTION_CHANNEL);
-    agentTurns?.dispose();
-    agentCommands?.dispose();
-    sessionContext?.dispose();
-    resources?.dispose();
-    projects?.dispose();
-    void kernelHost.close().catch((error: unknown) => {
-      console.error("[electron-main] Host shutdown failed", error);
-    }).finally(() => app.quit());
-  });
-
-  app.on("window-all-closed", () => {
+  void window.loadURL(url).catch(error => {
+    console.error("[electron-main] Could not load Navo workspace.", error);
     app.quit();
   });
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  let workspace: ReturnType<typeof launchWorkspace> | undefined;
+  let closing = false;
+  app.on("second-instance", () => {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  void app.whenReady().then(async () => {
+    workspace = launchWorkspace(app.getAppPath(), process.env.ELECTRON_RENDERER_URL === undefined);
+    const url = await workspace.address;
+    if (closing) return;
+    createWindow(url);
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(url);
+    });
+  }).catch(error => {
+    console.error("[electron-main] Navo Host could not start.", error);
+    app.quit();
+  });
+  app.on("before-quit", event => {
+    if (closing || workspace === undefined) return;
+    event.preventDefault();
+    closing = true;
+    void workspace.close().catch(error => console.error("[electron-main] Host shutdown failed.", error))
+      .finally(() => app.quit());
+  });
+  app.on("window-all-closed", () => app.quit());
 }

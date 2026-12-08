@@ -1,27 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  projectAutoRunFollowMethod,
-  projectAutoRunGetMethod,
-  projectAutoRunPauseMethod,
-  projectAutoRunStartMethod,
-  projectCreateMethod,
-} from "../../rpc/project.js";
-import { createNodeId, createProjectId } from "../../src/brand/ids.js";
-import { call, failureOf, host, seedRoadmap, workspace } from "./project/helpers.js";
+import { createNodeId, createProjectId } from "../../src/brand/index.js";
+import { host, seedRoadmap, workspace } from "./project/helpers.js";
 
 describe("Kernel Host AutoRun methods", () => {
   it("streams a baseline and automatic public turn events without starting a run", async () => {
     const { ctx, client, adapter } = await host([{ kind: "hang" }]);
-    const created = await call(client, projectCreateMethod, {
+    const created = await client.createProject({
       name: "Observe", goal: "Observe automatically", workspaceRoot: await workspace(),
     });
     const { first } = seedRoadmap(ctx, created.projectId);
     const controller = new AbortController();
-    const stream = client.stream(projectAutoRunFollowMethod, { projectId: created.projectId }, { signal: controller.signal });
+    const stream = client.followAutoRun(created.projectId, controller.signal);
     const iterator = stream[Symbol.asyncIterator]();
     expect((await iterator.next()).value).toEqual({ type: "snapshot", snapshot: null });
-    await call(client, projectAutoRunStartMethod, { projectId: created.projectId });
+    await client.autorun(created.projectId, "start");
     expect((await iterator.next()).value).toMatchObject({ type: "run-started", snapshot: { status: "running" } });
     expect((await iterator.next()).value).toMatchObject({ type: "target-started", target: { kind: "node", nodeId: first } });
     expect((await iterator.next()).value).toMatchObject({ type: "turn-event", event: { type: "turn-started" } });
@@ -33,12 +26,12 @@ describe("Kernel Host AutoRun methods", () => {
 
   it("starts AutoRun without waiting for the full execution loop", async () => {
     const { ctx, client, adapter } = await host([{ kind: "hang" }]);
-    const created = await call(client, projectCreateMethod, {
+    const created = await client.createProject({
       name: "AutoRun", goal: "Run automatically", workspaceRoot: await workspace(),
     });
     const { first } = seedRoadmap(ctx, created.projectId);
 
-    const started = await call(client, projectAutoRunStartMethod, { projectId: created.projectId });
+    const started = await client.autorun(created.projectId, "start");
     expect(started).toMatchObject({
       projectId: created.projectId,
       status: "running",
@@ -49,25 +42,25 @@ describe("Kernel Host AutoRun methods", () => {
     });
     expect(adapter.requests).toHaveLength(1);
 
-    const current = await call(client, projectAutoRunGetMethod, { projectId: created.projectId });
+    const current = await client.autorun(created.projectId);
     expect(current).toMatchObject({
       status: "running",
       currentTarget: { kind: "node", nodeId: first },
     });
 
-    expect(await call(client, projectAutoRunPauseMethod, { projectId: created.projectId }))
+    expect(await client.autorun(created.projectId, "pause"))
       .toMatchObject({ status: "running", currentTarget: { kind: "node", nodeId: first }, reason: null });
 
     expect(ctx.projectRuntime.stopNode(createProjectId(created.projectId), createNodeId(first))).toBe(true);
     await vi.waitFor(() => expect(ctx.autoRun.get(createProjectId(created.projectId))?.status).toBe("paused"));
 
-    expect(await call(client, projectAutoRunGetMethod, { projectId: created.projectId }))
+    expect(await client.autorun(created.projectId))
       .toMatchObject({ status: "paused", reason: "turn-cancelled" });
   });
 
   it("returns a completed snapshot for a Roadmap with no Nodes", async () => {
     const { ctx, client } = await host();
-    const created = await call(client, projectCreateMethod, {
+    const created = await client.createProject({
       name: "Empty", goal: "Nothing to run", workspaceRoot: await workspace(),
     });
     ctx.roadmaps.create({
@@ -75,7 +68,7 @@ describe("Kernel Host AutoRun methods", () => {
       reason: "Approved",
     });
 
-    const started = await call(client, projectAutoRunStartMethod, { projectId: created.projectId });
+    const started = await client.autorun(created.projectId, "start");
     expect(started).toMatchObject({
       projectId: created.projectId,
       status: "completed",
@@ -84,15 +77,15 @@ describe("Kernel Host AutoRun methods", () => {
     });
   });
 
-  it("maps AutoRun control errors to stable RPC failures", async () => {
+  it("maps AutoRun control errors to stable HTTP failures", async () => {
     const { ctx, client } = await host();
-    const created = await call(client, (await import("../../rpc/project.js")).projectCreateMethod, {
+    const created = await client.createProject({
       name: "Errors", goal: "Control errors", workspaceRoot: await workspace(),
     });
 
-    expect(await failureOf(client, projectAutoRunPauseMethod, { projectId: created.projectId }))
-      .toMatchObject({ code: "auto-run-not-found" });
-    expect(await failureOf(client, projectAutoRunStartMethod, { projectId: created.projectId }))
-      .toMatchObject({ code: "auto-run-unavailable" });
+    await expect(client.autorun(created.projectId, "pause"))
+      .rejects.toMatchObject({ code: "auto-run-not-found" });
+    await expect(client.autorun(created.projectId, "start"))
+      .rejects.toMatchObject({ code: "auto-run-unavailable" });
   });
 });

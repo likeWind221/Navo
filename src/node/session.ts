@@ -7,10 +7,10 @@ import type { RunTurnInput, SessionAgentContext, TurnResult, TurnModelConfig } f
 import {
   createMessageId,
   createSessionId,
-} from "../brand/ids.js";
-import type { NodeId, SessionId } from "../brand/ids.js";
+} from "../brand/index.js";
+import type { NodeId, SessionId } from "../brand/index.js";
 import { requireNodeProjectBinding } from "../project/binding.js";
-import { createProjectTurnContext } from "../project/context.js";
+import { createProjectTurnContext } from "../project/session/context.js";
 import { FILE_TOOL_SCHEMAS } from "../tools/builtins/file/types.js";
 import { NodeError } from "./errors.js";
 import type { NodeSnapshot } from "./model.js";

@@ -1,14 +1,14 @@
 import { Context } from "cordis";
 
-import { createMessageId, createSessionId } from "../../src/brand/ids.js";
-import { AgentRuntime } from "../../src/agent/runtime.js";
+import { createMessageId, createSessionId } from "../../src/brand/index.js";
+import { AgentRuntime } from "../../src/agent/index.js";
 import type { RunTurnInput } from "../../src/agent/types.js";
-import { CommandService } from "../../src/command/service.js";
+import { CommandService } from "../../src/command/index.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 import type { ContentBlock, ModelEvent } from "../../src/llm/types.js";
-import { LLMService } from "../../src/llm/service.js";
-import { SessionStore } from "../../src/session/store.js";
-import { ToolService } from "../../src/tools/service.js";
+import { LLMService } from "../../src/llm/index.js";
+import { SessionStore } from "../../src/session/index.js";
+import { ToolService } from "../../src/tools/index.js";
 import { TestTools } from "../../src/tools/testing.js";
 
 const contexts = new Set<Context>();

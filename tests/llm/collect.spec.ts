@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import { collectStream } from "../../src/llm/collect.js";
 import type { FinishReason, ModelEvent } from "../../src/llm/types.js";
 

@@ -1,8 +1,8 @@
 import type { Context } from "cordis";
 
 import { createApp } from "../../src/app.js";
-import { createNodeId } from "../../src/brand/ids.js";
-import type { NodeId, ProjectId } from "../../src/brand/ids.js";
+import { createNodeId } from "../../src/brand/index.js";
+import type { NodeId, ProjectId } from "../../src/brand/index.js";
 import { resolveAcceptanceHostConfig, createAcceptanceAdapter } from "../acceptance.js";
 import { acceptanceModel, MAX_MODEL_RETRIES, MAX_STEPS, PROJECT_GOAL } from "./config.js";
 import { nodeAObjective, nodeBObjective } from "./protocol.js";

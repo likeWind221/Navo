@@ -2,7 +2,7 @@ import type { Context } from "cordis";
 
 import type { NodeSessionServiceConfig } from "./session.js";
 import { NodeSessionService } from "./session.js";
-import { NodeStore } from "./store.js";
+import { NodeStore } from "./index.js";
 
 /** Configuration owned by the Node domain root. */
 export interface NodePluginConfig {

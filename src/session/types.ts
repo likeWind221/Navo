@@ -15,7 +15,7 @@ import type {
   StepId,
   ToolCallId,
   TurnId,
-} from "../brand/ids.js";
+} from "../brand/index.js";
 
 /** Every fact that can be committed to a session log. */
 export type SessionEvent = MessageEvent | LogOnlyEvent;

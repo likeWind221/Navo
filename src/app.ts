@@ -1,36 +1,27 @@
-import { ResourceGraph } from "./resource/graph.js";
-import type { GraphConfig } from "./resource/graph/extraction.js";
 import { Context } from "cordis";
 
-import { AgentRuntime } from "./agent/runtime.js";
+import { AgentRuntime } from "./agent/index.js";
 import type { AgentRuntimeLimits, TurnModelConfig } from "./agent/types.js";
-import type { SessionId } from "./brand/ids.js";
+import type { SessionId } from "./brand/index.js";
 import { CompactCommand } from "./command/compact.js";
 import { SessionContextResolver } from "./command/context.js";
-import { CommandService } from "./command/service.js";
-import { LLMService } from "./llm/service.js";
-import { MailboxStore } from "./mailbox/store.js";
+import { CommandService } from "./command/index.js";
+import { LLMService } from "./llm/index.js";
+import { MailboxStore } from "./mailbox/index.js";
 import type { NodePluginConfig } from "./node/plugin.js";
 import { NodePlugin } from "./node/plugin.js";
 import { resolveAgentBinding } from "./project/binding.js";
-import { ProjectRuntime } from "./project/runtime.js";
+import { ProjectRuntime } from "./project/index.js";
 import { AutoRunService } from "./project/autorun.js";
 import { MainSessionService } from "./project/session.js";
-import { ContentProcessor } from "./resource/content.js";
-import { ResourceIndexProcessor } from "./resource/index.js";
-import { IndexSearch } from "./resource/search.js";
-import { ResourceRetrieval } from "./resource/retrieval.js";
-import type { EmbeddingProvider } from "./embedding/types.js";
-import { ResourceService, ResourceRecovery, type ResourceConfig } from "./resource/service.js";
-import { UserResourceService } from "./resource/user.js";
-import { UserResourceSearch } from "./resource/user/search.js";
-import { SessionStore } from "./session/store.js";
+import { ResourcePlugin, startResourceWorkers, type ResourcePluginConfig } from "./resource/plugin.js";
+import { SessionStore } from "./session/index.js";
 import { OrdinarySessionDirectory } from "./session/directory.js";
 import { SessionError } from "./session/errors.js";
-import { StorageService } from "./storage/database.js";
-import type { StorageConfig } from "./storage/database.js";
+import { StorageService } from "./storage/index.js";
+import type { StorageConfig } from "./storage/index.js";
 import { ProjectStore } from "./project/store.js";
-import { RoadmapStore } from "./roadmap/store.js";
+import { RoadmapStore } from "./roadmap/index.js";
 import { FileError } from "./tools/builtins/file/errors.js";
 import { createFileEnvironment } from "./tools/builtins/file/path.js";
 import type { FileEnvironment } from "./tools/builtins/file/path.js";
@@ -46,13 +37,10 @@ import { ResourceToolsPlugin } from "./tools/builtins/resource/plugin.js";
 import type { ToolsPluginConfig } from "./tools/plugin.js";
 import { ToolsPlugin } from "./tools/plugin.js";
 import { WorkspaceError } from "./workspace/errors.js";
-import { ProjectWorkspaceStore } from "./workspace/store.js";
+import { ProjectWorkspaceStore } from "./workspace/index.js";
 
-export interface NavoAppConfig {
+export interface NavoAppConfig extends ResourcePluginConfig {
   readonly storage: StorageConfig;
-  readonly resources?: ResourceConfig;
-  readonly embedding?: EmbeddingProvider;
-  readonly graph?: GraphConfig;
   readonly runtime?: Partial<AgentRuntimeLimits>;
   readonly tools?: ToolsPluginConfig;
   readonly node: NodePluginConfig;
@@ -116,15 +104,7 @@ export async function NavoApp(
   await ctx.plugin(NodePlugin, config.node);
   await ctx.plugin(OrdinarySessionDirectory);
   await ctx.plugin(MailboxStore);
-  await ctx.plugin(ResourceService, config.resources);
-  await ctx.plugin(ResourceRecovery);
-  await ctx.plugin(ContentProcessor);
-  await ctx.plugin(ResourceIndexProcessor, config.embedding === undefined ? {} : { provider: config.embedding });
-  await ctx.plugin(IndexSearch, config.embedding === undefined ? {} : { provider: config.embedding });
-  await ctx.plugin(ResourceGraph, config.graph);
-  await ctx.plugin(ResourceRetrieval);
-  await ctx.plugin(UserResourceService);
-  await ctx.plugin(UserResourceSearch);
+  await ctx.plugin(ResourcePlugin, config);
   await ctx.plugin(ResourceToolsPlugin);
   await ctx.plugin(SendToMainTool);
   await ctx.plugin(SubmitCompletionTool);
@@ -151,9 +131,7 @@ export async function createApp(
   const ctx = new Context();
   try {
     await ctx.plugin(NavoApp, config);
-    ctx.content.start();
-    ctx.resourceIndex.start();
-    ctx.resourceGraph.start();
+    startResourceWorkers(ctx);
     return ctx;
   } catch (error: unknown) {
     await ctx.fiber.dispose();

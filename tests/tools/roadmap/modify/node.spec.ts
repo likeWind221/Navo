@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createSessionId } from "../../../../src/brand/ids.js";
+import { createSessionId } from "../../../../src/brand/index.js";
 import { createRoadmap, execute } from "./setup.js";
 
 const node = { title: "Verify backend", goal: "Verify the integrated backend.", done_when: ["Integration tests pass"], required: true };

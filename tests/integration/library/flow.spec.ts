@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { NodeId } from "../../../src/brand/ids.js";
+import type { NodeId } from "../../../src/brand/index.js";
 import { criteria, comparison, feedback } from "../../../scripts/library/data.js";
 import { captureTurn } from "../../../scripts/longterm/evidence.js";
 import { settle } from "../../resource/graph/fixture.js";

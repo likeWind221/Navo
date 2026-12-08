@@ -2,7 +2,7 @@ import { Service } from "cordis";
 import type { Context } from "cordis";
 
 import type { SessionAgentContext, TurnModelConfig } from "../agent/types.js";
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 import { resolveAgentBinding } from "../project/binding.js";
 import { CommandError } from "./errors.js";
 

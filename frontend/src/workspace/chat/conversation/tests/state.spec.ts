@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { DesktopAgentTurnUpdate } from "../../../../../shared/agent.js";
-import type { AgentTurnV2Event } from "../../../../../../rpc/content.js";
+import type { AgentTurnV2Event } from "../../../../../../shared/http/content.js";
 import {
   conversationReducer,
   initialConversationState,
@@ -9,6 +8,8 @@ import {
 import type { ConversationState } from "../../conversation.js";
 
 const NOW = 1_700_000_000_000;
+const identity = { sessionId: "session-1", requestId: "request-1", turnId: "turn-1" };
+const content = { ...identity, stepId: "step-1", messageId: "message-1", contentIndex: 0 };
 
 describe("conversationReducer", () => {
   it("adds the user message and assistant placeholder atomically", () => {
@@ -60,9 +61,9 @@ describe("conversationReducer", () => {
   });
 
   it("records the turn id and appends text deltas in order", () => {
-    const started = update(submitted(), "request-1", { type: "started", turnId: "turn-1" });
-    const first = update(started, "request-1", { type: "text-delta", text: "你" });
-    const second = update(first, "request-1", { type: "text-delta", text: "好" });
+    const started = startedText();
+    const first = v2(started, { ...content, type: "content-delta", delta: "你" });
+    const second = v2(first, { ...content, type: "content-delta", delta: "好" });
 
     expect(second.activeTurn?.turnId).toBe("turn-1");
     expect(second.messages.at(-1)).toMatchObject({ text: "你好", status: "streaming" });
@@ -70,14 +71,14 @@ describe("conversationReducer", () => {
 
   it("ignores updates belonging to an old request", () => {
     const state = submitted();
-    const stale = update(state, "old-request", { type: "text-delta", text: "迟到内容" });
+    const stale = v2(state, { ...content, requestId: "old-request", type: "content-delta", delta: "迟到内容" });
 
     expect(stale).toBe(state);
   });
 
   it("ignores a delta that arrives after the business terminal", () => {
-    const completed = update(submitted(), "request-1", { type: "completed" });
-    const late = update(completed, "request-1", { type: "text-delta", text: "迟到内容" });
+    const completed = v2(startedText(), { ...identity, type: "turn-completed" });
+    const late = v2(completed, { ...content, type: "content-delta", delta: "迟到内容" });
 
     expect(late).toBe(completed);
     expect(late.messages.at(-1)).toMatchObject({ text: "", status: "completed" });
@@ -86,8 +87,8 @@ describe("conversationReducer", () => {
   it.each(["completed", "cancelled", "truncated"] as const)(
     "preserves partial text when the turn becomes %s",
     (terminal) => {
-      const streamed = update(submitted(), "request-1", { type: "text-delta", text: "部分回答" });
-      const finished = update(streamed, "request-1", { type: terminal });
+      const streamed = v2(startedText(), { ...content, type: "content-delta", delta: "部分回答" });
+      const finished = v2(streamed, { ...identity, type: "turn-" + terminal } as AgentTurnV2Event);
 
       expect(finished.activeTurn).toBeNull();
       expect(finished.messages.at(-1)).toMatchObject({ text: "部分回答", status: terminal });
@@ -95,10 +96,10 @@ describe("conversationReducer", () => {
   );
 
   it("stores a business failure without deleting streamed text", () => {
-    const streamed = update(submitted(), "request-1", { type: "text-delta", text: "部分回答" });
-    const failed = update(streamed, "request-1", {
-      type: "failed",
-      failure: { code: "model-failed", message: "模型失败", details: {} },
+    const streamed = v2(startedText(), { ...content, type: "content-delta", delta: "部分回答" });
+    const failed = v2(streamed, {
+      ...identity, type: "turn-failed",
+      failure: { code: "model-failed", message: "模型失败" },
     });
 
     expect(failed.activeTurn).toBeNull();
@@ -109,7 +110,7 @@ describe("conversationReducer", () => {
     });
   });
 
-  it("maps bridge and command failures only onto the current request", () => {
+  it("maps HTTP and start failures only onto the current request", () => {
     const state = submitted();
     const stale = conversationReducer(state, {
       type: "turn-command-failed",
@@ -117,9 +118,9 @@ describe("conversationReducer", () => {
       failure: { code: "old", message: "old" },
     }, NOW);
     const failed = conversationReducer(stale, {
-      type: "turn-update",
+      type: "agent-event",
       update: {
-        type: "bridge-error",
+        type: "turn-error",
         requestId: "request-1",
         failure: { code: "connection-closed", message: "连接断开" },
       },
@@ -269,15 +270,10 @@ function submitted(): ConversationState {
   }, NOW);
 }
 
-function update(
-  state: ConversationState,
-  requestId: string,
-  event: Extract<DesktopAgentTurnUpdate, { readonly type: "event" }>["event"],
-): ConversationState {
-  return conversationReducer(state, {
-    type: "turn-update",
-    update: { type: "event", requestId, event },
-  }, NOW);
+function startedText(): ConversationState {
+  const turn = v2(submitted(), { ...identity, type: "turn-started" });
+  const step = v2(turn, { ...identity, type: "step-started", stepId: content.stepId, messageId: content.messageId });
+  return v2(step, { ...content, type: "content-started", kind: "text" });
 }
 
 function v2(state: ConversationState, event: AgentTurnV2Event): ConversationState {

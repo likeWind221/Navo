@@ -2,6 +2,8 @@
 
 [文档入口](../README.md) · [当前待办](../Plan.md)
 
+- [纯 HTTP 与统一工作区迁移](#http-workspace-refactor)
+
 - [模块分文件架构审核](#module-file-architecture-review)
 - [20：开发文档整理（2026-10-15）](#devlog-docs-reorganization)
 - [源码目录与命名整理方案（已实施）](#structure-plan)
@@ -10,6 +12,42 @@
 - [Navo 品牌迁移记录](#devlog-navo-brand-migration)
 - [60：CI 与 PR 流程接入](#devlog-ci-pr-flow)
 - [Main 和 Node 文件系统工具](#devlog-project-file-tools)
+
+<a name="http-workspace-refactor"></a>
+
+## 纯 HTTP 与统一工作区迁移
+
+浏览器和 Electron 加载同一 React 应用。Host 按会话、项目、运行及资料注册 `/api/v1` 路由。普通回合、命令和资料导入的 HTTP 流断开后结束对应工作。Node 使用可查询的运行 ID，观察断开与主动取消各有语义。
+
+迁移时复用原有的领域服务、SQLite 数据和工作区路径。HTTP 数据契约与事件校验归入 `shared/http/`。资料的资产生命周期、目录、正文和索引各自归位，SQL 按资料、会话和项目分组。项目的会话、存储和审核实现紧邻各自入口。
+
+两端共用绝对路径选择弹窗。项目创建、导入和替换需要经过本机同源入口，独立 Bearer API 保留受授权的查询和运行。Electron 启动的 Host 由该实例负责关闭，后打开的窗口可以附着已运行的本机工作区。
+
+移除旧 RPC 注册与流帧、stdio 业务传输、preload 业务桥和引用这些入口的专项 QA。替代验证入口是 `pnpm -C frontend qa:http`。资料排序的走查从用户搜索或 Agent 搜索工具进入共用检索，参照检索测试。文件路径交互的走查从共用工作区进入路径选择弹窗，参照工作区客户端测试和构建后 QA。
+
+本机用 Node 24 复验了 Chrome 普通会话和 Electron 共用界面中的普通会话、项目路径选择及资料导入与检索。Electron 的 Node 会话在刷新后接回同一运行并成功取消。用 `bba5dc9` 创建的 SQLite 及工作区夹具打开项目、节点、会话和已索引资料，验证新写入的会话及取消后的运行在重启后仍可读取。双启动验证使用独立用户目录，第二个启动器加载同一个地址，发起服务的进程继续执行。
+
+D7 和 D8 恢复测试使用 2 MiB 的单段资料。正文分片改用有界的前向和后向扫描，保留 UTF-16 偏移和分片规则。与 `bba5dc9` 对照了 256 组 Markdown、纯文本和 Unicode 输入，分片输出一致。
+
+Node 24 本机验证通过。后端常规测试 1,196 项，完整崩溃恢复测试 9 项，前端测试 156 项。根包与前端类型检查和构建通过。构建后的 `qa:http` 在 Electron 测试窗口通过页面发送普通会话并创建项目，通过同源 API 验证资料导入、读取和搜索。测试使用隔离的 Host 用户目录，运行流程使用 Mock 模型。
+
+### F18 Playwright 双端验收
+
+使用 Node 24，从仓库根目录执行以下命令。验收从独立 Chromium 和实际 Electron 应用入口运行同一套场景。两端分别使用临时 Host 用户目录、项目目录和回环端口，模型按固定脚本生成路线和提交作业。
+
+```powershell
+pnpm -C frontend exec playwright install chromium
+pnpm -C frontend build
+pnpm -C frontend qa:f18
+```
+
+本机 Web 与 Electron 各一项通过。两端都从界面发送普通会话、选择目录创建项目、用 Main 创建路线、让 Node 引用资料提交作业、人工确认并解锁后继节点。资料文件从界面导入，索引完成后用 HTTP 搜索校验关键词。刷新后原运行的部分输出可见，界面停止请求指向原运行编号。关闭 Host 时另一运行仍在执行，重启后可读回两次运行的取消终态、验收理由和资料状态。
+
+报告写入 `frontend/qa-output/f18/results.json`，失败时保留 Playwright trace。资料搜索界面由 F7.4 承接，本次使用测试模型验证工作区行为。
+
+### 后端模块入口
+
+15 个模块将主要服务或编排实现移到模块根部的 `index.ts`。资料向量构建移到 `resource/index/processor.ts`，资料入口集中保留资源发布、读取、更新、删除和启动恢复的协调逻辑。资产操作、正文、索引和检索已经由各自实现负责，本次迁移保留资料入口的完整职责。根目录 `pnpm dev` 指向实际启动的 HTTP Host。模块入口和按功能查找的路径见 [代码地图](../CodeMap.md#后端入口)。
 
 <a name="module-file-architecture-review"></a>
 

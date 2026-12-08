@@ -6,9 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { StorageService } from "../../src/storage/database.js";
-import { createEventId, createMessageId, createSessionId, createStepId, createTurnId } from "../../src/brand/ids.js";
-import { SessionStore } from "../../src/session/store.js";
+import { StorageService } from "../../src/storage/index.js";
+import { createEventId, createMessageId, createSessionId, createStepId, createTurnId } from "../../src/brand/index.js";
+import { SessionStore } from "../../src/session/index.js";
 import { STORAGE_APPLICATION_ID } from "../../src/storage/schema.js";
 
 const contexts: Context[] = [];

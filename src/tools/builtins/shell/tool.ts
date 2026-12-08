@@ -1,4 +1,4 @@
-import type { SessionId } from "../../../brand/ids.js";
+import type { SessionId } from "../../../brand/index.js";
 import type { JsonObject } from "../../../llm/types.js";
 import { ToolExecutionError } from "../../errors.js";
 import type { ToolDefinition } from "../../types.js";

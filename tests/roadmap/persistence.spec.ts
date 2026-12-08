@@ -1,12 +1,12 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createNodeId, createSessionId } from "../../src/brand/ids.js";
-import type { NodeId, ProjectId } from "../../src/brand/ids.js";
-import { NodeStore } from "../../src/node/store.js";
+import { createNodeId, createSessionId } from "../../src/brand/index.js";
+import type { NodeId, ProjectId } from "../../src/brand/index.js";
+import { NodeStore } from "../../src/node/index.js";
 import { ProjectStore } from "../../src/project/store.js";
-import { RoadmapStore } from "../../src/roadmap/store.js";
-import { StorageService } from "../../src/storage/database.js";
+import { RoadmapStore } from "../../src/roadmap/index.js";
+import { StorageService } from "../../src/storage/index.js";
 import { rawSql, removeRoots, storedRows, temporaryDatabase } from "../helpers/storage.js";
 
 const contexts: Context[] = [];

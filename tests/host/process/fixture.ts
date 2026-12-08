@@ -7,7 +7,7 @@ import { createApp } from "../../../src/app.js";
 import type { ProjectResource } from "../../../src/resource/model.js";
 import type { ResourceEvent } from "../../../src/resource/events.js";
 import { projectResourceEvent, type ResourceState } from "../../../src/resource/projector.js";
-import type { FileOperation } from "../../../src/storage/operations.js";
+import type { FileOperation } from "../../../src/storage/resource/operations.js";
 import { crashOperationId, GUARD_CONTENT, NEW_CONTENT, OLD_CONTENT, type Checkpoint, type CrashPoint } from "./protocol.js";
 
 export async function seedCrashFixture() {

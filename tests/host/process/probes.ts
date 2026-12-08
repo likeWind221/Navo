@@ -3,7 +3,7 @@ import promises from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import type { SQLInputValue, StatementSync } from "node:sqlite";
-import type { FileOperation } from "../../../src/storage/operations.js";
+import type { FileOperation } from "../../../src/storage/resource/operations.js";
 import { crashOperationId, type Checkpoint, type CrashPoint } from "./protocol.js";
 
 export function installCrashProbe(point: CrashPoint): void {

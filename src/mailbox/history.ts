@@ -1,5 +1,5 @@
-import { createMessageId, createNodeId } from "../brand/ids.js";
-import type { NodeId, ProjectId } from "../brand/ids.js";
+import { createMessageId, createNodeId } from "../brand/index.js";
+import type { NodeId, ProjectId } from "../brand/index.js";
 import { MailboxError } from "./errors.js";
 import type { MailboxParticipant, ProjectMessage } from "./model.js";
 

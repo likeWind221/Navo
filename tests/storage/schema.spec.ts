@@ -3,11 +3,11 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../src/app.js";
-import { createMessageId, createSessionId } from "../../src/brand/ids.js";
+import { createMessageId, createSessionId } from "../../src/brand/index.js";
 import { STORAGE_APPLICATION_ID, STORAGE_SCHEMA_VERSION } from "../../src/storage/schema.js";
-import { StorageService } from "../../src/storage/database.js";
+import { StorageService } from "../../src/storage/index.js";
 import { DROP_CHUNK_STORAGE, rawSql, removeRoots, temporaryDatabase } from "../helpers/storage.js";
-import { LEGACY_CHUNK_SCHEMA } from "../../src/storage/indexing.js";
+import { LEGACY_CHUNK_SCHEMA } from "../../src/storage/resource/indexing.js";
 
 const contexts: Context[] = [];
 const roots: string[] = [];

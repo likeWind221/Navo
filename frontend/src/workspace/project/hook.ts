@@ -1,29 +1,29 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-import type { ProjectCreateInput, ProjectSummaryV1 } from "../../../../rpc/project.js";
-import type { DesktopProjectApi, DesktopProjectFailure, DesktopProjectResult } from "../../../shared/project.js";
+import type { ProjectCreateInput, ProjectSummaryV1 } from "../../../../shared/http/project.js";
+import type { ProjectApi, ProjectFailure, ProjectResult } from "../../../shared/project.js";
 
 export interface ProjectsModel {
   readonly state: ProjectListState;
   reload(): Promise<void>;
-  create(input: ProjectCreateInput): Promise<DesktopProjectResult<ProjectSummaryV1>>;
+  create(input: ProjectCreateInput): Promise<ProjectResult<ProjectSummaryV1>>;
 }
 
 export interface ProjectListState {
   readonly status: "loading" | "ready" | "failed";
   readonly projects: readonly ProjectSummaryV1[];
-  readonly failure: DesktopProjectFailure | null;
+  readonly failure: ProjectFailure | null;
 }
 
 export type ProjectListAction =
   | { readonly type: "loading" }
   | { readonly type: "loaded"; readonly projects: readonly ProjectSummaryV1[] }
-  | { readonly type: "failed"; readonly failure: DesktopProjectFailure }
+  | { readonly type: "failed"; readonly failure: ProjectFailure }
   | { readonly type: "created"; readonly project: ProjectSummaryV1 };
 
 export const initialProjectListState: ProjectListState = { status: "loading", projects: [], failure: null };
 
-export const missingBridge: DesktopProjectFailure = { code: "bridge-closed", message: "Desktop project bridge is missing" };
+export const missingBridge: ProjectFailure = { code: "bridge-closed", message: "项目服务未连接" };
 
 export function projectListReducer(state: ProjectListState, action: ProjectListAction): ProjectListState {
   switch (action.type) {
@@ -43,7 +43,7 @@ export function projectListReducer(state: ProjectListState, action: ProjectListA
   }
 }
 
-export function useProjects(api: DesktopProjectApi | undefined = window.desktop?.project): ProjectsModel {
+export function useProjects(api: ProjectApi | undefined): ProjectsModel {
   const [state, dispatch] = useReducer(projectListReducer, initialProjectListState);
   const generation = useRef(0);
 
@@ -61,7 +61,7 @@ export function useProjects(api: DesktopProjectApi | undefined = window.desktop?
       : { type: "failed", failure: result.failure });
   }, [api]);
 
-  const create = useCallback(async (input: ProjectCreateInput): Promise<DesktopProjectResult<ProjectSummaryV1>> => {
+  const create = useCallback(async (input: ProjectCreateInput): Promise<ProjectResult<ProjectSummaryV1>> => {
     if (api === undefined) return { type: "failed", failure: missingBridge };
     const result = await api.create(input);
     if (result.type === "ok") {

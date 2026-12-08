@@ -100,7 +100,7 @@ export function WorkspaceShell({ children, entries, create, notice, openRequest,
             <button aria-pressed={section === "project"} onClick={() => setSection("project")}>项目</button>
             <button aria-pressed={section === "session"} onClick={() => setSection("session")}>会话</button>
           </div>}
-          <button className={styles.create} disabled={onCreate === undefined} title={onCreate === undefined ? projectOnly ? "请在桌面工作区创建项目" : "将在后续项目与会话接入中开放" : undefined} onClick={onCreate}><Icon name="plus" /><span key={section}>新增{section === "project" ? "项目" : "会话"}</span></button>
+          <button className={styles.create} disabled={onCreate === undefined} title={onCreate === undefined ? projectOnly ? "请在工作区创建项目" : "将在后续项目与会话接入中开放" : undefined} onClick={onCreate}><Icon name="plus" /><span key={section}>新增{section === "project" ? "项目" : "会话"}</span></button>
           <nav key={section} className={styles.list} aria-label={section === "project" ? "项目列表" : "会话列表"}>
             {items.filter(item => item.kind === section).map(item => <button key={item.id} className={styles.entry} title={item.title} aria-current={active === item.id ? "page" : undefined} onClick={() => open(item.id)}><EntryIcon kind={item.kind} /><span>{item.title}</span></button>)}
             {sectionNotice ?? (!items.some(item => item.kind === section) && <p className={styles.empty}>暂无{section === "project" ? "项目" : "会话"}</p>)}

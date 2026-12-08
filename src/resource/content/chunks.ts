@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { ChunkSource, ChunkTransaction } from "../../storage/chunks.js";
-import type { ResourceContentRecord } from "../../storage/content.js";
-import { CHUNKER_VERSION, chunkText } from "../index/chunker.js";
+import type { ChunkSource, ChunkTransaction } from "../../storage/resource/chunks.js";
+import type { ResourceContentRecord } from "../../storage/resource/content.js";
+import { CHUNKER_VERSION, chunkText } from "./chunker.js";
 
 export function currentChunkSource(content: ResourceContentRecord): ChunkSource {
   return {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-import { DesktopAgentCommandError } from "../../../../shared/agent/errors.js";
-import type { DesktopAgentApi, DesktopAgentEvent, DesktopAgentFailure } from "../../../../shared/agent.js";
+import { AgentCommandError } from "../../../../shared/agent/errors.js";
+import type { AgentApi, AgentEvent, AgentFailure } from "../../../../shared/agent.js";
 import {
   conversationReducer,
   initialConversationState,
@@ -17,7 +17,7 @@ export interface AgentConversationModel {
 }
 
 export function useAgentConversation(
-  api: DesktopAgentApi | undefined = window.desktop?.agent,
+  api: AgentApi | undefined,
 ): AgentConversationModel {
   const [state, dispatch] = useReducer(
     (current: ConversationState, action: ConversationAction) =>
@@ -157,7 +157,7 @@ export function useAgentConversation(
 
 function startCommand(
   candidate: Exclude<ReturnType<typeof parseCommand>, null>,
-  api: DesktopAgentApi | undefined,
+  api: AgentApi | undefined,
   activeCommand: { current: string | null },
   activeRequest: { current: string | null },
   lastOperation: { current: "turn" | "command" | null },
@@ -187,7 +187,7 @@ function startCommand(
       type: "command-error",
       commandId,
       name,
-      failure: commandFailure("bridge-unavailable", "Command bridge is unavailable"),
+      failure: commandFailure("bridge-unavailable", "命令服务未连接"),
     }});
     return true;
   }
@@ -230,20 +230,19 @@ function selectRemainingOperation(
   lastOperation.current = activeOperation(activeRequest, activeCommand, lastOperation);
 }
 
-function updateRequestId(update: DesktopAgentEvent): string | null {
+function updateRequestId(update: AgentEvent): string | null {
   if (update.type === "turn-event") return update.event.requestId;
   if (update.type === "turn-error") return update.requestId;
-  if (update.type === "event" || update.type === "bridge-error") return update.requestId;
   return null;
 }
 
-function updateCommandId(update: DesktopAgentEvent): string | null {
+function updateCommandId(update: AgentEvent): string | null {
   if (update.type === "command-event") return update.event.commandId;
   if (update.type === "command-error") return update.commandId;
   return null;
 }
 
-function isTerminalUpdate(update: DesktopAgentEvent): boolean {
+function isTerminalUpdate(update: AgentEvent): boolean {
   if (update.type === "turn-error") return true;
   if (update.type === "command-error") return true;
   if (update.type === "turn-event") {
@@ -252,21 +251,12 @@ function isTerminalUpdate(update: DesktopAgentEvent): boolean {
       || update.event.type === "turn-failed"
       || update.event.type === "turn-truncated";
   }
-  if (update.type === "command-event") {
-    return update.event.type === "command-completed"
-      || update.event.type === "command-failed"
-      || update.event.type === "command-cancelled";
-  }
-  return update.type === "bridge-error"
-    || (update.type === "event" && (
-      update.event.type === "completed"
-      || update.event.type === "cancelled"
-      || update.event.type === "failed"
-      || update.event.type === "truncated"
-    ));
+  return update.event.type === "command-completed"
+    || update.event.type === "command-failed"
+    || update.event.type === "command-cancelled";
 }
 
-function commandFailure(code: string, message: string): DesktopAgentFailure {
+function commandFailure(code: string, message: string): AgentFailure {
   return { code, message };
 }
 
@@ -274,7 +264,7 @@ function commandFailureFrom(
   error: unknown,
   fallbackCode: string,
   fallbackMessage: string,
-): DesktopAgentFailure {
-  if (error instanceof DesktopAgentCommandError) return error.failure;
+): AgentFailure {
+  if (error instanceof AgentCommandError) return error.failure;
   return commandFailure(fallbackCode, fallbackMessage);
 }

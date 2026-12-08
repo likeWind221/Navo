@@ -1,7 +1,7 @@
 import { Context } from "cordis";
 import { afterEach, expect, it } from "vitest";
-import { StorageService } from "../../src/storage/database.js";
-import type { FileOperation } from "../../src/storage/operations.js";
+import { StorageService } from "../../src/storage/index.js";
+import type { FileOperation } from "../../src/storage/resource/operations.js";
 import { DROP_CHUNK_STORAGE, rawSql, removeRoots, temporaryDatabase } from "../helpers/storage.js";
 
 const contexts: Context[] = [];

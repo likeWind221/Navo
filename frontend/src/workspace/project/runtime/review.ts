@@ -1,14 +1,14 @@
-import type { NodeReviewInput, NodeV1 } from "../../../../../rpc/project.js";
-import type { DesktopProjectApi, DesktopProjectFailure, DesktopProjectResult } from "../../../../shared/project.js";
+import type { NodeReviewInput, NodeV1 } from "../../../../../shared/http/project.js";
+import type { ProjectApi, ProjectFailure, ProjectResult } from "../../../../shared/project.js";
 
 export interface ProjectReviewSnapshot {
   readonly busy: boolean;
-  readonly failure: DesktopProjectFailure | null;
+  readonly failure: ProjectFailure | null;
 }
 
 interface ReviewEntry {
   busy: boolean;
-  failure: DesktopProjectFailure | null;
+  failure: ProjectFailure | null;
 }
 
 interface ProjectEntry {
@@ -19,7 +19,7 @@ export class ProjectReviews {
   private readonly entries = new Map<string, ProjectEntry>();
 
   constructor(
-    private readonly api: DesktopProjectApi | undefined,
+    private readonly api: ProjectApi | undefined,
     private readonly changed: (projectId: string) => void,
   ) {}
 
@@ -35,7 +35,7 @@ export class ProjectReviews {
     this.changed(projectId);
   }
 
-  async review(input: NodeReviewInput): Promise<DesktopProjectResult<NodeV1>> {
+  async review(input: NodeReviewInput): Promise<ProjectResult<NodeV1>> {
     const entry = this.ensure(input.projectId, input.nodeId);
     if (entry.busy) {
       return {
@@ -48,7 +48,7 @@ export class ProjectReviews {
     this.changed(input.projectId);
     if (this.api === undefined) {
       entry.busy = false;
-      entry.failure = { code: "bridge-closed", message: "节点验收仅在桌面应用中可用" };
+      entry.failure = { code: "bridge-closed", message: "项目服务未连接，无法验收。" };
       this.changed(input.projectId);
       return { type: "failed", failure: entry.failure };
     }

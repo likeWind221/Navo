@@ -1,10 +1,8 @@
-import type { AgentTurnEvent } from "../../../../rpc/index.js";
-import type { AgentTurnV2Event } from "../../../../rpc/content.js";
+import type { AgentTurnV2Event } from "../../../../shared/http/content.js";
 import type { CommandEvent } from "../../../../shared/content.js";
 import type {
-  DesktopAgentEvent,
-  DesktopAgentFailure,
-  DesktopAgentTurnUpdate,
+  AgentEvent,
+  AgentFailure,
 } from "../../../shared/agent.js";
 
 export type ConversationMessage = UserConversationMessage | AssistantConversationMessage;
@@ -36,7 +34,7 @@ export interface AssistantToolBlock {
   readonly status: "pending" | "running" | "succeeded" | "failed" | "cancelled";
   readonly summary: string;
   readonly detail: string;
-  readonly failure: DesktopAgentFailure | null;
+  readonly failure: AgentFailure | null;
 }
 
 export interface UserConversationMessage {
@@ -50,7 +48,7 @@ export interface AssistantConversationMessage {
   readonly role: "assistant";
   readonly text: string;
   readonly status: AssistantMessageStatus;
-  readonly failure: DesktopAgentFailure | null;
+  readonly failure: AgentFailure | null;
   readonly startedAt: number;
   readonly endedAt: number | null;
   readonly turnId?: string;
@@ -67,7 +65,7 @@ export interface CommandConversationMessage {
   readonly anchor: CommandEvent["anchor"];
   readonly status: CommandMessageStatus;
   readonly summary: string;
-  readonly failure: DesktopAgentFailure | null;
+  readonly failure: AgentFailure | null;
 }
 
 export type CommandMessageStatus = "running" | "succeeded" | "failed" | "cancelled";
@@ -105,13 +103,12 @@ export type ConversationAction =
       readonly assistantMessageId: string;
       readonly text: string;
     }
-  | { readonly type: "turn-update"; readonly update: DesktopAgentTurnUpdate }
-  | { readonly type: "agent-event"; readonly update: DesktopAgentEvent }
+  | { readonly type: "agent-event"; readonly update: AgentEvent }
   | { readonly type: "command-update"; readonly event: CommandEvent }
   | {
       readonly type: "turn-command-failed";
       readonly requestId: string;
-      readonly failure: DesktopAgentFailure;
+      readonly failure: AgentFailure;
     };
 
 export const initialConversationState: ConversationState = Object.freeze({
@@ -130,13 +127,8 @@ export function conversationReducer(
   if (action.type === "turn-command-failed") {
     return failActiveTurn(state, action.requestId, action.failure, now);
   }
-  if (action.type === "agent-event") return applyDesktopEvent(state, action.update, now);
-  if (action.type === "command-update") return applyCommandEvent(state, action.event, now);
-  if (state.activeTurn?.requestId !== action.update.requestId) return state;
-  if (action.update.type === "bridge-error") {
-    return finishTurn(state, "failed", action.update.failure, now);
-  }
-  return applyAgentEvent(state, action.update.event, now);
+  if (action.type === "agent-event") return applyClientUpdate(state, action.update, now);
+  return applyCommandEvent(state, action.event, now);
 }
 
 function submitTurn(
@@ -173,9 +165,9 @@ function submitTurn(
   };
 }
 
-function applyDesktopEvent(
+function applyClientUpdate(
   state: ConversationState,
-  update: DesktopAgentEvent,
+  update: AgentEvent,
   now: number,
 ): ConversationState {
   if (update.type === "turn-event") return applyTurnV2Event(state, update.event, now);
@@ -185,15 +177,7 @@ function applyDesktopEvent(
       : failActiveTurn(state, update.requestId, update.failure, now);
   }
   if (update.type === "command-event") return applyCommandEvent(state, update.event, now);
-  if (update.type === "command-error") {
-    return applyCommandFailure(state, update.commandId, update.name, update.failure, now);
-  }
-  if (update.type === "event") {
-    if (state.activeTurn?.requestId !== update.requestId) return state;
-    return applyAgentEvent(state, update.event, now);
-  }
-  if (state.activeTurn?.requestId !== update.requestId) return state;
-  return finishTurn(state, "failed", update.failure, now);
+  return applyCommandFailure(state, update.commandId, update.name, update.failure, now);
 }
 
 function applyTurnV2Event(
@@ -373,7 +357,7 @@ function applyCommandFailure(
   state: ConversationState,
   commandId: string,
   name: string,
-  failure: DesktopAgentFailure,
+  failure: AgentFailure,
   now: number,
 ): ConversationState {
   const existing = state.commands.find((command) => command.commandId === commandId);
@@ -402,29 +386,10 @@ function applyCommandFailure(
   };
 }
 
-function applyAgentEvent(
-  state: ConversationState,
-  event: AgentTurnEvent,
-  now: number,
-): ConversationState {
-  if (event.type === "started") {
-    return { ...state, activeTurn: { ...requireActive(state), turnId: event.turnId } };
-  }
-  if (event.type === "text-delta") {
-    return updateAssistant(state, (message) => ({
-      ...message,
-      text: message.text + event.text,
-      status: "streaming",
-    }));
-  }
-  if (event.type === "failed") return finishTurn(state, "failed", toConversationFailure(event.failure), now);
-  return finishTurn(state, event.type, null, now);
-}
-
 function failActiveTurn(
   state: ConversationState,
   requestId: string,
-  failure: DesktopAgentFailure,
+  failure: AgentFailure,
   now: number,
 ): ConversationState {
   if (state.activeTurn?.requestId !== requestId) return state;
@@ -434,7 +399,7 @@ function failActiveTurn(
 function finishTurn(
   state: ConversationState,
   status: Exclude<AssistantMessageStatus, "waiting" | "streaming">,
-  failure: DesktopAgentFailure | null,
+  failure: AgentFailure | null,
   now: number,
 ): ConversationState {
   const updated = updateAssistant(state, (message) => ({
@@ -453,7 +418,7 @@ function finishTurnForRequest(
   state: ConversationState,
   requestId: string,
   status: Exclude<AssistantMessageStatus, "waiting" | "streaming">,
-  failure: DesktopAgentFailure | null,
+  failure: AgentFailure | null,
   now: number,
 ): ConversationState {
   if (state.activeTurn?.requestId !== requestId) return state;
@@ -498,6 +463,6 @@ function requireActive(state: ConversationState): ActiveConversationTurn {
   return state.activeTurn;
 }
 
-function toConversationFailure(failure: DesktopAgentFailure): DesktopAgentFailure {
+function toConversationFailure(failure: AgentFailure): AgentFailure {
   return { code: failure.code, message: failure.message };
 }

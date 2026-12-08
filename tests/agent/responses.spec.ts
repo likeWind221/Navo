@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createSessionId } from "../../src/brand/ids.js";
+import { createSessionId } from "../../src/brand/index.js";
 import type { LLMAdapter } from "../../src/llm/adapter.js";
 import { serializeResponsesRequest } from "../../src/llm/protocols/responses/request.js";
 import { translateResponsesSse } from "../../src/llm/protocols/responses/stream.js";

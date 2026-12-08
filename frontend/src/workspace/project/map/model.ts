@@ -1,4 +1,4 @@
-import type { NodeStatusV1 } from "../../../../../rpc/project.js";
+import type { NodeStatusV1 } from "../../../../../shared/http/project.js";
 
 export interface MapGraph {
   readonly nodes: readonly MapNode[];

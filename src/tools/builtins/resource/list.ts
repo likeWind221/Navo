@@ -60,11 +60,3 @@ export function createListResourcesTool(ctx: Context): ToolDefinition {
     },
   };
 }
-
-export const ListResourcesTool = Object.assign(
-  function registerListResourcesTool(ctx: Context): () => void {
-    const dispose = ctx.effect(() => ctx.tools.register(createListResourcesTool(ctx)), "resource.list-tool");
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "resources"] },
-);

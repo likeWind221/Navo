@@ -1,4 +1,4 @@
-import type { NodeId, ProjectId } from "../brand/ids.js";
+import type { NodeId, ProjectId } from "../brand/index.js";
 
 export interface RoadmapSnapshot { readonly revision: number; readonly graph: RoadmapGraph; }
 

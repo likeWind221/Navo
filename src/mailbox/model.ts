@@ -1,4 +1,4 @@
-import type { MessageId, NodeId, ProjectId } from "../brand/ids.js";
+import type { MessageId, NodeId, ProjectId } from "../brand/index.js";
 
 export type MailboxParticipant =
   | { readonly kind: "main" }

@@ -1,6 +1,6 @@
 import { Service, type Context } from "cordis";
-import type { ProjectId, ResourceId } from "../brand/ids.js";
-import type { GraphBuildRecord } from "../storage/graph.js";
+import type { ProjectId, ResourceId } from "../brand/index.js";
+import type { GraphBuildRecord } from "../storage/resource/graph.js";
 import type { ResourcePrincipal } from "./model.js";
 import { GraphExtractor, type GraphConfig } from "./graph/extraction.js";
 import { GraphError } from "./graph/errors.js";

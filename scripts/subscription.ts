@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { createInterface } from "node:readline";
 
-import { agentTurnV2Method, encodeNdjson, NdjsonDecoder, parseRpcServerFrame, StreamRpcClient } from "../rpc/index.js";
-import type { AgentTurnV2Event, RpcClientFrame, RpcClientTransport } from "../rpc/index.js";
+import { HttpClient, jsonBody } from "../shared/http/client.js";
+import type { AgentTurnInput } from "../shared/http/agent.js";
+import type { AgentTurnV2Event } from "../shared/http/content.js";
 import { ChatGPTAuth } from "../src/llm/auth/chatgpt.js";
 import { ChatGPTStore } from "../src/llm/auth/chatgpt/store.js";
 import { ChatGPTTokens } from "../src/llm/auth/chatgpt/token.js";
@@ -40,10 +41,10 @@ async function main(): Promise<void> {
     let published = false;
     const textBlocks = new Set<string>();
     try {
-      for await (const event of client.stream(agentTurnV2Method, {
+      for await (const event of turnEvents(client, {
         sessionId: `cancel-${randomUUID()}`, requestId: randomUUID(),
         text: "Do not use tools. Write the integers from 1 to 10000, one integer per line.",
-      }, { signal: controller.signal })) {
+      }, controller.signal)) {
         if (event.type === "content-started" && event.kind === "text") {
           textBlocks.add(`${event.messageId}:${event.contentIndex}`);
         }
@@ -52,10 +53,10 @@ async function main(): Promise<void> {
         }
         if (event.type === "turn-failed") throw new Error(event.failure.code);
       }
-      throw new Error("Expected RPC cancellation.");
+      throw new Error("Expected HTTP stream cancellation.");
     } catch (error) {
       assert(published);
-      assert(error !== null && typeof error === "object" && "code" in error && error.code === "cancelled");
+      assert(error instanceof Error && error.name === "AbortError");
     }
     const next = await turn(client, `after-cancel-${randomUUID()}`, "Do not use tools. Return only this exact string without punctuation or additional text:\nNAVO-CANCEL-OK");
     assert.equal(answer(next).trim(), "NAVO-CANCEL-OK");
@@ -82,11 +83,11 @@ async function main(): Promise<void> {
   }
 }
 
-async function turn(client: StreamRpcClient, sessionId: string, text: string): Promise<AgentTurnV2Event[]> {
+async function turn(client: HttpClient, sessionId: string, text: string): Promise<AgentTurnV2Event[]> {
   const events: AgentTurnV2Event[] = [];
-  for await (const event of client.stream(agentTurnV2Method, {
+  for await (const event of turnEvents(client, {
     sessionId, requestId: randomUUID(), text,
-  }, { signal: AbortSignal.timeout(120_000) })) {
+  }, AbortSignal.timeout(120_000))) {
     events.push(event);
     if (event.type === "turn-failed") throw new Error(`Real turn failed: ${event.failure.code}: ${event.failure.message}`);
   }
@@ -110,49 +111,49 @@ function answer(events: AgentTurnV2Event[]): string {
   return [...textBlocks].filter(([key]) => key.startsWith(`${lastMessage}:`)).map(([, text]) => text).join("");
 }
 
+async function* turnEvents(client: HttpClient, input: AgentTurnInput, signal: AbortSignal) {
+  const path = `/sessions/${encodeURIComponent(input.sessionId)}/turns`;
+  for await (const event of client.events<AgentTurnV2Event>(path, jsonBody(input, "POST", signal))) yield event.data;
+}
+
 async function withHost(
   environment: NodeJS.ProcessEnv,
-  use: (client: StreamRpcClient) => Promise<void>,
+  use: (client: HttpClient) => Promise<void>,
 ): Promise<void> {
+  const token = randomBytes(32).toString("base64url");
   const child = spawn(process.execPath, ["--import", "tsx", "src/host/main.ts"], {
-    cwd: process.cwd(), env: environment, windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
+    cwd: process.cwd(), env: { ...environment, NAVO_HTTP_PORT: "0", NAVO_HTTP_TOKEN: token },
+    windowsHide: true, stdio: ["ignore", "ignore", "pipe"],
   });
   const exited = once(child, "exit");
-  child.stderr.on("data", () => undefined);
-  const client = new StreamRpcClient(new HostTransport(child));
+  const ready = Promise.withResolvers<string>();
+  const lines = createInterface({ input: child.stderr });
+  lines.on("line", line => {
+    const url = /^\[navo-http\] (http:\/\/127\.0\.0\.1:\d+)$/u.exec(line)?.[1];
+    if (url !== undefined) ready.resolve(url);
+  });
+  child.once("error", ready.reject);
+  void exited.then(([code]) => ready.reject(new Error(`HTTP Host exited with code ${code}.`)), ready.reject);
+  const timeout = setTimeout(() => ready.reject(new Error("HTTP Host startup timed out.")), 30_000);
+  let endpoint: string | undefined;
   try {
-    await use(client);
+    endpoint = await ready.promise;
+    const url = endpoint;
+    await use(new HttpClient((path, init) => fetch(new URL(String(path), url), {
+      ...init, headers: { ...Object.fromEntries(new Headers(init?.headers)), Authorization: `Bearer ${token}` },
+    })));
   } finally {
-    await client.dispose();
+    clearTimeout(timeout);
+    if (endpoint === undefined) child.kill();
+    else {
+      const response = await fetch(new URL("/api/v1/local/shutdown", endpoint), {
+        method: "POST", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000),
+      }).catch(() => undefined);
+      if (response?.ok !== true) child.kill();
+    }
     const [code] = await exited;
-    assert.equal(code, 0);
+    if (endpoint !== undefined) assert.equal(code, 0);
   }
-}
-
-class HostTransport implements RpcClientTransport {
-  readonly incoming: AsyncIterable<unknown>;
-
-  constructor(private readonly child: ChildProcessWithoutNullStreams) {
-    this.incoming = readFrames(child);
-  }
-
-  send(frame: RpcClientFrame): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.child.stdin.write(encodeNdjson(frame), error => error ? reject(error) : resolve());
-    });
-  }
-
-  close(): Promise<void> {
-    return new Promise(resolve => this.child.stdin.end(resolve));
-  }
-}
-
-async function* readFrames(child: ChildProcessWithoutNullStreams): AsyncGenerator<unknown> {
-  const decoder = new NdjsonDecoder(parseRpcServerFrame);
-  for await (const chunk of child.stdout) {
-    for (const frame of decoder.push(chunk as Uint8Array)) yield frame;
-  }
-  for (const frame of decoder.finish()) yield frame;
 }
 
 void main().catch(error => {

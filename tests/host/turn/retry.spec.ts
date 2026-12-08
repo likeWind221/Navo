@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createAgentTurnHandler } from "../../../src/host/turn.js";
+import { createSessionTurnHandler } from "../../../src/host/http/session/turn.js";
 import { createRuntime, disposeRuntimes } from "../../helpers/runtime.js";
 
 afterEach(async () => {
@@ -10,7 +10,7 @@ afterEach(async () => {
 
 const config = { model: { provider: "mock", model: "test" } };
 
-describe("Kernel Host agent.turn.v1 retries", () => {
+describe("Session turn retries", () => {
   it("fails an incomplete visible stream without retrying", async () => {
     const kit = await createRuntime([
       {
@@ -25,10 +25,9 @@ describe("Kernel Host agent.turn.v1 retries", () => {
 
     const events = await run(kit, "broken");
 
-    expect(events.map((event) => event.type)).toEqual([
-      "started", "text-delta", "failed",
-    ]);
-    expect(events.at(-1)).toMatchObject({ failure: { code: "stream-incomplete" } });
+    expect(events[0]).toMatchObject({ type: "turn-started" });
+    expect(events).toContainEqual(expect.objectContaining({ type: "content-delta", delta: "partial" }));
+    expect(events.at(-1)).toMatchObject({ type: "turn-failed", failure: { code: "stream-incomplete" } });
     expect(kit.adapter.remainingEntries).toBe(1);
   });
 
@@ -48,13 +47,13 @@ describe("Kernel Host agent.turn.v1 retries", () => {
     const events = await run(kit, "published");
 
     expect(events.at(-1)).toMatchObject({
-      type: "failed",
+      type: "turn-failed",
       failure: { code: "stream-output-interrupted" },
     });
     expect(kit.adapter.remainingEntries).toBe(1);
   });
 
-  it("can retry after reasoning that v1 intentionally keeps private", async () => {
+  it("does not retry after publishing a reasoning block", async () => {
     vi.useFakeTimers();
     const kit = await createRuntime([
       {
@@ -62,7 +61,7 @@ describe("Kernel Host agent.turn.v1 retries", () => {
         eventsBeforeError: [
           { type: "content-started", contentIndex: 0, contentType: "reasoning" },
           { type: "content-delta", contentIndex: 0,
-            contentType: "reasoning", delta: "private" },
+            contentType: "reasoning", delta: "reasoning" },
         ],
         error: new Error("socket failed"),
       },
@@ -77,14 +76,13 @@ describe("Kernel Host agent.turn.v1 retries", () => {
       },
     ]);
 
-    const pending = run(kit, "private");
+    const pending = run(kit, "reasoning");
     await vi.runAllTimersAsync();
     const events = await pending;
 
-    expect(events.map((event) => event.type)).toEqual([
-      "started", "text-delta", "completed",
-    ]);
-    expect(kit.adapter.remainingEntries).toBe(0);
+    expect(events).toContainEqual(expect.objectContaining({ type: "content-started", kind: "reasoning" }));
+    expect(events.at(-1)).toMatchObject({ type: "turn-failed", failure: { code: "stream-output-interrupted" } });
+    expect(kit.adapter.remainingEntries).toBe(1);
   });
 });
 
@@ -92,7 +90,7 @@ async function run(
   kit: Awaited<ReturnType<typeof createRuntime>>,
   suffix: string,
 ) {
-  const handler = createAgentTurnHandler(kit.ctx, config);
+  const handler = createSessionTurnHandler(kit.ctx, config);
   const events = [];
   for await (const event of handler({
     sessionId: `${suffix}-session`,

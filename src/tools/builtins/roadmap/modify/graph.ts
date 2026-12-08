@@ -1,4 +1,4 @@
-import { createNodeId } from "../../../../brand/ids.js";
+import { createNodeId } from "../../../../brand/index.js";
 import {
   REORDER_NODES_TOOL_NAME,
   SET_DEPENDENCY_TOOL_NAME,

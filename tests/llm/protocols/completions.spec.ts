@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createMessageId } from "../../../src/brand/ids.js";
+import { createMessageId } from "../../../src/brand/index.js";
 import { serializeChatCompletionsRequest } from "../../../src/llm/protocols/completions/request.js";
 import { translateChatCompletionsSse } from "../../../src/llm/protocols/completions/stream.js";
 import type { GenerateRequest, ModelEvent, TokenUsage } from "../../../src/llm/types.js";

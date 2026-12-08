@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { NodeId, ProjectId } from "../brand/ids.js";
+import type { NodeId, ProjectId } from "../brand/index.js";
 import { WorkspaceError } from "../workspace/errors.js";
 import type { ProjectWorkspace } from "../workspace/model.js";
 import { ResourceError } from "./errors.js";
@@ -10,7 +10,7 @@ import type {
   ResourceMetadataPatch,
   ResourcePrincipal,
 } from "./model.js";
-import { validateResourceEntryRef } from "./path.js";
+import { validateResourceEntryRef } from "./lifecycle/path.js";
 
 export type ResourceHistoryContext = {
   readonly projects: Pick<Context["projects"], "get">;

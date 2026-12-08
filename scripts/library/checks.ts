@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { Context } from "cordis";
-import type { ProjectId, NodeId, ResourceId } from "../../src/brand/ids.js";
+import type { ProjectId, NodeId, ResourceId } from "../../src/brand/index.js";
 import type { TurnEvidence } from "../longterm/evidence.js";
 
 export function validateAnswer(app: Context, nodeId: NodeId, evidence: TurnEvidence, requiredSources: readonly string[]) {

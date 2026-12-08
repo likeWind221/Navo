@@ -1,5 +1,5 @@
-import type { SessionId } from "../brand/ids.js";
-import { createMessageId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
+import { createMessageId } from "../brand/index.js";
 import type { Message } from "../llm/types.js";
 import type { SessionEvent } from "./types.js";
 

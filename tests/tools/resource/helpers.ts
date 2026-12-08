@@ -8,11 +8,11 @@ import { createApp } from "../../../src/app.js";
 import {
   createSessionId,
   createToolCallId,
-} from "../../../src/brand/ids.js";
+} from "../../../src/brand/index.js";
 import type {
   ProjectId,
   SessionId,
-} from "../../../src/brand/ids.js";
+} from "../../../src/brand/index.js";
 import { createFileEnvironment } from "../../../src/tools/builtins/file/path.js";
 import { MEMORY_STORAGE } from "../../helpers/storage.js";
 

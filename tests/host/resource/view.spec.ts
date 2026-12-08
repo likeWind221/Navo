@@ -1,80 +1,66 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import type { Context } from "cordis";
+import { readFile, rm, rmdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 
-import { resourceViewCopyMethod } from "../../../rpc/resource/view.js";
-import { registerResourceMethods } from "../../../src/host/resource.js";
-import { StreamRpcRouter } from "../../../rpc/stream/router.js";
 import { fixture } from "../../resource/assets/helpers.js";
+import { resourceHost } from "./helpers.js";
 
-it("creates a readable independent copy through the registered Host method", async () => {
-  const { ctx, project, input, workspace, root } = await fixture();
-  const router = register(ctx);
+it("downloads the selected resource revision with a filename and no temporary path", async () => {
+  const { ctx, project, input, root } = await fixture();
+  const host = resourceHost(ctx);
   const resource = await ctx.resources.publish(input);
-  const copy = (await invoke(router, { projectId: project.id, resourceId: String(resource.id), expectedRevision: resource.revision }))[0]!;
-  const sourcePath = join(workspace.assetsRoot, String(resource.id), resource.entryRef);
-
-  expect(copy).toMatchObject({
-    projectId: project.id,
-    resourceId: String(resource.id),
-    revision: resource.revision,
-    assetGeneration: resource.assetGeneration,
-  });
-  expect(copy.copyPath).not.toBe(sourcePath);
-  expect(await readFile(copy.copyPath, "utf8")).toBe("generation one");
-  await writeFile(copy.copyPath, "edited outside Navo");
-  expect(await readFile(copy.copyPath, "utf8")).toBe("edited outside Navo");
-  expect(await readFile(sourcePath, "utf8")).toBe("generation one");
+  const url = `/${resource.id}/view-copy`;
+  const original = await host.request(project.id, "POST", url, { expectedRevision: resource.revision });
+  expect(original.statusCode).toBe(200);
+  expect(original.headers["content-type"]).toContain("application/octet-stream");
+  expect(original.headers["content-disposition"]).toBe(`attachment; filename*=UTF-8''${resource.name}`);
+  expect(original.body).toBe("generation one");
 
   const replacement = join(root, "replacement.md");
   await writeFile(replacement, "generation two");
-  await ctx.userResources.replace({ projectId: project.id, resourceId: resource.id,
-    expectedRevision: resource.revision, operationId: "view-copy-replace" }, replacement);
-  expect(await readFile(copy.copyPath, "utf8")).toBe("edited outside Navo");
-  await ctx.userResources.delete({ projectId: project.id, resourceId: resource.id,
-    expectedRevision: resource.revision + 1, operationId: "view-copy-delete" });
-  expect(await readFile(copy.copyPath, "utf8")).toBe("edited outside Navo");
+  const current = await ctx.userResources.replace({
+    projectId: project.id, resourceId: resource.id,
+    expectedRevision: resource.revision, operationId: "view-copy-replace",
+  }, replacement);
+  expect((await host.request(project.id, "POST", url, { expectedRevision: current.revision })).body).toBe("generation two");
+  expect(original.body).toBe("generation one");
 });
 
 it("enforces current revision and project ownership", async () => {
   const { ctx, project, input } = await fixture();
-  const router = register(ctx);
+  const host = resourceHost(ctx);
   const resource = await ctx.resources.publish(input);
+  const url = `/${resource.id}/view-copy`;
   ctx.resources.update({ projectId: project.id, resourceId: resource.id, actor: { kind: "main" },
     expectedRevision: resource.revision, changes: { description: "changed" } });
-  await expect(invoke(router, { projectId: project.id, resourceId: String(resource.id), expectedRevision: resource.revision }))
-    .rejects.toMatchObject({ failure: { code: "revision-conflict" } });
+  await expect(host.json(project.id, "POST", url, { expectedRevision: resource.revision }))
+    .rejects.toMatchObject({ status: 409, code: "revision-conflict" });
 
   const other = ctx.projects.create({ name: "Other", goal: null });
-  await expect(invoke(router, { projectId: String(other.id), resourceId: String(resource.id), expectedRevision: 2 }))
-    .rejects.toMatchObject({ failure: { code: "resource-unavailable" } });
+  await expect(host.json(other.id, "POST", url, { expectedRevision: 2 }))
+    .rejects.toMatchObject({ status: 404, code: "resource-unavailable" });
+  const denied = resourceHost(ctx, id => id === other.id);
+  expect((await denied.request(project.id, "POST", url, { expectedRevision: 2 })).statusCode).toBe(403);
 });
 
-it("cancels before copying and does not create a result", async () => {
-  const { ctx, project, input } = await fixture();
-  const router = register(ctx);
+it("keeps a domain view copy independent from changes to the asset", async () => {
+  const { ctx, project, input, workspace } = await fixture();
   const resource = await ctx.resources.publish(input);
-  const registered = router.resolve(resourceViewCopyMethod.name)!;
-  const controller = new AbortController();
-  controller.abort();
-  await expect(registered.handler({ projectId: project.id, resourceId: String(resource.id), expectedRevision: resource.revision }, controller.signal)
-    [Symbol.asyncIterator]().next()).rejects.toMatchObject({ name: "AbortError" });
-});
-
-function register(ctx: Context) {
-  const router = new StreamRpcRouter();
-  registerResourceMethods(router, ctx);
-  expect(router.resolve(resourceViewCopyMethod.name)).toBeDefined();
-  return router;
-}
-
-async function invoke(router: ReturnType<typeof register>, input: unknown): Promise<Array<{ readonly copyPath: string }>> {
-  const registered = router.resolve(resourceViewCopyMethod.name)!;
-  const parsed = registered.method.parseInput(input);
-  const values: Array<{ readonly copyPath: string }> = [];
-  for await (const value of registered.handler(parsed, new AbortController().signal)) {
-    values.push(resourceViewCopyMethod.parseOutput(value));
+  const payload = { projectId: project.id, resourceId: resource.id, expectedRevision: resource.revision };
+  const copy = await ctx.userResources.createViewCopy(payload, new AbortController().signal);
+  try {
+    const sourcePath = join(workspace.assetsRoot, String(resource.id), resource.entryRef);
+    expect(copy).toMatchObject({
+      projectId: project.id, resourceId: resource.id, revision: resource.revision, assetGeneration: resource.assetGeneration,
+    });
+    expect(copy.copyPath).not.toBe(sourcePath);
+    await writeFile(copy.copyPath, "edited outside Navo");
+    expect(await readFile(sourcePath, "utf8")).toBe("generation one");
+    await expect(ctx.userResources.createViewCopy(payload, AbortSignal.abort())).rejects.toMatchObject({ name: "AbortError" });
+    await ctx.userResources.delete({ ...payload, operationId: "view-copy-delete" });
+    expect(await readFile(copy.copyPath, "utf8")).toBe("edited outside Navo");
+  } finally {
+    await rm(copy.copyPath, { force: true });
+    await rmdir(dirname(copy.copyPath));
   }
-  return values;
-}
+});

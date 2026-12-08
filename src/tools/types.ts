@@ -1,4 +1,4 @@
-import type { SessionId, ToolCallId } from "../brand/ids.js";
+import type { SessionId, ToolCallId } from "../brand/index.js";
 import type {
   JsonObject,
   JsonValue,

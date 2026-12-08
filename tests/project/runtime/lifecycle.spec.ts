@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createProjectId } from "../../../src/brand/ids.js";
+import { createProjectId } from "../../../src/brand/index.js";
 import { modelResponse } from "../../helpers/runtime.js";
 import { addRoadmap, createKit, createWorkNode, flushUntil } from "./helpers.js";
 

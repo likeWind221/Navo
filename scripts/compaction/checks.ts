@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import type { Context } from "cordis";
 
-import type { NodeId, ProjectId } from "../../src/brand/ids.js";
+import type { NodeId, ProjectId } from "../../src/brand/index.js";
 import { MIN_PRESSURE_COMPACTIONS } from "./config.js";
 import type { Dataset } from "./data.js";
 import {

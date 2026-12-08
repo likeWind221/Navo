@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { createGenerateRequest } from "../../src/agent/request.js";
-import { createToolCallId } from "../../src/brand/ids.js";
+import { createToolCallId } from "../../src/brand/index.js";
 import type { MockLLMEntry } from "../../src/llm/adapters/mock.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
 import type { GenerateRequest } from "../../src/llm/types.js";

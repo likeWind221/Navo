@@ -19,11 +19,11 @@ import {
   createProjectId,
   createSessionId,
   createToolCallId,
-} from "../../src/brand/ids.js";
+} from "../../src/brand/index.js";
 import { ProjectStore } from "../../src/project/store.js";
-import { StorageService } from "../../src/storage/database.js";
+import { StorageService } from "../../src/storage/index.js";
 import { createFileEnvironment } from "../../src/tools/builtins/file/path.js";
-import { ProjectWorkspaceStore } from "../../src/workspace/store.js";
+import { ProjectWorkspaceStore } from "../../src/workspace/index.js";
 import { MEMORY_STORAGE, memoryStorage } from "../helpers/storage.js";
 
 const contexts: Context[] = [];

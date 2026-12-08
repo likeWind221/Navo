@@ -11,11 +11,11 @@
   },
   "scripts": {
     "build": "tsc",
-    "dev": "tsx src/index.ts",
+    "dev": "node --import tsx src/host/main.ts",
     "demo": "tsx scripts/demo.ts",
     "chatgpt": "tsx scripts/chatgpt.ts",
     "host": "node --import tsx src/host/main.ts",
-    "host:http": "node --import tsx src/host/main.ts --http-only",
+    "host:http": "node --import tsx src/host/main.ts",
     "host:mock": "node --import tsx scripts/host/mock.ts",
     "web": "node --import tsx frontend/scripts/web.ts",
     "typecheck": "tsc --noEmit",

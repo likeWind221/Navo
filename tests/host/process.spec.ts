@@ -3,28 +3,9 @@ import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/p
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { randomBytes } from "node:crypto";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import {
-  agentTurnV2Method,
-  encodeNdjson,
-  NdjsonDecoder,
-  parseRpcServerFrame,
-  projectCreateMethod,
-  projectGetMethod,
-  projectListMethod,
-  projectMailboxMethod,
-  projectResourcesMethod,
-  projectNodeReviewMethod,
-  projectTurnMethod,
-  sessionArchiveMethod,
-  sessionCommandMethod,
-  sessionCreateMethod,
-  sessionListMethod,
-  sessionRenameMethod,
-  sessionRestoreMethod,
-  StreamRpcClient,
-} from "../../rpc/index.js";
-import type { RpcClientFrame, RpcClientTransport } from "../../rpc/index.js";
+import { ProcessHttpClient } from "./process/client.js";
 import type { SessionEvent } from "../../src/session/types.js";
 import { eventMessage } from "../../src/session/surface.js";
 import { HOST_LOCK_TARGET } from "../../src/host/lock.js";
@@ -43,7 +24,7 @@ if (!["all", "normal", "crash-pr", "crash-full"].includes(mode)) {
 }
 
 if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle", { timeout: PROCESS_TEST_TIMEOUT_MS }, () => {
-  it("serves HTTP independently from the stdio Host lifecycle", async () => {
+  it("serves authenticated HTTP for the Host lifetime", async () => {
     const home = await mkdtemp(join(tmpdir(), "navo-http-only-home-"));
     const token = "http-only-test-token-0123456789abcdef";
     const lifetime = new AbortController();
@@ -57,7 +38,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     vi.stubEnv("NAVO_HTTP_TOKEN", token);
     vi.stubEnv("NAVO_HTTP_PORT", "0");
     let startError: unknown;
-    const serving = runKernelHost({ httpOnly: true, signal: lifetime.signal }).catch((error: unknown) => {
+    const serving = runKernelHost({ signal: lifetime.signal }).catch((error: unknown) => {
       startError = error;
     });
     try {
@@ -89,7 +70,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       expect(rejected.value).not.toContain("[kernel-host] ready");
       await expect(stat(join(base, "two", "navo.db"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally {
-      first.stdin.end();
+      await stopHost(first);
       await exitOf(first);
       await rm(base, { recursive: true, force: true });
     }
@@ -110,7 +91,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       try {
         await waitUntil(() => ready.value.includes("[kernel-host] ready"));
       } finally {
-        restarted.stdin.end();
+        await stopHost(restarted);
         await expect(exitOf(restarted)).resolves.toEqual({ code: 0, signal: null });
       }
       await expect(stat(`${HOST_LOCK_TARGET}.lock`)).rejects.toMatchObject({ code: "ENOENT" });
@@ -121,12 +102,12 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     }
   });
 
-  it("starts the real Host without exposing configuration on stdout and exits on stdin EOF", async () => {
+  it("starts the real Host without exposing configuration and shuts down over authenticated HTTP", async () => {
     const home = await mkdtemp(join(tmpdir(), "navo-process-home-"));
     const token = "real-host-test-token-012345678901";
     const child = startHost("src/host/main.ts", {
       NAVO_HOME: home, NAVO_HTTP_PORT: "0", NAVO_HTTP_TOKEN: token,
-    });
+    }, ["--api-test"]);
     const stderr = capture(child.stderr);
     const stdout = capture(child.stdout);
     try {
@@ -141,7 +122,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       expect(stderr.value).not.toContain("LLM_API_KEY");
       expect(stderr.value).not.toContain("ExperimentalWarning");
     } finally {
-      child.stdin.end();
+      await stopHost(child);
       await expect(exitOf(child), stderr.value).resolves.toEqual({ code: 0, signal: null });
       await rm(home, { recursive: true, force: true });
     }
@@ -156,17 +137,17 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     await mkdir(other);
     try {
       const created = await withRealHost(env, async (client) => {
-        const [project] = await collect(client.stream(projectCreateMethod, {
+        const [project] = await collect(client.projectCreate({
           name: "Durable project", goal: "Survive a restart", workspaceRoot: root,
         }));
-        await collect(client.stream(projectCreateMethod, {
+        await collect(client.projectCreate({
           name: "Second project", goal: null, workspaceRoot: other,
         }));
         return project!;
       });
       const before = await withRealHost(env, async (client) => {
-        const [list] = await collect(client.stream(projectListMethod, {}));
-        const [detail] = await collect(client.stream(projectGetMethod, { projectId: created.projectId }));
+        const [list] = await collect(client.projectList());
+        const [detail] = await collect(client.projectGet({ projectId: created.projectId }));
         expect(detail).toMatchObject({ project: created, roadmap: null });
         return list!;
       });
@@ -174,7 +155,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       expect(before.projects[1]).toEqual(created);
 
       await rm(root, { recursive: true, force: true });
-      const after = await withRealHost(env, async (client) => (await collect(client.stream(projectListMethod, {})))[0]!);
+      const after = await withRealHost(env, async (client) => (await collect(client.projectList()))[0]!);
       expect(after).toEqual(before);
     } finally {
       await rm(base, { recursive: true, force: true });
@@ -186,21 +167,21 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     const home = join(base, "home");
     try {
       const before = await withRealHost({ NAVO_HOME: home }, async (client) => {
-        const [first] = await collect(client.stream(sessionCreateMethod, { title: "First ordinary" }));
-        const [second] = await collect(client.stream(sessionCreateMethod, { title: "Second ordinary" }));
-        const [page] = await collect(client.stream(sessionListMethod, { limit: 1, query: "", status: "all" }));
+        const [first] = await collect(client.sessionCreate({ title: "First ordinary" }));
+        const [second] = await collect(client.sessionCreate({ title: "Second ordinary" }));
+        const [page] = await collect(client.sessionList({ limit: 1, query: "", status: "all" }));
         expect(page!.entries).toHaveLength(1);
-        const [next] = await collect(client.stream(sessionListMethod, {
+        const [next] = await collect(client.sessionList({
           limit: 1, query: "", status: "all", cursor: page!.nextCursor!,
         }));
         expect(new Set([page!.entries[0]!.sessionId, next!.entries[0]!.sessionId]))
           .toEqual(new Set([first!.sessionId, second!.sessionId]));
 
-        const [renamed] = await collect(client.stream(sessionRenameMethod, {
+        const [renamed] = await collect(client.sessionMutation('rename', {
           sessionId: first!.sessionId, title: "Renamed ordinary", expectedRevision: first!.revision,
         }));
         expect(renamed!.title).toBe("Renamed ordinary");
-        const [archived] = await collect(client.stream(sessionArchiveMethod, {
+        const [archived] = await collect(client.sessionMutation('archive', {
           sessionId: first!.sessionId, expectedRevision: renamed!.revision,
         }));
         expect(archived!.status).toBe("archived");
@@ -208,10 +189,10 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       });
 
       const after = await withRealHost({ NAVO_HOME: home }, async (client) => {
-        const [list] = await collect(client.stream(sessionListMethod, { limit: 10, query: "", status: "all" }));
+        const [list] = await collect(client.sessionList({ limit: 10, query: "", status: "all" }));
         expect(list!.entries).toContainEqual(before.first);
         expect(list!.entries).toContainEqual(before.second);
-        const [restored] = await collect(client.stream(sessionRestoreMethod, {
+        const [restored] = await collect(client.sessionMutation('restore', {
           sessionId: before.first.sessionId, expectedRevision: before.first.revision,
         }));
         expect(restored).toMatchObject({
@@ -236,10 +217,10 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     await mkdir(nextRoot);
     try {
       const projects = await withRealHost({ NAVO_HOME: home }, async client => {
-        const [bad] = await collect(client.stream(projectCreateMethod, {
+        const [bad] = await collect(client.projectCreate({
           name: "Broken project", goal: "Broken", workspaceRoot: badRoot,
         }));
-        const [healthy] = await collect(client.stream(projectCreateMethod, {
+        const [healthy] = await collect(client.projectCreate({
           name: "Healthy project", goal: "Continue", workspaceRoot: healthyRoot,
         }));
         return { badId: bad!.projectId, healthyId: healthy!.projectId };
@@ -249,11 +230,11 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       db.close();
 
       await withRealHost({ NAVO_HOME: home }, async client => {
-        const [list] = await collect(client.stream(projectListMethod, {}));
+        const [list] = await collect(client.projectList());
         expect(list!.projects.map(project => project.name)).toEqual(["Healthy project"]);
-        const [detail] = await collect(client.stream(projectGetMethod, { projectId: projects.healthyId }));
+        const [detail] = await collect(client.projectGet({ projectId: projects.healthyId }));
         expect(detail!.project.projectId).toBe(projects.healthyId);
-        const [next] = await collect(client.stream(projectCreateMethod, {
+        const [next] = await collect(client.projectCreate({
           name: "Next project", goal: "Continue writing", workspaceRoot: nextRoot,
         }));
         expect(next!.name).toBe("Next project");
@@ -276,26 +257,26 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     await mkdir(root);
     try {
       const before = await withRealHost({ NAVO_HOME: home, NAVO_MOCK_LLM_MODE: "roadmap" }, async (client) => {
-        const [project] = await collect(client.stream(projectCreateMethod, {
+        const [project] = await collect(client.projectCreate({
           name: "Planned project", goal: "Survive a restart with a plan", workspaceRoot: root,
         }));
         const projectId = project!.projectId;
-        await collect(client.stream(projectTurnMethod, {
+        await collect(client.projectTurn({
           projectId, requestId: "plan", text: "Please plan this project.", target: { kind: "main" },
         }));
-        const [planned] = await collect(client.stream(projectGetMethod, { projectId }));
+        const [planned] = await collect(client.projectGet({ projectId }));
         expect(planned!.roadmap?.nodes.map(node => node.status)).toEqual(["idle", "locked"]);
         const first = planned!.roadmap!.nodes[0]!;
-        await collect(client.stream(projectNodeReviewMethod, {
+        await collect(client.projectNodeReview({
           projectId, nodeId: first.nodeId, action: "complete" as const, reason: "Reviewed", reviewedRevision: first.revision,
         }));
-        const [reviewed] = await collect(client.stream(projectGetMethod, { projectId }));
+        const [reviewed] = await collect(client.projectGet({ projectId }));
         expect(reviewed!.roadmap?.nodes.map(node => node.status)).toEqual(["completing", "idle"]);
         return reviewed!;
       }, "scripts/host/mock.ts");
 
       const after = await withRealHost({ NAVO_HOME: home }, async (client) => (
-        await collect(client.stream(projectGetMethod, { projectId: before.project.projectId }))
+        await collect(client.projectGet({ projectId: before.project.projectId }))
       )[0]!, "scripts/host/mock.ts");
       expect(after).toEqual(before);
     } finally {
@@ -311,23 +292,23 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     await writeFile(join(root, "report.md"), "Persistent findings");
     try {
       const before = await withRealHost({ NAVO_HOME: home, NAVO_MOCK_LLM_MODE: "handoff" }, async client => {
-        const [created] = await collect(client.stream(projectCreateMethod, { name: "Handoff", goal: "Persist findings", workspaceRoot: root }));
+        const [created] = await collect(client.projectCreate({ name: "Handoff", goal: "Persist findings", workspaceRoot: root }));
         const projectId = created!.projectId;
-        await collect(client.stream(projectTurnMethod, { projectId, requestId: "plan", text: "Plan", target: { kind: "main" } }));
-        const [detail] = await collect(client.stream(projectGetMethod, { projectId }));
+        await collect(client.projectTurn({ projectId, requestId: "plan", text: "Plan", target: { kind: "main" } }));
+        const [detail] = await collect(client.projectGet({ projectId }));
         const nodeId = detail!.roadmap!.nodes[0]!.nodeId;
-        await collect(client.stream(projectTurnMethod, { projectId, requestId: "work", text: "Publish", target: { kind: "node", nodeId } }));
-        const [afterWork] = await collect(client.stream(projectGetMethod, { projectId }));
-        const [mailbox] = await collect(client.stream(projectMailboxMethod, { projectId, afterSequence: 0, limit: 100 }));
-        const [resources] = await collect(client.stream(projectResourcesMethod, { projectId }));
+        await collect(client.projectTurn({ projectId, requestId: "work", text: "Publish", target: { kind: "node", nodeId } }));
+        const [afterWork] = await collect(client.projectGet({ projectId }));
+        const [mailbox] = await collect(client.projectMailbox({ projectId, afterSequence: 0, limit: 100 }));
+        const [resources] = await collect(client.projectResources({ projectId }));
         expect(mailbox!.messages).toHaveLength(1);
         expect(resources!.resources).toHaveLength(1);
         return { projectId, detail: afterWork, mailbox, resources };
       }, "scripts/host/mock.ts");
       await withRealHost({ NAVO_HOME: home }, async client => {
-        const [detail] = await collect(client.stream(projectGetMethod, { projectId: before.projectId }));
-        const [mailbox] = await collect(client.stream(projectMailboxMethod, { projectId: before.projectId, afterSequence: 0, limit: 100 }));
-        const [resources] = await collect(client.stream(projectResourcesMethod, { projectId: before.projectId }));
+        const [detail] = await collect(client.projectGet({ projectId: before.projectId }));
+        const [mailbox] = await collect(client.projectMailbox({ projectId: before.projectId, afterSequence: 0, limit: 100 }));
+        const [resources] = await collect(client.projectResources({ projectId: before.projectId }));
         expect(detail).toEqual(before.detail);
         expect(mailbox).toEqual(before.mailbox);
         expect(resources).toEqual(before.resources);
@@ -351,7 +332,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       const stderr = capture(child.stderr);
       const stdout = capture(child.stdout);
       await expect(exitOf(child)).resolves.toEqual({ code: 1, signal: null });
-      expect(stderr.value).toContain("[kernel-host] fatal:");
+      expect(stderr.value).toContain("[navo-web]");
       expect(stderr.value).toContain("schema 99");
       expect(stderr.value).not.toContain("[kernel-host] ready");
       expect(stdout.value).toBe("");
@@ -368,20 +349,20 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     await writeFile(join(root, "report.md"), "# Report\nPersist once.\n");
     try {
       const before = await withRealHost({ NAVO_HOME: home, NAVO_MOCK_LLM_MODE: "handoff" }, async client => {
-        const [project] = await collect(client.stream(projectCreateMethod, {
+        const [project] = await collect(client.projectCreate({
           name: "Session project", goal: "Resume original contexts", workspaceRoot: root,
         }));
         const projectId = project!.projectId;
-        await collect(client.stream(projectTurnMethod, {
+        await collect(client.projectTurn({
           projectId, requestId: "plan", text: "Main original question", target: { kind: "main" },
         }));
-        const [detail] = await collect(client.stream(projectGetMethod, { projectId }));
+        const [detail] = await collect(client.projectGet({ projectId }));
         const nodeId = detail!.roadmap!.nodes[0]!.nodeId;
-        await collect(client.stream(projectTurnMethod, {
+        await collect(client.projectTurn({
           projectId, requestId: "work", text: "Node original question", target: { kind: "node", nodeId },
         }));
-        const [mailbox] = await collect(client.stream(projectMailboxMethod, { projectId, afterSequence: 0, limit: 50 }));
-        const [resources] = await collect(client.stream(projectResourcesMethod, { projectId }));
+        const [mailbox] = await collect(client.projectMailbox({ projectId, afterSequence: 0, limit: 50 }));
+        const [resources] = await collect(client.projectResources({ projectId }));
         return { projectId, nodeId, mailbox, resources };
       }, "scripts/host/mock.ts");
       const history = readSessionEvents(home);
@@ -392,17 +373,17 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
 
       await withRealHost({ NAVO_HOME: home }, async client => {
         expect(readSessionEvents(home)).toEqual(history);
-        const main = await collect(client.stream(projectTurnMethod, {
+        const main = await collect(client.projectTurn({
           projectId: before.projectId, requestId: "continue-main", text: "Continue Main", target: { kind: "main" },
         }));
         expect(main.at(-1)?.type).toBe("turn-completed");
-        const node = await collect(client.stream(projectTurnMethod, {
+        const node = await collect(client.projectTurn({
           projectId: before.projectId, requestId: "continue-node", text: "Continue Node",
           target: { kind: "node", nodeId: before.nodeId },
         }));
         expect(node.at(-1)?.type).toBe("turn-completed");
-        const [mailbox] = await collect(client.stream(projectMailboxMethod, { projectId: before.projectId, afterSequence: 0, limit: 50 }));
-        const [resources] = await collect(client.stream(projectResourcesMethod, { projectId: before.projectId }));
+        const [mailbox] = await collect(client.projectMailbox({ projectId: before.projectId, afterSequence: 0, limit: 50 }));
+        const [resources] = await collect(client.projectResources({ projectId: before.projectId }));
         expect(mailbox).toEqual(before.mailbox);
         expect(resources).toEqual(before.resources);
       }, "scripts/host/mock.ts");
@@ -427,7 +408,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     const home = await mkdtemp(join(tmpdir(), "navo-process-standalone-"));
     try {
       await withRealHost({ NAVO_HOME: home, NAVO_MOCK_LLM_MODE: "roadmap" }, async client => {
-        await collect(client.stream(agentTurnV2Method, {
+        await collect(client.agentTurn({
           sessionId: "plain", requestId: "original", text: "Original question",
         }));
       }, "scripts/host/mock.ts");
@@ -437,11 +418,11 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       const messages = history.map(eventMessage).filter(message => message !== undefined);
       await withRealHost({ NAVO_HOME: home }, async client => {
         expect(readSessionEvents(home)).toEqual(history);
-        const continued = await collect(client.stream(agentTurnV2Method, {
+        const continued = await collect(client.agentTurn({
           sessionId: "plain", requestId: "continued", text: "Continue",
         }));
         expect(continued.at(-1)?.type).toBe("turn-completed");
-        const separate = await collect(client.stream(agentTurnV2Method, {
+        const separate = await collect(client.agentTurn({
           sessionId: "other", requestId: "separate", text: "Separate question",
         }));
         expect(separate.at(-1)?.type).toBe("turn-completed");
@@ -470,8 +451,8 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     });
     const stderr = capture(child.stderr);
     await waitUntil(() => stderr.value.includes("[mock-kernel-host] ready"));
-    const client = new StreamRpcClient(new ChildRpcTransport(child));
-    const iterator = client.stream(agentTurnV2Method, {
+    const client = await hostClient(child);
+    const iterator = client.agentTurn({
       sessionId: "interrupted-process",
       requestId: "interrupted-request",
       text: "Wait for a reply",
@@ -500,7 +481,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
           expect.objectContaining({ type: "step-ended", data: expect.objectContaining({ status: "failed" }) }),
           expect.objectContaining({ type: "turn-ended", data: expect.objectContaining({ status: "failed" }) }),
         ]);
-        const events = await collect(next.stream(agentTurnV2Method, {
+        const events = await collect(next.agentTurn({
           sessionId: "interrupted-process",
           requestId: "continued-request",
           text: "Continue after restart",
@@ -514,31 +495,6 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     }
   });
 
-  it("runs the scripted Mock Host and exposes a deterministic crash for Main supervision", async () => {
-    const child = startHost("scripts/host/mock.ts", {
-      NAVO_MOCK_MODE: "crash",
-      NAVO_MOCK_TEXT: "before-crash",
-      NAVO_MOCK_CHUNK_CHARS: "64",
-    });
-    const stderr = capture(child.stderr);
-    const stdout = capture(child.stdout);
-    await waitUntil(() => stderr.value.includes("[mock-kernel-host] ready"));
-    child.stdin.write(`${JSON.stringify({
-      version: 1,
-      type: "open",
-      id: "rpc-crash",
-      method: "agent.turn.v1",
-      params: { sessionId: "session", requestId: "request", text: "hello" },
-    })}\n`);
-
-    await expect(exitOf(child)).resolves.toEqual({ code: 23, signal: null });
-    const frames = stdout.value.trim().split("\n").map((line) => JSON.parse(line));
-    expect(frames).toMatchObject([
-      { type: "item", value: { type: "started" } },
-      { type: "item", value: { type: "text-delta", text: "before-crash" } },
-    ]);
-  });
-
   it("exits promptly when Electron terminates the Host process", async () => {
     const child = startHost("scripts/host/mock.ts");
     const stderr = capture(child.stderr);
@@ -549,16 +505,16 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     expect(result.code === 0 || result.signal === "SIGTERM").toBe(true);
   });
 
-  it("serves v2 turns and sidecar commands through the real stdio boundary", async () => {
+  it("serves v2 turns and sidecar commands through the real HTTP boundary", async () => {
     const child = startHost("scripts/host/mock.ts", {
       NAVO_MOCK_LLM_MODE: "completed",
     });
     const stderr = capture(child.stderr);
     await waitUntil(() => stderr.value.includes("[mock-kernel-host] ready"));
-    const client = new StreamRpcClient(new ChildRpcTransport(child));
+    const client = await hostClient(child);
     const input = { sessionId: "process-session", requestId: "process-request", text: "hello" };
     try {
-      const turn = await collect(client.stream(agentTurnV2Method, input));
+      const turn = await collect(client.agentTurn(input));
       const started = turn.find((event) => event.type === "turn-started");
       expect(turn.map((event) => event.type)).toEqual([
         "turn-started",
@@ -571,7 +527,7 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
       ]);
       expect(started?.type === "turn-started" ? started.turnId : undefined).toBeTruthy();
 
-      const command = await collect(client.stream(sessionCommandMethod, {
+      const command = await collect(client.command({
         sessionId: input.sessionId,
         commandId: "process-command",
         name: "hello",
@@ -591,17 +547,17 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     await expect(exitOf(child)).resolves.toEqual({ code: 0, signal: null });
   });
 
-  it("creates and reads a Project through the real stdio boundary", async () => {
+  it("creates and reads a Project through the real HTTP boundary", async () => {
     const root = await mkdtemp(join(tmpdir(), "navo-process-project-"));
     const child = startHost("scripts/host/mock.ts");
     const stderr = capture(child.stderr);
     await waitUntil(() => stderr.value.includes("[mock-kernel-host] ready"));
-    const client = new StreamRpcClient(new ChildRpcTransport(child));
+    const client = await hostClient(child);
     try {
-      const [created] = await collect(client.stream(projectCreateMethod, {
-        name: "Process project", goal: "Cross the stdio boundary", workspaceRoot: root,
+      const [created] = await collect(client.projectCreate({
+        name: "Process project", goal: "Cross the HTTP boundary", workspaceRoot: root,
       }));
-      const [detail] = await collect(client.stream(projectGetMethod, { projectId: created!.projectId }));
+      const [detail] = await collect(client.projectGet({ projectId: created!.projectId }));
       expect(detail).toMatchObject({ project: { name: "Process project" }, roadmap: null });
     } finally {
       await client.dispose();
@@ -616,9 +572,9 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     });
     const stderr = capture(child.stderr);
     await waitUntil(() => stderr.value.includes("[mock-kernel-host] ready"));
-    const client = new StreamRpcClient(new ChildRpcTransport(child));
+    const client = await hostClient(child);
     try {
-      const events = await collect(client.stream(agentTurnV2Method, {
+      const events = await collect(client.agentTurn({
         sessionId: "process-session",
         requestId: "process-request",
         text: "fail",
@@ -643,9 +599,9 @@ if (mode === "all" || mode === "normal") describe("Kernel Host process lifecycle
     });
     const stderr = capture(child.stderr);
     await waitUntil(() => stderr.value.includes("[mock-kernel-host] ready"));
-    const client = new StreamRpcClient(new ChildRpcTransport(child));
+    const client = await hostClient(child);
     const controller = new AbortController();
-    const iterator = client.stream(agentTurnV2Method, {
+    const iterator = client.agentTurn({
       sessionId: "process-session",
       requestId: "process-request",
       text: "wait",
@@ -681,59 +637,61 @@ function readSessionEvents(home: string): SessionEvent[] {
 
 async function withRealHost<T>(
   env: Readonly<Record<string, string>>,
-  use: (client: StreamRpcClient) => Promise<T>,
+  use: (client: ProcessHttpClient) => Promise<T>,
   entry: "src/host/main.ts" | "scripts/host/mock.ts" = "src/host/main.ts",
   onPhase?: (phase: HostProcessPhase) => void,
 ): Promise<T> {
-  const child = startHost(entry, env);
+  const child = onPhase === undefined ? startHost(entry, env) : startHost(entry, {
+    ...env, NAVO_HTTP_PORT: "0", NAVO_HTTP_TOKEN: randomBytes(32).toString("base64url"),
+  }, ["--api-test"]);
   const stderr = capture(child.stderr);
   const ready = entry === "src/host/main.ts" ? "[kernel-host] ready" : "[mock-kernel-host] ready";
-  await waitUntil(() => stderr.value.includes(ready));
-  onPhase?.("ready");
-  const client = new StreamRpcClient(new ChildRpcTransport(child));
-  let result: T;
+  let client: ProcessHttpClient | undefined;
   try {
-    result = await use(client);
+    await waitUntil(() => stderr.value.includes(ready) || child.exitCode !== null || child.signalCode !== null)
+      .catch(error => { throw new Error(`Host startup timed out. ${stderr.value.trim()}`, { cause: error }); });
+    if (!stderr.value.includes(ready)) throw new Error(`Host exited before readiness. ${stderr.value.trim()}`);
+    client = await hostClient(child);
+    onPhase?.("ready");
+    const result = await use(client);
     onPhase?.("assertions");
+    return result;
   } finally {
-    await client.dispose();
-    onPhase?.("dispose");
-  }
-  await expect(exitOf(child)).resolves.toEqual({ code: 0, signal: null });
-  onPhase?.("exit");
-  return result;
-}
-
-class ChildRpcTransport implements RpcClientTransport {
-  readonly incoming: AsyncIterable<unknown>;
-
-  constructor(private readonly child: ChildProcessWithoutNullStreams) {
-    this.incoming = readFrames(child.stdout);
-  }
-
-  send(frame: RpcClientFrame): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      this.child.stdin.write(encodeNdjson(frame), "utf8", (error) => {
-        if (error) reject(error);
-        else resolve();
-      });
-    });
-  }
-
-  close(): Promise<void> {
-    if (this.child.stdin.writableEnded) return Promise.resolve();
-    return new Promise<void>((resolve) => this.child.stdin.end(resolve));
+    if (client === undefined) {
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+      await exitOf(child);
+    } else {
+      try {
+        await client.dispose();
+        onPhase?.("dispose");
+      } finally {
+        await expect(exitOf(child)).resolves.toEqual({ code: 0, signal: null });
+        onPhase?.("exit");
+      }
+    }
   }
 }
 
-async function* readFrames(stream: NodeJS.ReadableStream): AsyncGenerator<unknown> {
-  const decoder = new NdjsonDecoder(parseRpcServerFrame);
-  for await (const chunk of stream) {
-    const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk as Uint8Array;
-    yield* decoder.push(bytes);
-  }
-  yield* decoder.finish();
+async function hostClient(child: ChildProcessWithoutNullStreams): Promise<ProcessHttpClient> {
+  const host = processHosts.get(child);
+  if (host === undefined) throw new Error("Child is not a Host process.");
+  await waitUntil(() => host.address() !== undefined || child.exitCode !== null || child.signalCode !== null);
+  const url = host.address();
+  if (url === undefined) throw new Error("Host exited before announcing HTTP readiness.");
+  return new ProcessHttpClient(url, host.token, host.shutdownKey);
 }
+
+async function stopHost(child: ChildProcessWithoutNullStreams): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const client = await hostClient(child);
+  await client.dispose();
+}
+
+const processHosts = new WeakMap<ChildProcessWithoutNullStreams, {
+  readonly address: () => string | undefined;
+  readonly token?: string;
+  readonly shutdownKey?: string;
+}>();
 
 async function collect<TValue>(stream: AsyncIterable<TValue>): Promise<TValue[]> {
   const values: TValue[] = [];
@@ -746,12 +704,29 @@ function startHost(
   extraEnv: Readonly<Record<string, string>> = {},
   args: readonly string[] = [],
 ): ChildProcessWithoutNullStreams {
-  return spawn(process.execPath, ["--import", "tsx", entry, ...args], {
+  const formal = entry === "src/host/main.ts" || entry === "scripts/host/mock.ts";
+  const direct = formal && args.includes("--api-test");
+  const command = formal && !direct ? "frontend/scripts/web.ts" : entry;
+  const arguments_ = direct ? [] : formal ? ["--no-open", "--port", "0"] : args;
+  const token = direct ? extraEnv.NAVO_HTTP_TOKEN : undefined;
+  const shutdownKey = formal && !direct ? randomBytes(32).toString("base64url") : undefined;
+  const child = spawn(process.execPath, ["--import", "tsx", command, ...arguments_], {
     cwd: process.cwd(),
-    env: { ...process.env, LLM_PROVIDER: "qwen", ...extraEnv },
+    env: { ...process.env, LLM_PROVIDER: "qwen",
+      ...(formal ? { NAVO_HOST_MODE: entry === "scripts/host/mock.ts" ? "mock" : "real" } : {}),
+      ...(shutdownKey === undefined ? {} : { NAVO_WEB_SHUTDOWN_KEY: shutdownKey }), ...extraEnv },
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });
+  if (formal) {
+    const output = capture(direct ? child.stderr : child.stdout);
+    processHosts.set(child, {
+      address: () => /(?:Navo Web  |\[navo-http\] )(http:\/\/127\.0\.0\.1:\d+)/.exec(output.value)?.[1],
+      ...(token === undefined ? {} : { token }),
+      ...(shutdownKey === undefined ? {} : { shutdownKey }),
+    });
+  }
+  return child;
 }
 
 function capture(stream: NodeJS.ReadableStream): { readonly value: string } {

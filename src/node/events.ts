@@ -1,4 +1,4 @@
-import type { EventId, NodeId, ProjectId, SessionId } from "../brand/ids.js";
+import type { EventId, NodeId, ProjectId, SessionId } from "../brand/index.js";
 import type {
   NodeConfirmation,
   NodeObjective,

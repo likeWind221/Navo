@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createNodeId } from "../../../../brand/ids.js";
+import { createNodeId } from "../../../../brand/index.js";
 import type { JsonObject } from "../../../../llm/types.js";
 import type { NodeDefinitionChange } from "../../../../node/events.js";
 import type { NodeRequirement } from "../../../../node/model.js";

@@ -8,7 +8,7 @@ import {
   sep,
 } from "node:path";
 
-import type { ProjectId } from "../brand/ids.js";
+import type { ProjectId } from "../brand/index.js";
 import { WorkspaceError } from "./errors.js";
 import type { WorkspaceTarget } from "./model.js";
 

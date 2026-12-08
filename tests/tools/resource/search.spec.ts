@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createResourceId, createSessionId, createToolCallId } from "../../../src/brand/ids.js";
+import { createResourceId, createSessionId, createToolCallId } from "../../../src/brand/index.js";
 import { ResourceIndexError } from "../../../src/resource/index/errors.js";
 import type { RetrievalResult } from "../../../src/resource/retrieval/types.js";
 import { bindResourceNode, callResourceTool, cleanupResourceToolFixtures, resourceArtifact, resourceResultText, resourceToolFixture } from "./helpers.js";

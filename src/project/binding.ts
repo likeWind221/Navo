@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { NodeId, ProjectId, SessionId } from "../brand/ids.js";
+import type { NodeId, ProjectId, SessionId } from "../brand/index.js";
 
 export type AgentBinding = MainAgentBinding | NodeAgentBinding;
 

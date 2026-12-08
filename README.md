@@ -100,15 +100,15 @@ All agents share one AgentRuntime -> LLMService -> ToolService
 | Roadmap | `src/roadmap/` | 以事件记录 Roadmap，`projectRoadmap` 重放得到当前 DAG；`base_version` 过期的修改被拒绝；拒绝环、悬空依赖与重复节点；依赖满足时解锁下游 |
 | Node | `src/node/` | 五种节点状态；模型不能自行宣布完成，Human 针对指定 revision 确认 |
 | Main / Node Agent | `src/project/` | 同一个 AgentRuntime，靠 Profile 与可信 Binding 区分角色；Node 看不到也改不了 Roadmap，Node 之间不能直接通信 |
-| ProjectRuntime | `src/project/runtime.ts` | 所有 Agent Turn 的唯一入口；没有任何事件会自动唤醒 Agent；每个 Main / Node 同时只有一个活跃 Turn |
+| ProjectRuntime | `src/project/index.ts` | 所有 Agent Turn 的唯一入口；没有任何事件会自动唤醒 Agent；每个 Main / Node 同时只有一个活跃 Turn |
 | Mailbox | `src/mailbox/` | 只允许 Node -> Main；Main -> Node 通过 Resource 共享与 Human 启动的 Turn 完成 |
 | Resource ACL | `src/resource/` | owner 来自 Binding；只有 Main 能修改访问权限；文件工具无法读取 `.navo/` |
 | LLM / Tools | `src/llm/`、`src/tools/` | 模型适配（含 Mock 与 Qwen）与工具注册、策略、执行 |
-| 桌面端 | `frontend/`、RPC | Electron + React，经 stdio NDJSON RPC 连接后端；已接入项目创建、列表与详情（F5.2）；项目内 Main 对话与 Roadmap 视图尚未接入 |
+| 工作区 | `frontend/`、`src/host/http/` | 浏览器与 Electron 加载同一个 React 应用，通过 HTTP 使用会话、项目、节点运行和资料库 |
 
 ### 运行
 
-需要 Node.js >= 24 与 pnpm 10（在 Node 22 上有 5 个 shell / host 进程相关测试失败）。
+需要 Node.js 24 或更新版本与 pnpm 10。
 
 ```bash
 pnpm install
@@ -126,19 +126,17 @@ pnpm typecheck
 pnpm test
 ```
 
-启动普通 Host 的 OpenAI 兼容模型（`LLM_BASE_URL` 的默认值是作者局域网内的服务器，必须显式设置）：
+安装前端依赖后，从项目根目录运行浏览器或 Electron 工作区。使用 OpenAI 兼容的模型服务时，先设置 `LLM_API_KEY`、`LLM_MODEL` 和 `LLM_BASE_URL`。
 
 ```bash
-LLM_API_KEY=... LLM_MODEL=... LLM_BASE_URL=... pnpm host
+pnpm -C frontend install
+pnpm web
+pnpm -C frontend dev
 ```
 
 真实验收脚本固定使用 ChatGPT 订阅的 `gpt-6-luna`。先运行 `pnpm chatgpt login`，然后按需执行 `pnpm test:real`、`pnpm exec tsx scripts/goal.ts`、`pnpm exec tsx scripts/longterm.ts` 或 `pnpm exec tsx scripts/subscription.ts`；脚本不会继承 Qwen 的 API key、Base URL、thinking、temperature 或 max-token 配置。
 
-桌面端：
-
-```bash
-cd frontend && pnpm install && pnpm dev
-```
+发布构建使用 `pnpm -C frontend build`。浏览器可用 `pnpm web --built` 加载构建结果，Electron 可用 `pnpm -C frontend preview`。独立 HTTP Host 使用 `pnpm host`，要求设置 `NAVO_HTTP_TOKEN`，默认监听本机 3340 端口。
 
 ### 离线演示
 
@@ -214,17 +212,19 @@ See the architecture diagram above.
 | Roadmap | `src/roadmap/` | Event-recorded roadmap replayed by `projectRoadmap`; edits against a stale `base_version` are rejected; cycles, dangling and duplicate nodes are rejected; downstream nodes unlock when dependencies are met |
 | Node | `src/node/` | Five node states; the model cannot mark itself complete, a Human confirms against a specific revision |
 | Main / Node Agents | `src/project/` | One AgentRuntime, roles set by Profile and a trusted Binding; Nodes cannot see or modify the roadmap or talk to each other |
-| ProjectRuntime | `src/project/runtime.ts` | The only entry for agent turns; nothing auto-wakes an agent; at most one active turn per Main / Node |
+| ProjectRuntime | `src/project/index.ts` | The only entry for agent turns; nothing auto-wakes an agent; at most one active turn per Main / Node |
 | Mailbox | `src/mailbox/` | Node -> Main only; Main reaches Nodes through Resource sharing and Human-started turns |
 | Resource ACL | `src/resource/` | Owner comes from the Binding; only Main changes access; file tools cannot read `.navo/` |
 | LLM / Tools | `src/llm/`, `src/tools/` | Model adapters (Mock, Qwen) and tool registry, policy and execution |
-| Desktop | `frontend/`, RPC | Electron + React over stdio NDJSON RPC; project create / list / detail wired (F5.2); in-project Main chat and Roadmap views not wired yet |
+| Workspace | `frontend/`, `src/host/http/` | One React application for browser and Electron, with HTTP APIs for sessions, projects, node runs and the resource library |
 
 ### Running
 
 Requires Node.js >= 24 and pnpm 10 (on Node 22, 5 shell / host-process tests fail). Commands: `pnpm install`, `pnpm demo`, `pnpm typecheck`, `pnpm test`.
 
-For a normal Host using an OpenAI-compatible endpoint, set `LLM_API_KEY`, `LLM_MODEL` and `LLM_BASE_URL`, then run `pnpm host`; the default `LLM_BASE_URL` points at the author's LAN server, so set it explicitly. Real acceptance scripts are pinned to the ChatGPT subscription model `gpt-6-luna`: run `pnpm chatgpt login` first, then use `pnpm test:real`, `pnpm exec tsx scripts/goal.ts`, `pnpm exec tsx scripts/longterm.ts`, or `pnpm exec tsx scripts/subscription.ts`. Desktop: `cd frontend && pnpm install && pnpm dev`.
+Set `LLM_API_KEY`, `LLM_MODEL` and `LLM_BASE_URL` for an OpenAI-compatible endpoint. From the repository root, install frontend dependencies with `pnpm -C frontend install`. Launch the browser workspace with `pnpm web` or Electron with `pnpm -C frontend dev`. The standalone HTTP Host uses `pnpm host` and requires `NAVO_HTTP_TOKEN`.
+
+Real acceptance scripts use the ChatGPT subscription model `gpt-6-luna`. Run `pnpm chatgpt login` first, then use `pnpm test:real`, `pnpm exec tsx scripts/goal.ts`, `pnpm exec tsx scripts/longterm.ts`, or `pnpm exec tsx scripts/subscription.ts`.
 
 ### Offline demo
 

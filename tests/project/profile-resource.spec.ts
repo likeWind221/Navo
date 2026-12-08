@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createNodeAgentProfile } from "../../src/node/profile.js";
-import { createMainAgentProfile } from "../../src/project/profile.js";
+import { createMainAgentProfile } from "../../src/project/session/profile.js";
 import { SEND_TO_MAIN_TOOL_NAME } from "../../src/tools/builtins/mailbox/send.js";
 import { DELETE_RESOURCE_TOOL_NAME } from "../../src/tools/builtins/resource/delete.js";
 import { FETCH_RESOURCE_TOOL_NAME } from "../../src/tools/builtins/resource/fetch.js";

@@ -1,3 +1,4 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
 import type { JsonObject } from "../../../llm/types.js";
@@ -66,10 +67,8 @@ export function createReadRoadmapTool(ctx: Context): ToolDefinition {
   };
 }
 
-export const ReadRoadmapTool = Object.assign(
-  function registerReadRoadmapTool(ctx: Context): () => void {
-    const dispose = ctx.effect(() => ctx.tools.register(createReadRoadmapTool(ctx)), "roadmap.read-tool");
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "roadmaps"] },
+export const ReadRoadmapTool = defineToolPlugin(
+  "roadmap.read-tool",
+  ["projects", "nodes", "roadmaps"],
+  createReadRoadmapTool,
 );

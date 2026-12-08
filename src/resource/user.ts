@@ -1,14 +1,14 @@
 import { lstat, readdir } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { Service, type Context } from "cordis";
-import type { ProjectId, ResourceId } from "../brand/ids.js";
-import type { ResourceContentRecord } from "../storage/content.js";
+import type { ProjectId, ResourceId } from "../brand/index.js";
+import type { ResourceContentRecord } from "../storage/resource/content.js";
 import type { DeleteResourceInput, ReplaceResourceInput, UpdateResourceInput } from "./model.js";
-import { ASSET_LIMITS } from "./assets.js";
+import { ASSET_LIMITS } from "./lifecycle/assets.js";
 import { ResourceError } from "./errors.js";
 import { normalizeLibraryPath } from "./library.js";
 import { requireActiveResourceProject } from "./validation.js";
-import type { ResourceViewCopy } from "./view.js";
+import type { ResourceViewCopy } from "./lifecycle/view.js";
 import { queryUserResources, type UserResourceQueryInput, type UserResourceQueryResult } from "./user/query.js";
 import type { UserSearchInput, UserSearchResult } from "./user/search.js";
 
@@ -132,7 +132,7 @@ export class UserResourceService extends Service {
     return this.ctx.resources.createUserFolder(projectId, path);
   }
 
-  organizeResource(input: { projectId: ProjectId; resourceId: import("../brand/ids.js").ResourceId;
+  organizeResource(input: { projectId: ProjectId; resourceId: import("../brand/index.js").ResourceId;
     expectedRevision: number; name?: string; folder?: string; description?: string }) {
     return this.ctx.resources.organizeUserResource(input);
   }

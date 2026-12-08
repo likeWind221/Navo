@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ModelEvent } from "../../src/llm/types.js";
 import { MockLLMAdapter } from "../../src/llm/adapters/mock.js";
-import { LLMService } from "../../src/llm/service.js";
+import { LLMService } from "../../src/llm/index.js";
 import {
   collect,
   createLLMTestKit,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createMessageId } from "../../../src/brand/ids.js";
+import { createMessageId } from "../../../src/brand/index.js";
 import { LLMProviderError } from "../../../src/llm/errors.js";
 import { QwenChatCompletionsAdapter } from "../../../src/llm/adapters/qwen.js";
 import { SSE_MAX_EVENT_CHARS } from "../../../src/llm/protocols/sse.js";

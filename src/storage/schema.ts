@@ -1,19 +1,19 @@
-import { GRAPH_SCHEMA } from "./graph/schema.js";
+import { GRAPH_SCHEMA } from "./resource/graph/schema.js";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
-import { RESOURCE_CONTENT_SCHEMA } from "./content.js";
-import { FILE_OPERATIONS_SCHEMA } from "./operations.js";
+import { RESOURCE_CONTENT_SCHEMA } from "./resource/content.js";
+import { FILE_OPERATIONS_SCHEMA } from "./resource/operations.js";
 import { StorageError } from "./errors.js";
-import { LIBRARY_FOLDERS_SCHEMA } from "./folders.js";
-import { LEGACY_CHUNK_SCHEMA, RESOURCE_INDEX_BUILD_SCHEMA } from "./indexing.js";
-import { CHUNK_SET_SCHEMA, CHUNK_TABLE_SCHEMA, CHUNK_VECTOR_SCHEMA } from "./chunks.js";
-import { LEXICAL_SCHEMA } from "./lexical.js";
-import { migrateChunkStorage } from "./chunks/migration.js";
-import { RESOURCE_CATALOG_SCHEMA } from "./catalog.js";
-import { ORDINARY_SESSION_SCHEMA } from "./ordinary.js";
-import { NODE_RUN_SCHEMA } from "./runs.js";
+import { LIBRARY_FOLDERS_SCHEMA } from "./resource/folders.js";
+import { LEGACY_CHUNK_SCHEMA, RESOURCE_INDEX_BUILD_SCHEMA } from "./resource/indexing.js";
+import { CHUNK_SET_SCHEMA, CHUNK_TABLE_SCHEMA, CHUNK_VECTOR_SCHEMA } from "./resource/chunks.js";
+import { LEXICAL_SCHEMA } from "./resource/lexical.js";
+import { migrateChunkStorage } from "./resource/chunks/migration.js";
+import { RESOURCE_CATALOG_SCHEMA } from "./resource/catalog.js";
+import { ORDINARY_SESSION_SCHEMA } from "./session/ordinary.js";
+import { NODE_RUN_SCHEMA } from "./project/runs.js";
 
 export const STORAGE_SCHEMA_VERSION = 11;
 export const STORAGE_APPLICATION_ID = 0x4e41564f;

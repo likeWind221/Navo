@@ -17,7 +17,7 @@ Navo 是面向长程任务的自适应 Agent 框架，沿「规划 → 执行 �
 ## 动手前
 
 - 读取 [PRD](docs/PRD.md)、[所属端待办](docs/Plan.md)和 `git status`。按任务读取 [详细工作约定](docs/WorkingAgreements.md) 的对应小节，它是本文件的执行细则。
-- 后端负责 `src/**`、`tests/**`、`scripts/**`、根包依赖与后端 TODO。前端负责 `frontend/**`、前端包依赖与前端 TODO。保持两套锁文件，Renderer 通过桌面公开契约访问 Host。涉及对方的文件时交接，按[计划同步规则](docs/WorkingAgreements.md#前后端计划同步)记录交付。
+- 后端负责 `src/**`、`tests/**`、`scripts/**`、根包依赖与后端 TODO。前端负责 `frontend/**`、前端包依赖与前端 TODO。保持两套锁文件，浏览器和 Electron 的共用页面通过 HTTP 访问 Host。涉及对方的文件时交接，按[计划同步规则](docs/WorkingAgreements.md#前后端计划同步)记录交付。
 - 修改共享文档、跨端契约及执行推送、合并和完整验收时，指定唯一写入者并串行处理。提交前检查 `git diff --name-only`。共享范围见[所有权边界](docs/WorkingAgreements.md#所有权边界)。
 
 ## 按任务执行

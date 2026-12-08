@@ -1,3 +1,4 @@
+import { defineToolPlugin } from "../../registration.js";
 import type { Context } from "cordis";
 
 import type { JsonObject } from "../../../llm/types.js";
@@ -77,13 +78,8 @@ function goalFailureMessage(error: ProjectError): string {
   }
 }
 
-export const SetProjectGoalTool = Object.assign(
-  function registerSetProjectGoalTool(ctx: Context): () => void {
-    const dispose = ctx.effect(
-      () => ctx.tools.register(createSetProjectGoalTool(ctx)),
-      "project.set-goal-tool",
-    );
-    return () => { void dispose(); };
-  },
-  { inject: ["tools", "projects", "nodes", "roadmaps"] },
+export const SetProjectGoalTool = defineToolPlugin(
+  "project.set-goal-tool",
+  ["projects", "nodes", "roadmaps"],
+  createSetProjectGoalTool,
 );

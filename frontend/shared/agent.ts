@@ -1,78 +1,48 @@
-import type { AgentTurnEvent, AgentTurnInput } from "../../rpc/agent.js";
-import type { AgentTurnV2Event } from "../../rpc/content.js";
-import type { SessionCommandInput } from "../../rpc/command.js";
+import type { AgentTurnInput } from "../../shared/http/agent.js";
+import type { AgentTurnV2Event } from "../../shared/http/content.js";
+import type { SessionCommandInput } from "../../shared/http/command.js";
 import type { CommandEvent } from "../../shared/content.js";
 
-export interface DesktopAgentApi {
+export interface AgentApi {
   startTurn(input: AgentTurnInput): Promise<void>;
   cancelTurn(requestId: string): Promise<void>;
   startCommand(input: SessionCommandInput): Promise<void>;
   cancelCommand(commandId: string): Promise<void>;
-  onEvent(listener: DesktopAgentEventListener): () => void;
-  onTurnUpdate(listener: DesktopAgentTurnListener): () => void;
+  onEvent(listener: AgentEventListener): () => void;
 }
 
-export type DesktopAgentCommandResult = DesktopAgentCommandAccepted | DesktopAgentCommandRejected;
+export type AgentEventListener = (update: AgentEvent) => void;
 
-export interface DesktopAgentCommandAccepted {
-  readonly type: "accepted";
-}
+export type AgentEvent =
+  | AgentTurnEventUpdate
+  | AgentCommandEventUpdate
+  | AgentTurnErrorUpdate
+  | AgentCommandErrorUpdate;
 
-export interface DesktopAgentCommandRejected {
-  readonly type: "rejected";
-  readonly failure: DesktopAgentFailure;
-}
-
-export type DesktopAgentTurnListener = (update: DesktopAgentTurnUpdate) => void;
-
-export type DesktopAgentEventListener = (update: DesktopAgentEvent) => void;
-
-export type DesktopAgentEvent =
-  | DesktopAgentTurnEventUpdate
-  | DesktopAgentCommandEventUpdate
-  | DesktopAgentTurnErrorUpdate
-  | DesktopAgentCommandErrorUpdate
-  | DesktopAgentTurnUpdate;
-
-export interface DesktopAgentTurnEventUpdate {
+export interface AgentTurnEventUpdate {
   readonly type: "turn-event";
   readonly event: AgentTurnV2Event;
 }
 
-export interface DesktopAgentCommandEventUpdate {
+export interface AgentCommandEventUpdate {
   readonly type: "command-event";
   readonly event: CommandEvent;
 }
 
-export interface DesktopAgentTurnErrorUpdate {
+export interface AgentTurnErrorUpdate {
   readonly type: "turn-error";
   readonly requestId: string;
-  readonly failure: DesktopAgentFailure;
+  readonly failure: AgentFailure;
 }
 
-export interface DesktopAgentCommandErrorUpdate {
+export interface AgentCommandErrorUpdate {
   readonly type: "command-error";
   readonly commandId: string;
   readonly name: string;
-  readonly failure: DesktopAgentFailure;
+  readonly failure: AgentFailure;
 }
 
-export type DesktopAgentTurnUpdate = DesktopAgentEventUpdate | DesktopAgentErrorUpdate;
-
-export interface DesktopAgentEventUpdate {
-  readonly type: "event";
-  readonly requestId: string;
-  readonly event: AgentTurnEvent;
-}
-
-export interface DesktopAgentErrorUpdate {
-  readonly type: "bridge-error";
-  readonly requestId: string;
-  readonly failure: DesktopAgentFailure;
-}
-
-export interface DesktopAgentFailure {
+export interface AgentFailure {
   readonly code: string;
   readonly message: string;
 }
-

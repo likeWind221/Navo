@@ -1,9 +1,9 @@
-import type { ProjectId, ResourceId } from "../../brand/ids.js";
-import { createProjectId, createResourceId } from "../../brand/ids.js";
-import type { StorageService } from "../../storage/database.js";
-import type { ResourceContentRecord } from "../../storage/content.js";
+import type { ProjectId, ResourceId } from "../../brand/index.js";
+import { createProjectId, createResourceId } from "../../brand/index.js";
+import type { StorageService } from "../../storage/index.js";
+import type { ResourceContentRecord } from "../../storage/resource/content.js";
 import type { ProjectStore } from "../../project/store.js";
-import type { ResourceService } from "../service.js";
+import type { ResourceService } from "../index.js";
 import type { ContentExtraction } from "./extraction.js";
 import type { ContentError } from "./errors.js";
 import { currentChunkSource, prepareContentChunks } from "./chunks.js";

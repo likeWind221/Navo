@@ -1,6 +1,6 @@
-import type { DesktopResourceEvent } from "../../../../shared/resource.js";
+import type { ResourceEvent } from "../../../../shared/resource.js";
 
-export type PendingFollowEvent = Extract<DesktopResourceEvent, { type: "library-snapshot" | "stream-error" }>;
+export type PendingFollowEvent = Extract<ResourceEvent, { type: "library-snapshot" | "stream-error" }>;
 
 export interface PendingFollowEvents {
   add(event: PendingFollowEvent, projectId: string, path: string | null): void;

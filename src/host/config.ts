@@ -2,12 +2,12 @@ import type { DeepSeekAdapterConfig } from "../llm/adapters/deepseek.js";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import type { AgentTurnHandlerConfig } from "./turn.js";
+import type { SessionTurnConfig } from "./http/session/turn.js";
 import type { QwenChatAdapterConfig } from "../llm/adapters/qwen.js";
 import { WEB_SEARCH_TOOL_NAME } from "../tools/builtins/search/tool.js";
 import { WEB_FETCH_TOOL_NAME } from "../tools/builtins/fetch/tool.js";
 import { FILE_TOOL_SCHEMAS } from "../tools/builtins/file/types.js";
-import { resolveEmbeddingConfig, type EmbeddingConfig } from "../embedding/provider.js";
+import { resolveEmbeddingConfig, type EmbeddingConfig } from "../embedding/index.js";
 import { resolveMcpClientConfig } from "../tools/mcp/config.js";
 import type { McpClientConfig } from "../tools/mcp/types.js";
 
@@ -47,7 +47,7 @@ export type KernelHostConfig = KernelHostCommonConfig & (
 
 interface KernelHostCommonConfig {
   readonly storage: KernelHostStorageConfig;
-  readonly agent: AgentTurnHandlerConfig;
+  readonly agent: SessionTurnConfig;
   readonly search?: KernelHostSearchConfig;
   readonly file?: KernelHostFileConfig;
   readonly embedding?: KernelHostEmbeddingConfig;

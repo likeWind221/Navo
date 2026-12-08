@@ -1,0 +1,82 @@
+import type { Context } from "cordis";
+import Fastify from "fastify";
+import type { FastifyRequest, FastifyServerFactory } from "fastify";
+import { registerProjectRoutes } from "./project/routes.js";
+import { registerRunRoutes } from "./project/run.js";
+import type { KernelHostConfig } from "../config.js";
+import { registerResourceRoutes } from "./resource/routes.js";
+import { registerSessionRoutes } from "./session/routes.js";
+import { HttpFailure, httpFailure } from "./transport.js";
+
+export interface HttpHostOptions {
+  readonly authenticate: (token: string) => string | undefined;
+  readonly mayAccessProject: (principal: string, projectId: string) => boolean;
+  readonly origin?: string;
+  readonly serverFactory?: FastifyServerFactory;
+  readonly agent?: KernelHostConfig["agent"];
+  readonly stop?: () => void;
+  readonly localWorkspace?: boolean;
+}
+
+const prefix = "/api/v1";
+const denied = () => new HttpFailure(403, "forbidden", "Project access denied.");
+
+export function createHttpHost(ctx: Context, options: HttpHostOptions) {
+  const server = Fastify(options.serverFactory === undefined ? {} : { serverFactory: options.serverFactory });
+  const shutdown = new AbortController();
+
+  server.addHook("preClose", async () => { shutdown.abort(); });
+  server.addHook("onRequest", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    if (options.origin !== undefined && request.headers.origin === options.origin) {
+      reply.header("Access-Control-Allow-Origin", options.origin);
+      reply.header("Vary", "Origin");
+    }
+  });
+  server.options(`${prefix}/*`, async (request, reply) => {
+    if (options.origin === undefined || request.headers.origin !== options.origin) throw denied();
+    return reply.header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+      .header("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID").code(204).send();
+  });
+  server.setErrorHandler((error, _request, reply) => {
+    if (error instanceof HttpFailure) {
+      return reply.code(error.status).send({ code: error.code, message: error.message,
+        ...(Object.keys(error.details).length === 0 ? {} : { details: error.details }) });
+    }
+    if (error instanceof Error && "statusCode" in error
+      && typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500) {
+      return reply.code(error.statusCode).send({ code: "invalid-request", message: "Invalid HTTP request." });
+    }
+    const failure = httpFailure(error);
+    return reply.code(failure.status).send({ code: failure.code, message: failure.message,
+      ...(Object.keys(failure.details).length === 0 ? {} : { details: failure.details }) });
+  });
+
+  function principal(request: FastifyRequest): string {
+    const header = request.headers.authorization;
+    const token = header?.match(/^Bearer ([^\s]+)$/i)?.[1];
+    const identity = token === undefined ? undefined : options.authenticate(token);
+    if (identity === undefined) throw new HttpFailure(401, "unauthenticated", "A valid bearer token is required.");
+    return identity;
+  }
+
+  function access(identity: string, projectId: string): void {
+    if (!options.mayAccessProject(identity, projectId)) throw denied();
+  }
+
+  const stop = options.stop;
+  if (stop !== undefined) {
+    server.post(`${prefix}/local/shutdown`, (request, reply) => {
+      principal(request);
+      reply.raw.once("finish", stop);
+      return reply.code(204).send();
+    });
+  }
+
+  const transport = { server, principal, access, shutdown: shutdown.signal, localWorkspace: options.localWorkspace ?? false };
+  registerProjectRoutes(ctx, transport);
+  registerRunRoutes(ctx, transport);
+  registerResourceRoutes(ctx, transport);
+  if (options.agent !== undefined) registerSessionRoutes(ctx, transport, options.agent);
+  return server;
+}

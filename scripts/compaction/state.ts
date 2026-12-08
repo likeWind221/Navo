@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import type { Context } from "cordis";
 
-import type { ProjectId, SessionId } from "../../src/brand/ids.js";
+import type { ProjectId, SessionId } from "../../src/brand/index.js";
 import type { ProjectSnapshot } from "../../src/project/model.js";
 import { projectState } from "../longterm/evidence.js";
 import { assertSessionRestart, captureSession, type CapturedSession, type SessionEvidence } from "./events.js";

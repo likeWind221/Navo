@@ -1,6 +1,6 @@
-import type { ResourceId } from "../../brand/ids.js";
+import type { ResourceId } from "../../brand/index.js";
 import type { GraphSource } from "../graph/read.js";
-import type { IndexSearchRequest } from "../search.js";
+import type { IndexSearchRequest } from "../index/search.js";
 
 export interface RetrievalRequest extends IndexSearchRequest {
   readonly folder?: string;

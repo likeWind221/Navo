@@ -7,7 +7,7 @@ import {
   type MessageId,
   type SessionId,
   type ToolCallId,
-} from "../../src/brand/ids.js";
+} from "../../src/brand/index.js";
 import type {
   FinishReason,
   ContentBlock,

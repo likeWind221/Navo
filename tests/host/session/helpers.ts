@@ -1,28 +1,25 @@
 import type { Context } from "cordis";
 import { afterEach, expect } from "vitest";
 
-import {
-  RpcError,
-  StreamRpcClient,
-  StreamRpcRouter,
-  StreamRpcServer,
-} from "../../../rpc/index.js";
-import type { RpcMethod } from "../../../rpc/index.js";
-import { createTransportPair } from "../../../rpc/tests/helpers/transport.js";
+import { parseSessionContextFollowEvent, parseSessionContextSnapshot, parseSessionHistory } from "../../../shared/http/session/validation.js";
+import type { SessionHistoryInputV1 } from "../../../shared/http/session.js";
 import { createApp } from "../../../src/app.js";
 import type { TurnModelConfig } from "../../../src/agent/types.js";
 import { createGenerateRequest } from "../../../src/agent/request.js";
-import { createMessageId, createSessionId, createStepId, createTurnId } from "../../../src/brand/ids.js";
-import type { SessionId } from "../../../src/brand/ids.js";
+import { createMessageId, createSessionId, createStepId, createTurnId } from "../../../src/brand/index.js";
+import type { SessionId } from "../../../src/brand/index.js";
 import { resolveContextBudget } from "../../../src/context/budget.js";
 import { compactSession } from "../../../src/context/compaction/compact.js";
-import { registerSessionMethods } from "../../../src/host/session.js";
+import { createHttpHost } from "../../../src/host/http/server.js";
 import type { MockLLMEntry } from "../../../src/llm/adapters/mock.js";
 import { MockLLMAdapter } from "../../../src/llm/adapters/mock.js";
-import type { StorageConfig } from "../../../src/storage/database.js";
+import type { StorageConfig } from "../../../src/storage/index.js";
 import { MEMORY_STORAGE } from "../../helpers/storage.js";
 
 const cleanups: Array<() => Promise<void>> = [];
+const headers = { authorization: "Bearer session-test" };
+const jsonHeaders = { ...headers, "content-type": "application/json" };
+export const sessionsPath = "/api/v1/sessions";
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -54,40 +51,83 @@ export async function host(
   });
   const adapter = new MockLLMAdapter(entries);
   ctx.llm.registerAdapter("mock", adapter);
-  const pair = createTransportPair();
-  const router = new StreamRpcRouter();
-  registerSessionMethods(router, ctx);
-  const server = new StreamRpcServer(pair.server, router);
-  const serving = server.serve();
-  const client = new StreamRpcClient(pair.client);
+  const server = createHttpHost(ctx, {
+    agent: { model },
+    authenticate: token => token === "session-test" ? "owner" : undefined,
+    mayAccessProject: () => false,
+  });
   cleanups.push(async () => {
-    pair.close();
-    await server.dispose();
-    await serving;
+    await server.close();
     await ctx.fiber.dispose();
   });
-  return { ctx, client, adapter };
+  let origin: Promise<string> | undefined;
+  const client = {
+    async context(sessionId: string) {
+      const response = await server.inject({ url: `${sessionsPath}/${encodeURIComponent(sessionId)}/context`, headers });
+      if (response.statusCode !== 200) throw new ApiError(response.statusCode, response.json());
+      return parseSessionContextSnapshot(response.json());
+    },
+    async history({ sessionId, limit, cursor }: SessionHistoryInputV1) {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (cursor !== undefined) query.set("cursor", JSON.stringify(cursor));
+      const response = await server.inject({
+        url: `${sessionsPath}/${encodeURIComponent(sessionId)}/history?${query}`, headers,
+      });
+      if (response.statusCode !== 200) throw new ApiError(response.statusCode, response.json());
+      return parseSessionHistory(response.json());
+    },
+    async *follow(sessionId: string, signal: AbortSignal) {
+      origin ??= server.listen({ host: "127.0.0.1", port: 0 });
+      const response = await fetch(`${await origin}${sessionsPath}/context/events`, {
+        method: "POST", headers: { ...jsonHeaders, connection: "close" }, body: JSON.stringify({ sessionId }), signal,
+      });
+      if (!response.ok) throw new ApiError(response.status, await response.json());
+      expect(response.headers.get("content-type")).toContain("text/event-stream");
+      for await (const event of eventData(response)) yield parseSessionContextFollowEvent(event);
+    },
+    async inject(method: "GET" | "POST", url: string, payload?: Record<string, unknown>) {
+      return server.inject({
+        method, url, headers: payload === undefined ? headers : jsonHeaders,
+        ...(payload === undefined ? {} : { payload }),
+      });
+    },
+  };
+  return { ctx, client, server, adapter };
 }
 
-export async function call<I, O>(
-  client: StreamRpcClient,
-  method: RpcMethod<I, O>,
-  input: I,
-): Promise<O> {
-  const items: O[] = [];
-  for await (const item of client.stream(method, input)) items.push(item);
-  expect(items).toHaveLength(1);
-  return items[0]!;
+class ApiError extends Error {
+  readonly code: string;
+  readonly details: unknown;
+
+  constructor(readonly status: number, body: unknown) {
+    expect(body).toMatchObject({ code: expect.any(String), message: expect.any(String) });
+    const failure = body as { readonly code: string; readonly message: string; readonly details?: unknown };
+    super(failure.message);
+    this.code = failure.code;
+    this.details = failure.details;
+  }
 }
 
-export async function failureOf<I, O>(
-  client: StreamRpcClient,
-  method: RpcMethod<I, O>,
-  input: I,
-) {
-  const error = await call(client, method, input).then(() => undefined, (cause: unknown) => cause);
-  expect(error).toBeInstanceOf(RpcError);
-  return (error as RpcError).failure;
+async function* eventData(response: Response): AsyncGenerator<unknown> {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let partial = "";
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) return;
+      partial += decoder.decode(next.value, { stream: true });
+      const frames = partial.split("\n\n");
+      partial = frames.pop()!;
+      for (const frame of frames) {
+        const data = frame.split("\n").find(line => line.startsWith("data: "));
+        if (data !== undefined) yield JSON.parse(data.slice(6)) as unknown;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
 }
 
 export function appendUser(ctx: Context, sessionId: SessionId, id: string, text: string): number {

@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { NodeId, ProjectId, SessionId, TurnId } from "../../src/brand/ids.js";
+import type { NodeId, ProjectId, SessionId, TurnId } from "../../src/brand/index.js";
 import type { SessionEvent } from "../../src/session/types.js";
 import { SUBMIT_COMPLETION_TOOL_NAME } from "../../src/tools/builtins/node/submit.js";
 import { SUBMIT_REVIEW_TOOL_NAME } from "../../src/tools/builtins/project/review.js";

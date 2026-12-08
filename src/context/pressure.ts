@@ -1,6 +1,6 @@
 import type { Context } from "cordis";
 
-import type { SessionId } from "../brand/ids.js";
+import type { SessionId } from "../brand/index.js";
 import type { TurnModelConfig } from "../agent/types.js";
 import type { GenerateRequest } from "../llm/types.js";
 import type { SessionEvent } from "../session/types.js";

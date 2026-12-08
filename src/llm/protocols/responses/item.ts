@@ -1,4 +1,4 @@
-import { createToolCallId } from "../../../brand/ids.js";
+import { createToolCallId } from "../../../brand/index.js";
 import type { ContentBlockType, JsonObject, ReplayItem } from "../../types.js";
 import {
   arrayValue,

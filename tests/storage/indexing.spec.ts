@@ -1,8 +1,8 @@
 import { Context } from "cordis";
 import { afterEach, describe, expect, it } from "vitest";
-import { StorageService } from "../../src/storage/database.js";
-import type { ResourceIndexBuildRecord } from "../../src/storage/indexing.js";
-import type { StoredChunk } from "../../src/storage/chunks.js";
+import { StorageService } from "../../src/storage/index.js";
+import type { ResourceIndexBuildRecord } from "../../src/storage/resource/indexing.js";
+import type { StoredChunk } from "../../src/storage/resource/chunks.js";
 
 const contexts: Context[] = [];
 afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose())); });

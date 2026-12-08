@@ -1,4 +1,4 @@
-import type { JsonValue } from "../../rpc/protocol.js";
+import type { JsonValue } from "../../shared/http/shape.js";
 import type {
   SessionContextFollowEventV1,
   SessionContextFollowInputV1,
@@ -7,59 +7,69 @@ import type {
   SessionFailureCode,
   SessionHistoryInputV1,
   SessionHistoryV1,
-} from "../../rpc/session.js";
+} from "../../shared/http/session.js";
 
-export interface DesktopSessionApi {
-  getContext(input: SessionContextInputV1): Promise<DesktopSessionResult<SessionContextSnapshotV1>>;
-  getHistory(input: SessionHistoryInputV1): Promise<DesktopSessionResult<SessionHistoryV1>>;
+export interface SessionApi {
+  getContext(input: SessionContextInputV1): Promise<SessionResult<SessionContextSnapshotV1>>;
+  getHistory(input: SessionHistoryInputV1): Promise<SessionResult<SessionHistoryV1>>;
   startContextFollow(
     input: SessionContextFollowInputV1,
-  ): Promise<DesktopSessionResult<DesktopSessionFollowHandle>>;
-  cancelContextFollow(subscriptionId: string): Promise<DesktopSessionResult<null>>;
-  onContextEvent(listener: DesktopSessionEventListener): () => void;
+  ): Promise<SessionResult<SessionFollowHandle>>;
+  cancelContextFollow(subscriptionId: string): Promise<SessionResult<null>>;
+  onContextEvent(listener: SessionEventListener): () => void;
 }
 
-export interface DesktopSessionFollowHandle {
+export interface SessionFollowHandle {
   readonly subscriptionId: string;
 }
 
-export type DesktopSessionResult<T> = DesktopSessionSuccess<T> | DesktopSessionFailed;
+export type SessionResult<T> = SessionSuccess<T> | SessionFailed;
 
-export interface DesktopSessionSuccess<T> {
+export interface SessionSuccess<T> {
   readonly type: "ok";
   readonly value: T;
 }
 
-export interface DesktopSessionFailed {
+export interface SessionFailed {
   readonly type: "failed";
-  readonly failure: DesktopSessionFailure;
+  readonly failure: SessionFailure;
 }
 
-export interface DesktopSessionFailure {
-  readonly code: DesktopSessionFailureCode;
+export interface SessionFailure {
+  readonly code: SessionClientFailureCode;
   readonly message: string;
   readonly details?: Readonly<Record<string, JsonValue>>;
 }
 
-export type DesktopSessionFailureCode =
+export type SessionClientFailureCode =
   | SessionFailureCode
   | "invalid-input"
   | "invalid-output"
   | "host-unavailable"
   | "bridge-closed";
 
-export type DesktopSessionEventListener = (event: DesktopSessionEvent) => void;
+export type SessionEventListener = (event: SessionEvent) => void;
 
-export type DesktopSessionEvent = DesktopSessionContextEvent | DesktopSessionFollowError;
+export type SessionEvent = SessionContextEvent | SessionFollowError;
 
-export interface DesktopSessionContextEvent {
+export interface SessionContextEvent {
   readonly type: "context-event";
   readonly subscriptionId: string;
   readonly event: SessionContextFollowEventV1;
 }
 
-export interface DesktopSessionFollowError {
+export interface SessionFollowError {
   readonly type: "context-follow-error";
   readonly subscriptionId: string;
-  readonly failure: DesktopSessionFailure;
+  readonly failure: SessionFailure;
+}
+
+const SESSION_FAILURE_CODES: readonly SessionFailureCode[] = [
+  "session-context-unavailable",
+  "history-changed",
+  "internal",
+];
+
+export function isSessionFailureCode(value: unknown): value is SessionFailureCode {
+  return (SESSION_FAILURE_CODES as readonly unknown[]).includes(value);
 }
