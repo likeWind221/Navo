@@ -4,7 +4,7 @@ import { Mastra } from "@mastra/core";
 import { InMemoryStore } from "@mastra/core/storage";
 import { describe, expect, it } from "vitest";
 import { createAssistant } from "../mastra/agents/agent.js";
-import { chatTurns } from "../mastra/chat/turn.js";
+import { chatTurns } from "../chat/turn.js";
 
 const resource = "test-user";
 const phrase = "Name my project Green Bamboo.";

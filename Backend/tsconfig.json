@@ -9,5 +9,11 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["mastra/**/*.ts", "tests/**/*.ts"]
+  "include": [
+    "chat/**/*.ts",
+    "mastra/**/*.ts",
+    "scripts/**/*.ts",
+    "sources/**/*.ts",
+    "tests/**/*.ts"
+  ]
 }

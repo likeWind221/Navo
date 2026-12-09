@@ -6,7 +6,7 @@
 
 - [Frontend/](../Frontend/) 包含 React 页面和 Electron 壳。Web 由 Vite 提供页面。Electron 开发时加载 Vite 地址，构建后加载本地页面。Feed 与 Research Workspace 等待新 Host 接入。
 - [HTTP 客户端](../Frontend/src/api/client.ts)统一处理请求、JSON、SSE 和 HTTP 错误。端点地址与现有页面所需的业务类型归入各自的 API。
-- [Backend/mastra/](../Backend/mastra/) 装配本机 Mastra 服务。Assistant 使用 Mastra Memory 与文件型 libSQL 保存会话历史。Navo 对话接口提供会话、历史和单轮流式运行，工具循环由 Mastra 执行。Discover Feed 接口待接入。
+- [Backend/mastra/](../Backend/mastra/) 装配本机 Mastra 服务。Assistant 使用 Mastra Memory 与文件型 libSQL 保存会话历史。Navo 对话接口提供会话、历史和单轮流式运行，工具循环由 Mastra 执行。来源接口已接入小红书：能力列表、首页推荐、关键词检索和单条笔记详情，均为只读。
 - [Cloud/](../Cloud/) 是独立验证的云端骨架。旧 Discover Host、SQLite 服务和 Agent 运行代码已退出当前工作树。
 
 ## 目标架构
