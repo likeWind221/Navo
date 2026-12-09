@@ -4,7 +4,7 @@
 
 ## 候选改动
 
-`Discover/src/main.ts` 解析 Host 配置后调用 [模型装配](../../Discover/src/Agent/providers.ts) 的 `hostModels`，返回主模型和可选规划模型的适配器绑定。[应用装配](../../Discover/src/app.ts) 按 provider 注册绑定，Agent 经既有 Mastra 调用路径使用它们。
+`Discover/src/main.ts` 解析 Host 配置后调用 [模型装配](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/Agent/providers.ts) 的 `hostModels`，返回主模型和可选规划模型的适配器绑定。[应用装配](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/app.ts) 按 provider 注册绑定，Agent 经既有 Mastra 调用路径使用它们。
 
 - `hostModels` 按主 provider 构造适配器。DeepSeek 主模型缺少密钥时跳过该绑定，仍可独立注册已配置的规划模型。
 - 规划模型按自己的 provider 构造。Qwen 的规范化地址、API Key 和思考开关一致时复用主适配器，OpenAI 订阅的凭据目录和账号一致时复用主适配器。DeepSeek 规划模型独立构造。

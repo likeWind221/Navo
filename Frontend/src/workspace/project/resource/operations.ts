@@ -11,14 +11,14 @@ import type {
   ResourceUpdateInputV1,
   UserImportItemV1,
   UserImportSourceV1,
-} from "../../../../../Discover/shared/http/resource.js";
+} from "../../../api/resource/wire.js";
 import type {
   ResourceApi,
   ResourceEvent,
   ResourceFailure,
   ResourceResult,
   ResourceStreamHandle,
-} from "../../../../shared/resource.js";
+} from "../../../api/resource/model.js";
 
 export type ResourceOperationKind = "import" | "folder-create" | "folder-organize" | "folder-delete" | "resource-update" | "resource-replace" | "resource-delete";
 export type ResourceOperationStatus = "starting" | "running" | "cancelling" | "completed" | "cancelled" | "failed" | "partial" | "confirmation-required";

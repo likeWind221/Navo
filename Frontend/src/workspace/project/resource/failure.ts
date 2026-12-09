@@ -1,4 +1,4 @@
-import type { ResourceFailure } from "../../../../shared/resource.js";
+import type { ResourceFailure } from "../../../api/resource/model.js";
 
 const messages: Record<ResourceFailure["code"], string> = {
   "invalid-request": "资料库请求无效，请返回上级后重试。",

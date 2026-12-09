@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ProjectFailure } from "../../../shared/project.js";
+import type { ProjectFailure } from "../../api/project/model.js";
 import { stateSymbols } from "./map/model";
 import { Icon } from "../../ui/Icon";
 import type { MapGraph } from "./map/model";

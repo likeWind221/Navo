@@ -27,7 +27,7 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
             $files = @(git -c core.quotepath=false diff --no-renames --name-only HEAD^1 HEAD)
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $otherFiles = @($files | Where-Object { $_ -cnotmatch '^((?:_docs|docs)/.+\.md|README\.md|AGENTS\.md)$' })
+            $otherFiles = @($files | Where-Object { $_ -cnotmatch '^((?:_docs|docs)/.+\.md|README\.md|AGENTS\.md|ARCHIVE\.md)$' })
             $docsOnly = $files.Count -gt 0 -and $otherFiles.Count -eq 0
           }
           "docs_only=$($docsOnly.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $paths = @(git ls-files)
-          foreach ($module in 'Discover', 'Frontend', 'Cloud') {
+          foreach ($module in 'Frontend', 'Cloud') {
             if ($paths -cnotcontains "$module/package.json") {
               throw "Missing case-sensitive Git path $module/package.json"
             }
@@ -59,23 +59,15 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: |
-            Discover/pnpm-lock.yaml
             Frontend/pnpm-lock.yaml
             Cloud/pnpm-lock.yaml
       - name: Install module dependencies
         if: steps.changes.outputs.docs_only != 'true'
         run: |
-          foreach ($module in 'Discover', 'Frontend', 'Cloud') {
+          foreach ($module in 'Frontend', 'Cloud') {
             pnpm -C $module install --frozen-lockfile
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Verify Discover build and types
-        if: steps.changes.outputs.docs_only != 'true'
-        working-directory: Discover
-        run: |
-          pnpm typecheck
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          pnpm build
       - name: Verify Frontend and Cloud
         if: steps.changes.outputs.docs_only != 'true'
         run: |
@@ -85,15 +77,3 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
-      - name: Run normal Discover tests
-        if: steps.changes.outputs.docs_only != 'true'
-        working-directory: Discover
-        run: node scripts/ci/retry.mjs --maxWorkers=4
-        env:
-          NAVO_TEST_MODE: normal
-      - name: Run Discover crash recovery tests
-        if: steps.changes.outputs.docs_only != 'true'
-        working-directory: Discover
-        run: node scripts/ci/retry.mjs tests/host/process.spec.ts --maxWorkers=1
-        env:
-          NAVO_TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && 'crash-full' || 'crash-pr' }}

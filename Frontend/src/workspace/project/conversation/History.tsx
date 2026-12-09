@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { SessionHistoryContentV1, SessionHistoryEntryV1 } from "../../../../../Discover/shared/http/session.js";
+import type { SessionHistoryContentV1, SessionHistoryEntryV1 } from "../../../api/session/wire.js";
 import { Markdown } from "../../chat/Markdown";
 import type { ProjectRuntime } from "../runtime.js";
 import type { ProjectChatTarget } from "../runtime/turns.js";

@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import type { ProjectApi, ProjectEvent } from "../../../shared/project.js";
-import type { NodeV1, ProjectDetailV1 } from "../../../../Discover/shared/http/project.js";
+import type { ProjectApi, ProjectEvent } from "../../../src/api/project/model.js";
+import type { NodeV1, ProjectDetailV1 } from "../../../src/api/project/wire.js";
 import { ProjectWorkspace } from "../../../src/workspace/project/Workspace";
 import "../../../src/styles.css";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { AgentTurnV2Event } from "../../../../../../Discover/shared/http/content.js";
+import type { AgentTurnV2Event } from "../../../../api/agent/events.js";
 import {
   conversationReducer,
   initialConversationState,

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Markdown } from "../Markdown.js";
-import { externalHref } from "../../../../shared/link.js";
+import { externalHref } from "../../../link.js";
 
 const render = (text: string): string => renderToStaticMarkup(<Markdown text={text} />);
 

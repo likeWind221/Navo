@@ -1,5 +1,5 @@
-import type { ProjectTurnInput, ProjectTurnTarget } from "../../../../../Discover/shared/http/project.js";
-import type { ProjectApi, ProjectEvent, ProjectFailure } from "../../../../shared/project.js";
+import type { ProjectTurnInput, ProjectTurnTarget } from "../../../api/project/wire.js";
+import type { ProjectApi, ProjectEvent, ProjectFailure } from "../../../api/project/model.js";
 import { conversationReducer, initialConversationState } from "../../chat/conversation.js";
 import type { ConversationAction, ConversationState } from "../../chat/conversation.js";
 

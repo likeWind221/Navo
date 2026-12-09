@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ResourceLibraryItemV1 } from "../../../../../../Discover/shared/http/resource.js";
+import type { ResourceLibraryItemV1 } from "../../../../api/resource/wire.js";
 import { createPendingFollowEvents, type PendingFollowEvent } from "../follow.js";
 import { resourceFailureMessage } from "../failure.js";
 import { ownerLabel, parentPath, resourceStatus } from "../model.js";

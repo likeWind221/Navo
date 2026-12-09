@@ -12,7 +12,7 @@
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "dev:web": "node --import ../Discover/scripts/register.mjs ../Discover/scripts/web/main.ts --frontend-root .",
+    "dev:web": "vite",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "test": "vitest run",
@@ -21,9 +21,7 @@
     "qa:f72": "electron scripts/qa/f72.cjs",
     "qa:visual": "electron scripts/qa/visual.cjs",
     "demo:visual": "node scripts/demo/visual.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "qa:http": "electron scripts/qa/http.cjs",
-    "qa:f18": "playwright test --config scripts/qa/f18/playwright.config.mjs"
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",

@@ -1,9 +1,9 @@
 import { app, BrowserWindow, shell } from "electron";
-import { externalHref } from "../shared/link.js";
-import { launchWorkspace } from "./host/window.js";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { externalHref } from "../src/link.js";
 
-function createWindow(url: string): void {
-  const origin = new URL(url).origin;
+function createWindow(page: URL): void {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -20,41 +20,36 @@ function createWindow(url: string): void {
     return { action: "deny" };
   });
   window.webContents.on("will-navigate", (event, destination) => {
-    if (new URL(destination).origin !== origin) event.preventDefault();
+    const next = new URL(destination);
+    if (page.protocol === "file:" ? next.href !== page.href : next.origin !== page.origin) {
+      event.preventDefault();
+    }
   });
-  void window.loadURL(url).catch(error => {
-    console.error("[electron-main] Could not load Navo workspace.", error);
+  void window.loadURL(page.href).catch(error => {
+    console.error("[electron-main] Could not load the Navo frontend.", error);
     app.quit();
   });
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  let workspace: ReturnType<typeof launchWorkspace> | undefined;
-  let closing = false;
   app.on("second-instance", () => {
     const window = BrowserWindow.getAllWindows()[0];
     if (window?.isMinimized()) window.restore();
     window?.focus();
   });
-  void app.whenReady().then(async () => {
-    workspace = launchWorkspace(app.getAppPath(), process.env.ELECTRON_RENDERER_URL === undefined);
-    const url = await workspace.address;
-    if (closing) return;
-    createWindow(url);
+  void app.whenReady().then(() => {
+    const developmentUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
+    const page = developmentUrl === undefined
+      ? pathToFileURL(resolve(import.meta.dirname, "../renderer/index.html"))
+      : new URL(developmentUrl);
+    createWindow(page);
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow(url);
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(page);
     });
   }).catch(error => {
-    console.error("[electron-main] Navo Host could not start.", error);
+    console.error("[electron-main] Navo could not open its window.", error);
     app.quit();
-  });
-  app.on("before-quit", event => {
-    if (closing || workspace === undefined) return;
-    event.preventDefault();
-    closing = true;
-    void workspace.close().catch(error => console.error("[electron-main] Host shutdown failed.", error))
-      .finally(() => app.quit());
   });
   app.on("window-all-closed", () => app.quit());
 }

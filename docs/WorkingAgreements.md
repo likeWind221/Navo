@@ -6,9 +6,9 @@
 
 ### 所有权边界
 
-- 模块所有权对应 `Discover/`（本机后端）、`Frontend/`（Web 和 Electron）和 `Cloud/`（云端后端）。各模块维护自身的源码、测试、脚本、包清单、锁文件及分配的 TODO 和主题记录。
-- 前端仅通过 Discover 的公开启动与 HTTP 契约连接本机后端。Renderer 通过 HTTP 访问业务能力。
-- 根目录包脚本、CI、`README.md`、`AGENTS.md`、`docs/Bugs.md`、`docs/PRD.md`、`docs/README.md`、本工作约定、系统设计、代码地图、`.gitignore`、共享计划结构、跨端交接条目及 `Discover/shared/**` 属于共享控制面。指定唯一写入者并串行提交。
+- `Frontend/`（Web 和 Electron）和 `Cloud/`（云端后端）各自维护源码、测试、脚本、包清单、锁文件及分配的 TODO 和主题记录。
+- 现有页面通过 `Frontend/src/api/client.ts` 发起 HTTP 请求，业务类型归入对应 API。Renderer 通过 HTTP 访问本机后端的业务能力，当前 Host 等待重建。
+- 根目录包脚本、CI、`README.md`、`AGENTS.md`、`docs/Bugs.md`、`docs/PRD.md`、`docs/README.md`、本工作约定、系统设计、代码地图、`.gitignore`、共享计划结构及跨端交接条目属于共享控制面。指定唯一写入者并串行提交。
 - 跨端需求先分别写入所属计划；只有需要稳定数据交换时才新增共享契约 Step。共享契约必须明确版本、运行时校验、错误、取消和兼容语义，前端不得依赖后端私有 Store、Cordis Context 或内部事件实现。
 
 ### 前后端计划同步
@@ -40,9 +40,8 @@
 - `dev` 用于日常开发，`master` 用于稳定发布。每个 Step 从满足依赖条件的最新 `dev` 建独立任务分支，名称按 [Plan](Plan.md) 约定。Orca 派发时使用其分配的分支，核对起点及实际分支名。
 - 前序 Step squash 合入 `dev` 后，再从合入后的 `dev` 开始依赖项。开工前核对本地 `dev`、`origin/dev` 与当前分支。
 - Step 收口走 PR。推送任务分支后用 `gh pr create --base dev --head <分支>` 开 PR，标题与 Step 对应，描述写明改动与验证结果。
-- PR 触发 [GitHub Actions CI](../.github/workflows/ci.yml)。代码变更运行当前流程定义的后端和前端验证，纯文档 PR 由流程识别并报告。确认当前 PR head 的全部必需检查通过且合并已获授权后，用 `gh pr merge --squash --delete-branch` 合入 `dev`。
+- PR 触发 [GitHub Actions CI](../.github/workflows/ci.yml)。当前流程验证 Frontend 和 Cloud，纯文档 PR 由流程识别并报告。确认当前 PR head 的全部必需检查通过且合并已获授权后，用 `gh pr merge --squash --delete-branch` 合入 `dev`。
 - 合入前完成任务对应的本机验收并记录结果。代码 Step 执行规定的完整验证，纯文档任务检查差异与引用。所需的本机或 CI 检查失败时，Step 保持待完成。
-- **Windows + Git Bash 测试环境**：完整测试前把 Windows 系统目录置于 `PATH` 最前（`PATH="/c/Windows/System32:$PATH" pnpm test`）。否则 Git Bash 的 `/usr/bin/whoami.exe` 会遮蔽系统 `whoami.exe`，使 `Discover/tests/llm/auth/*` 的权限探针拿不到 SID，误报 12 项失败。这类失败先在任务所基于的 `dev` 提交上复跑对照，确认为环境问题后再记录。
 - CI 失败时先修分支再推送，不得绕过检查，不得用 `--admin` 或临时关闭 CI 强行合并。
 - 合并与推送属于共享控制面操作，由获授权的唯一负责人串行执行。推送前确认本地 `dev` 与远端开发基线一致，推送后核对 `git status`，合并前报告验证结果。下一 Step 按其自身授权启动。
 - 私有免费仓库的 branch protection 不生效，CI 目前是约定门禁；仓库转公开或升级套餐后应把 CI 设为合并的必需检查。
@@ -148,7 +147,7 @@
 
 ## 文档管理约束（必须遵守）
 
-1. 项目文档放在 `docs/`。根目录保留 `AGENTS.md` 与面向访客的 `README.md`。
+1. 项目文档放在 `docs/`。根目录保留 `AGENTS.md`、面向访客的 `README.md` 与[长程 Agent 设计归档](../ARCHIVE.md)。
 2. 核心文档采用 `PRD.md`、`SystemDesign.md`、`CodeMap.md`、`Plan.md`。文件用主题命名，研发记录按主题合并到 `docs/Notes/`，交付简报放到 `docs/Done/`。Step 与 Bug ID 用于追踪事项。
 3. Plan 只写按顺序排列的 Markdown TODO，条目写成 `- [ ] 任务简称：简要描述`。设计取舍、验证证据、历史状态放在主题笔记。
 4. Step 收口时，在 Plan 勾选该项、注明完成时间并链接交付简报。简报记录交付内容、关键发现和验证结果。历史事项按已有时间和证据记录，缺失时间写明未记录。涉及入口或边界变化时同步更新 CodeMap 或 SystemDesign。
@@ -163,4 +162,4 @@
 - 按职责、依赖和状态所有权分目录；单文件模块不强制建目录，不为目录对称添加空层或只做转发的 index.ts。
 - 文件改名默认保持导出符号及运行协议不变；同步更新静态／动态导入、测试发现、脚本入口、构建配置与当前架构文档，并验证旧路径无运行引用。
 - `.spec.ts`、`.module.css`、`.d.ts` 和工具约定配置名保留；该偏好不要求重命名依赖、第三方代码、锁文件或历史产物。
-- 两端共用的界面依赖放在 `Frontend/shared/`，HTTP 数据契约放在 `Discover/shared/http/`。Electron 主进程负责窗口与本机启动，页面通过 HTTP 调用业务能力。
+- Web 和 Electron 共用 React 页面及 API 客户端。Electron 主进程管理窗口，页面通过 HTTP 调用业务能力。

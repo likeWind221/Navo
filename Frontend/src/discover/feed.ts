@@ -1,16 +1,12 @@
 import { useEffect, useState } from "react";
-import { HttpClient, HttpError, jsonBody, requestFailure } from "../../../Discover/shared/http/client.js";
-import { ValidationError } from "../../../Discover/shared/http/errors.js";
-import { feedPath, parseFeedSnapshot, type FeedSnapshotV1 } from "../../../Discover/shared/http/feed.js";
-
-export type FeedRequest = { readonly keyword: string } | { readonly cache: true };
+import { HttpError, requestFailure } from "../api/client.js";
+import { FeedResponseError, requestFeed, type FeedRequest, type FeedSnapshotV1 } from "../api/feed.js";
 
 type FeedState =
   | { readonly type: "loading" }
   | { readonly type: "ready"; readonly snapshot: FeedSnapshotV1 }
   | { readonly type: "failed"; readonly message: string; readonly retryable: boolean };
 
-const http = new HttpClient();
 const loading = { type: "loading" } as const;
 
 export function useFeed(request: FeedRequest | null): FeedState {
@@ -31,12 +27,9 @@ export function useFeed(request: FeedRequest | null): FeedState {
 
 async function loadFeed(request: FeedRequest, signal: AbortSignal): Promise<FeedState> {
   try {
-    const response = "cache" in request
-      ? await http.json<unknown>(`${feedPath}/cache`, { signal })
-      : await http.json<unknown>(`${feedPath}/search`, jsonBody({ keyword: request.keyword }, "POST", signal));
-    return { type: "ready", snapshot: parseFeedSnapshot(response) };
+    return { type: "ready", snapshot: await requestFeed(request, signal) };
   } catch (error) {
-    if (error instanceof ValidationError || error instanceof SyntaxError) {
+    if (error instanceof FeedResponseError || error instanceof SyntaxError) {
       return { type: "failed", message: "Host 返回了无效的 Discover 内容。", retryable: true };
     }
     const failure = requestFailure(error);

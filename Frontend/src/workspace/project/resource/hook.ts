@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ResourceApi, ResourceEvent, ResourceFailure } from "../../../../shared/resource.js";
+import type { ResourceApi, ResourceEvent, ResourceFailure } from "../../../api/resource/model.js";
 import { parentPath, type ResourceLibraryState } from "./model.js";
 import { createPendingFollowEvents } from "./follow.js";
 

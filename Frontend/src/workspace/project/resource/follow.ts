@@ -1,4 +1,4 @@
-import type { ResourceEvent } from "../../../../shared/resource.js";
+import type { ResourceEvent } from "../../../api/resource/model.js";
 
 export type PendingFollowEvent = Extract<ResourceEvent, { type: "library-snapshot" | "stream-error" }>;
 

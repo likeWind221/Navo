@@ -1,11 +1,12 @@
 import type {
   ResourceDeleteResultV1, ResourceFolderDeleteResultV1, ResourceLibraryDirectoryV1, ResourceLibraryItemV1,
   ResourceLibrarySnapshotV1, ResourceLibraryInputV1, UserImportInputV1, UserImportItemV1,
-} from "../../../Discover/shared/http/resource.js";
-import type { ResourceApi, ResourceEvent, ResourceFailure } from "../../shared/resource.js";
-import { isResourceFailureCode } from "../../shared/resource.js";
+} from "./resource/wire.js";
+import type { ResourceApi, ResourceEvent, ResourceFailure } from "./resource/model.js";
+import { isResourceFailureCode } from "./resource/model.js";
 import type { LocalPathPicker } from "../workspace/Paths.js";
-import { HttpClient, jsonBody, projectPath, requestFailure, result } from "../../../Discover/shared/http/client.js";
+import { HttpClient, jsonBody, requestFailure, result } from "./client.js";
+import { projectPath } from "./project.js";
 import { Operations, Updates } from "./operations.js";
 
 export function createResourceApi(http: HttpClient, pick: LocalPathPicker): ResourceApi {

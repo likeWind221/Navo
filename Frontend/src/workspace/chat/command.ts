@@ -1,4 +1,4 @@
-import type { AgentFailure } from "../../../shared/agent.js";
+import type { AgentFailure } from "../../api/agent/model.js";
 
 export interface ParsedCommand {
   readonly name: string;

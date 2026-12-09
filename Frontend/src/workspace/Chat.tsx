@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import type { UIEvent } from "react";
-import type { AgentApi } from "../../shared/agent.js";
+import type { AgentApi } from "../api/agent/model.js";
 import { Composer } from "./chat/Composer";
 import { MessageList } from "./chat/List";
 import { useAgentConversation } from "./chat/conversation/hook";

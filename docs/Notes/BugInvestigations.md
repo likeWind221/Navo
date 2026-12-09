@@ -2214,9 +2214,9 @@ Node v24.22.1 / Windows PowerShell 下运行 `pnpm typecheck`、`pnpm test tests
 
 #### 修复内容
 
-1. [scripts/library/checks.ts](../../Discover/scripts/library/checks.ts)：保留 `fetched.size >= 2` 与必读来源全部实际 fetch；删除 `source_ids` 必须全部等于 fetched 集合的断言。新增 source_ids 非空、去重、至少两项、包含必读来源；每个 ID 必须出现在本回合成功 `fetch_resource` / `search_resources` 的结果文本中，拒绝本回合从未出现过的 ID。
-2. [scripts/library.ts](../../Discover/scripts/library.ts)：schema 的 source_ids 改为 “supporting Resource IDs”，并明确必须包含本回合完整读取的来源；搜索片段或上游成果中的引用可以列入，但不得声称亲自 fetch。
-3. [tests/integration/library/report.spec.ts](../../Discover/tests/integration/library/report.spec.ts)：保留“只列目录、不读原文”的拒绝回归；新增“读两份 + 搜索到第三份 + 列三份通过”的 BUG-035 原样回归；新增“列本回合未出现 ID 拒绝”的回归。
+1. [scripts/library/checks.ts](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/scripts/library/checks.ts)：保留 `fetched.size >= 2` 与必读来源全部实际 fetch；删除 `source_ids` 必须全部等于 fetched 集合的断言。新增 source_ids 非空、去重、至少两项、包含必读来源；每个 ID 必须出现在本回合成功 `fetch_resource` / `search_resources` 的结果文本中，拒绝本回合从未出现过的 ID。
+2. [scripts/library.ts](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/scripts/library.ts)：schema 的 source_ids 改为 “supporting Resource IDs”，并明确必须包含本回合完整读取的来源；搜索片段或上游成果中的引用可以列入，但不得声称亲自 fetch。
+3. [tests/integration/library/report.spec.ts](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/tests/integration/library/report.spec.ts)：保留“只列目录、不读原文”的拒绝回归；新增“读两份 + 搜索到第三份 + 列三份通过”的 BUG-035 原样回归；新增“列本回合未出现 ID 拒绝”的回归。
 
 #### 验证结果与边界
 

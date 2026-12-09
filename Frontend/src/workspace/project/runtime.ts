@@ -1,11 +1,11 @@
-import type { NodeReviewInput, NodeV1, ProjectDetailV1 } from "../../../../Discover/shared/http/project.js";
-import type { ProjectApi, ProjectEvent, ProjectFailure, ProjectResult } from "../../../shared/project.js";
+import type { NodeReviewInput, NodeV1, ProjectDetailV1 } from "../../api/project/wire.js";
+import type { ProjectApi, ProjectEvent, ProjectFailure, ProjectResult } from "../../api/project/model.js";
 import { ProjectReviews } from "./runtime/review.js";
 import type { ProjectReviewSnapshot } from "./runtime/review.js";
 import { ProjectTurns } from "./runtime/turns.js";
 import type { ProjectChatTarget, ProjectTargetSnapshot } from "./runtime/turns.js";
-import type { SessionApi } from "../../../shared/session.js";
-import type { SessionHistoryEntryV1, SessionHistoryCursorV1 } from "../../../../Discover/shared/http/session.js";
+import type { SessionApi } from "../../api/session/model.js";
+import type { SessionHistoryEntryV1, SessionHistoryCursorV1 } from "../../api/session/wire.js";
 
 export interface ProjectRuntimeSnapshot {
   readonly detail: ProjectDetailV1 | null;

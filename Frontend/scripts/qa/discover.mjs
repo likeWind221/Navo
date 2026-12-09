@@ -1,47 +1,14 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { _electron, chromium, expect } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 
 const target = process.argv[2];
-if (!target) throw new Error("Usage: node Frontend/scripts/qa/discover.mjs <local Web URL | --electron> [expected reused URL]");
-if (target === "--electron") {
-  const profile = await mkdtemp(join(tmpdir(), "navo-electron-qa-"));
-  try {
-    const frontend = resolve(import.meta.dirname, "../..");
-    const executablePath = createRequire(import.meta.url)("electron");
-    const env = { ...process.env, NAVO_NODE_BIN: process.execPath };
-    delete env.ELECTRON_RUN_AS_NODE;
-    delete env.ELECTRON_RENDERER_URL;
-    const app = await _electron.launch({
-      executablePath,
-      args: [".", "--user-data-dir=" + profile],
-      cwd: frontend,
-      env,
-    });
-    try {
-      const page = await app.firstWindow();
-      await page.waitForURL(/^http:\/\/127\.0\.0\.1:\d+\/$/u);
-      const expected = process.argv[3];
-      if (expected) expect(page.url()).toBe(expected);
-      await verifyDiscover(page);
-      console.log("Discover Electron smoke passed at " + page.url());
-    } finally {
-      await app.close();
-    }
-  } finally {
-    await rm(profile, { recursive: true, force: true });
-  }
-} else {
-  const browser = await chromium.launch({ channel: process.env.NAVO_QA_BROWSER_CHANNEL });
-  try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await verifyDiscover(page, target);
-    console.log("Discover Web smoke passed at " + page.url());
-  } finally {
-    await browser.close();
-  }
+if (!target) throw new Error("Usage: node Frontend/scripts/qa/discover.mjs <local Web URL>");
+const browser = await chromium.launch({ channel: process.env.NAVO_QA_BROWSER_CHANNEL });
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await verifyDiscover(page, target);
+  console.log("Discover Web smoke passed at " + page.url());
+} finally {
+  await browser.close();
 }
 
 async function verifyDiscover(page, url) {
@@ -56,7 +23,7 @@ async function verifyDiscover(page, url) {
     if (path.startsWith("/api/v1/feed/")) feedRequests.push(`${request.method()} ${path}`);
   });
   page.on("pageerror", error => errors.push(error.message));
-  if (url) await page.goto(url);
+  await page.goto(url);
   await expect(page.getByRole("heading", { name: "小红书", level: 1 })).toBeVisible();
   await expect(page.getByText("示例模式", { exact: true })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(6);

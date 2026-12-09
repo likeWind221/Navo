@@ -11,6 +11,7 @@
 | 缺陷、复现与关闭条件 | [Bug 跟踪](docs/Bugs.md) |
 | 开工、合并、交付与代码约束 | [详细工作约定](docs/WorkingAgreements.md) |
 | 开发记录、设计依据与归档 | [文档索引](docs/README.md) |
+| 旧长程 Agent 设计 | [设计归档](ARCHIVE.md) |
 
 Navo Discover 是本地优先的个性化内容发现与知识管理助手。首版从小红书验证主动查询和本地 Feed，抖音为下一优先来源。Research Workspace 和通用 Agent 框架的资料见 [历史索引](docs/README.md#research-workspace-与-agent-框架历史)。
 
@@ -19,7 +20,7 @@ Navo Discover 是本地优先的个性化内容发现与知识管理助手。首
 ## 动手前
 
 - 读取 [PRD](docs/PRD.md)、[所属任务待办](docs/Plan.md)和 `git status`。按任务读取 [详细工作约定](docs/WorkingAgreements.md) 的对应小节。
-- `Discover/` 负责本机后端与 Host，`Frontend/` 负责 Web 和 Electron，`Cloud/` 负责云端骨架。各模块维护所属 TODO 和独立锁文件。Web 与 Electron 共用页面通过 HTTP 访问 Host，跨端消费公开契约。涉及对方的文件时按[计划同步规则](docs/WorkingAgreements.md#前后端计划同步)交接。
+- `Frontend/` 负责 Web 和 Electron，页面通过 `Frontend/src/api/` 下的客户端调用 HTTP 接口。`Cloud/` 负责云端骨架。本机 Host 待用 Mastra 重建。各模块维护所属 TODO 和独立锁文件。涉及对方的文件时按[计划同步规则](docs/WorkingAgreements.md#前后端计划同步)交接。
 - 修改共享文档、跨端契约及执行推送、合并和完整验收时，指定唯一写入者并串行处理。提交前检查 `git diff --name-only`。共享范围见[所有权边界](docs/WorkingAgreements.md#所有权边界)。
 
 ## 按任务执行
@@ -36,3 +37,8 @@ Navo Discover 是本地优先的个性化内容发现与知识管理助手。首
 - 用户说「开始 / 进入某 Step」时，先说明范围、文件职责、从输入到输出的流程图和范围边界，在完整的最终回复中等待确认。用户直接要求「完成 / 实现某 Step」即授权该步。
 - Step、Bug 修复和独立文档任务从最新 `dev` 建任务分支，完成对应的本机验证后，走目标为 `dev` 的 PR，经当前 head 的必需 CI 与 squash 合并。Step 收口勾选 TODO 并链接交付简报，Bug 收口同步跟踪表与主题笔记。
 - 项目文档集中在 `docs/`，按主题命名。Plan 只维护 TODO，主题笔记和交付简报分别归入 `docs/Notes/` 与 `docs/Done/`。
+
+## HTTP API 路由
+
+- 在每条 API 的注册语句中用字符串字面量写出完整路径，包括前缀和路径参数。禁止通过变量、拼接或模板字符串间接定义路径。
+- 在每条 API 的注册语句正上方加一行简短注释，说明接口的功能。这一行属于代码组织约束中的注释例外。

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { AgentTurnV2Event } from "../../../../Discover/shared/http/content.js";
-import type { NodeReviewInput, NodeV1, ProjectDetailV1, ProjectTurnInput, ProjectTurnTarget } from "../../../../Discover/shared/http/project.js";
-import type { ProjectApi, ProjectEvent, ProjectResult } from "../../../shared/project.js";
+import type { AgentTurnV2Event } from "../../api/agent/events.js";
+import type { NodeReviewInput, NodeV1, ProjectDetailV1, ProjectTurnInput, ProjectTurnTarget } from "../../api/project/wire.js";
+import type { ProjectApi, ProjectEvent, ProjectResult } from "../../api/project/model.js";
 import { ProjectRuntime } from "./runtime.js";
 
 const detail: ProjectDetailV1 = {

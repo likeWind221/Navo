@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SessionApi } from "../../../shared/session.js";
-import type { ProjectApi } from "../../../shared/project.js";
+import type { SessionApi } from "../../api/session/model.js";
+import type { ProjectApi } from "../../api/project/model.js";
 import { ProjectRuntime } from "./runtime.js";
 
 describe("Main history", () => {

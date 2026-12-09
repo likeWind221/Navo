@@ -4,11 +4,11 @@
 
 ## 本次交付
 
-- 根命令 `pnpm dev`、`pnpm host` 和 `pnpm host:http` 启动 [Discover 进程](../../Discover/src/main.ts)。[Fastify 工厂](../../Discover/src/server.ts) 提供 `GET /health` 和原有 HTTP、SSE 路由。Web 与 Electron 通过原有本机入口接入同一 Fastify 工厂，沿用实例发现、同源校验及仅由拥有者关闭的契约。
-- [应用装配](../../Discover/src/app.ts) 创建领域服务，[生命周期管理](../../Discover/src/lifecycle.ts) 逆序释放运行、后台任务和数据库。浏览器断开会取消普通会话执行。项目运行的观察订阅与执行取消仍分别处理。正常关机时已开始的 Node 回合可以完成取消持久化并退回空闲状态。突然终止由 SQLite 恢复流程处理。
-- [Agent Runtime](../../Discover/src/Agent/index.ts) 保持会话队列、重试、上下文压缩和终态写入，通过 [Mastra](../../Discover/src/Agent/mastra.ts) 执行模型与工具往返。Mastra 工具按回合调用既有 [工具服务](../../Discover/src/tools/index.ts)，工具权限、参数校验和业务结果继续由该服务处理。模型原始事件由 [Agent 输出](../../Discover/src/Agent/output.ts) 投影成公开 SSE，推理、正文和工具进度各有自己的事件。运行路径及模块锁文件已移除 Cordis。
+- 根命令 `pnpm dev`、`pnpm host` 和 `pnpm host:http` 启动 [Discover 进程](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/main.ts)。[Fastify 工厂](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/server.ts) 提供 `GET /health` 和原有 HTTP、SSE 路由。Web 与 Electron 通过原有本机入口接入同一 Fastify 工厂，沿用实例发现、同源校验及仅由拥有者关闭的契约。
+- [应用装配](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/app.ts) 创建领域服务，[生命周期管理](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/lifecycle.ts) 逆序释放运行、后台任务和数据库。浏览器断开会取消普通会话执行。项目运行的观察订阅与执行取消仍分别处理。正常关机时已开始的 Node 回合可以完成取消持久化并退回空闲状态。突然终止由 SQLite 恢复流程处理。
+- [Agent Runtime](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/Agent/index.ts) 保持会话队列、重试、上下文压缩和终态写入，通过 [Mastra](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/Agent/mastra.ts) 执行模型与工具往返。Mastra 工具按回合调用既有 [工具服务](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/tools/index.ts)，工具权限、参数校验和业务结果继续由该服务处理。模型原始事件由 [Agent 输出](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/Agent/output.ts) 投影成公开 SSE，推理、正文和工具进度各有自己的事件。运行路径及模块锁文件已移除 Cordis。
 - Fastify 产品路由通过 SDK 调用 Mastra。Mastra 的可恢复流关闭，已持久化的会话和产品订阅继续由 Discover 管理。[Agent API](https://mastra.ai/docs/agents/overview) · [Fastify adapter](https://mastra.ai/reference/server/fastify-adapter)
-- [模型装配](../../Discover/src/Agent/providers.ts) 保留 DeepSeek、Qwen OpenAI-compatible 和已有 ChatGPT 订阅入口。默认 DeepSeek 缺少密钥时，健康检查、Feed 示例和无需模型的路由仍可用。使用模型的回合会在请求模型时报告不可用。[DeepSeek](https://mastra.ai/models/providers/deepseek) · [百炼中国区](https://mastra.ai/models/providers/alibaba-cn)
+- [模型装配](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/src/Agent/providers.ts) 保留 DeepSeek、Qwen OpenAI-compatible 和已有 ChatGPT 订阅入口。默认 DeepSeek 缺少密钥时，健康检查、Feed 示例和无需模型的路由仍可用。使用模型的回合会在请求模型时报告不可用。[DeepSeek](https://mastra.ai/models/providers/deepseek) · [百炼中国区](https://mastra.ai/models/providers/alibaba-cn)
 
 ## 本机验收
 

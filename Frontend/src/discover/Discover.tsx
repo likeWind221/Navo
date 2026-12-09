@@ -6,7 +6,7 @@ import { Button } from "@/ui/shadcn/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/ui/shadcn/empty";
 import { Input } from "@/ui/shadcn/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/shadcn/tabs";
-import { feedKeywordLimit } from "../../../Discover/shared/http/feed.js";
+import { feedKeywordLimit } from "../api/feed.js";
 import { EntryCard } from "./Entry";
 import { Sources } from "./Sources";
 import { useFeed } from "./feed";

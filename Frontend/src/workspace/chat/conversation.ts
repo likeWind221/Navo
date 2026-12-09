@@ -1,9 +1,9 @@
-import type { AgentTurnV2Event } from "../../../../Discover/shared/http/content.js";
-import type { CommandEvent } from "../../../../Discover/shared/content.js";
+import type { AgentTurnV2Event } from "../../api/agent/events.js";
+import type { CommandEvent } from "../../api/agent/events.js";
 import type {
   AgentEvent,
   AgentFailure,
-} from "../../../shared/agent.js";
+} from "../../api/agent/model.js";
 
 export type ConversationMessage = UserConversationMessage | AssistantConversationMessage;
 

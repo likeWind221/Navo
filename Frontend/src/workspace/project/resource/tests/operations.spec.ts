@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ResourceEvent } from "../../../../../shared/resource.js";
+import type { ResourceEvent } from "../../../../api/resource/model.js";
 import { applyResourceOperationEvent, type ResourceOperation } from "../operations.js";
 
 const base: ResourceOperation = {

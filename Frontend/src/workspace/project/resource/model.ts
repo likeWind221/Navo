@@ -1,5 +1,5 @@
-import type { ResourceLibraryItemV1, ResourceLibrarySnapshotV1 } from "../../../../../Discover/shared/http/resource.js";
-import type { ResourceFailure } from "../../../../shared/resource.js";
+import type { ResourceLibraryItemV1, ResourceLibrarySnapshotV1 } from "../../../api/resource/wire.js";
+import type { ResourceFailure } from "../../../api/resource/model.js";
 
 export type ResourceLibraryStatus = "loading" | "ready" | "failed";
 

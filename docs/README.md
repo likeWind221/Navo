@@ -12,7 +12,7 @@
 
 ## Research Workspace 与 Agent 框架历史
 
-以下资料记录 Discover 之前的长程 Agent 框架、Research Workspace 和 SkillWorld 的产品演进与研发过程。仍存在于仓库的历史代码及开发预览从 [代码地图](CodeMap.md) 查找。
+根目录的 [长程 Agent 设计归档](../ARCHIVE.md) 汇总旧架构与源码查阅方式。以下原始材料记录长程 Agent、Research Workspace 和 SkillWorld 的产品演进与研发过程。客户端开发预览见[代码地图](CodeMap.md)。
 
 - [原 Navo PRD](Notes/ResearchWorkspacePRD.md)
 - [前后端计划历史](Notes/PlanningHistory.md) · [Research Workspace 旧计划](Notes/PlanningHistory.md#research-workspace-plan-archive)

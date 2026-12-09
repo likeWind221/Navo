@@ -1,5 +1,5 @@
-import type { NodeReviewInput, NodeV1 } from "../../../../../Discover/shared/http/project.js";
-import type { ProjectApi, ProjectFailure, ProjectResult } from "../../../../shared/project.js";
+import type { NodeReviewInput, NodeV1 } from "../../../api/project/wire.js";
+import type { ProjectApi, ProjectFailure, ProjectResult } from "../../../api/project/model.js";
 
 export interface ProjectReviewSnapshot {
   readonly busy: boolean;

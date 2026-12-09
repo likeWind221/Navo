@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, SyntheticEvent } from "react";
 
-import type { ProjectCreateInput, ProjectSummaryV1 } from "../../../../Discover/shared/http/project.js";
-import { PROJECT_GOAL_MAX_CHARS, PROJECT_NAME_MAX_CHARS } from "../../../../Discover/shared/http/project.js";
-import type { ProjectApi, ProjectResult } from "../../../shared/project.js";
+import type { ProjectCreateInput, ProjectSummaryV1 } from "../../api/project/wire.js";
+import { PROJECT_GOAL_MAX_CHARS, PROJECT_NAME_MAX_CHARS } from "../../api/project/wire.js";
+import type { ProjectApi, ProjectResult } from "../../api/project/model.js";
 import { checkDraft, emptyDraft } from "./draft";
 import type { ProjectDraft } from "./draft";
 import { projectFailureMessage } from "./failure";

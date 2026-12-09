@@ -9,16 +9,6 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "build": "pnpm -C Discover build",
-    "typecheck": "pnpm -C Discover typecheck",
-    "test": "pnpm -C Discover test",
-    "dev": "node --import ./Discover/scripts/register.mjs Discover/src/main.ts",
-    "host": "node --import ./Discover/scripts/register.mjs Discover/src/main.ts",
-    "host:http": "node --import ./Discover/scripts/register.mjs Discover/src/main.ts",
-    "host:mock": "node --import ./Discover/scripts/register.mjs Discover/scripts/host/mock.ts",
-    "web": "node --import ./Discover/scripts/register.mjs Discover/scripts/web/main.ts",
-    "demo": "node --import ./Discover/scripts/register.mjs Discover/scripts/demo.ts",
-    "chatgpt": "node --import ./Discover/scripts/register.mjs Discover/scripts/chatgpt.ts",
-    "test:real": "node --import ./Discover/scripts/register.mjs Discover/scripts/real.ts"
+    "web": "pnpm -C Frontend dev:web"
   }
 }

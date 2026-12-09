@@ -16,9 +16,7 @@
     "types": ["node", "electron-vite/node"]
   },
   "include": [
-    "shared/**/*.ts",
     "electron/**/*.ts",
-    "scripts/web/**/*.ts",
     "scripts/qa/roadmap.ts",
     "electron.vite.config.ts",
     "vite.config.ts",

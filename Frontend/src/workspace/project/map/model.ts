@@ -1,4 +1,4 @@
-import type { NodeStatusV1 } from "../../../../../Discover/shared/http/project.js";
+import type { NodeStatusV1 } from "../../../api/project/wire.js";
 
 export interface MapGraph {
   readonly nodes: readonly MapNode[];

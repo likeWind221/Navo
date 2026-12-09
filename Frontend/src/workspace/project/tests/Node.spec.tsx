@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import type { NodeV1, RoadmapV1 } from "../../../../../Discover/shared/http/project.js";
+import type { NodeV1, RoadmapV1 } from "../../../api/project/wire.js";
 import { NodeDetails, nodeHasSubmission } from "../node/Details";
 import type { NodeReviewControls } from "../node/Review";
 

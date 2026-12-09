@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { ResourceLibraryItemV1, UserImportSourceV1 } from "../../../../../Discover/shared/http/resource.js";
-import type { ResourceApi, ResourceFailure } from "../../../../shared/resource.js";
+import type { ResourceLibraryItemV1, UserImportSourceV1 } from "../../../api/resource/wire.js";
+import type { ResourceApi, ResourceFailure } from "../../../api/resource/model.js";
 import { Icon } from "../../../ui/Icon.js";
 import { ownerLabel, resourceStatus } from "./model.js";
 import { useResourceLibrary } from "./hook.js";
@@ -284,7 +284,7 @@ function operationLabel(operation: ResourceOperation): string {
   return { starting: "准备中", running: "进行中", cancelling: "取消中", completed: "已完成", cancelled: "已取消", failed: "失败", partial: "部分完成", "confirmation-required": "等待确认" }[operation.status];
 }
 
-function importItemLabel(item: import("../../../../../Discover/shared/http/resource.js").UserImportItemV1): string {
+function importItemLabel(item: import("../../../api/resource/wire.js").UserImportItemV1): string {
   if (item.status === "saved") {
     const contentLabel = item.contentStatus === null ? "状态待更新" : {
       pending: "等待处理", processing: "处理中", ready: "正文就绪", metadata_only: "仅元数据", failed: "处理失败",

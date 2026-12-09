@@ -5,7 +5,7 @@ import { ProjectCreate } from "../Create.js";
 import { ProjectDetailView } from "../Detail.js";
 import { ProjectNotice } from "../Notice.js";
 import { ProjectWorkspace } from "../Workspace.js";
-import type { ProjectDetailV1 } from "../../../../../Discover/shared/http/project.js";
+import type { ProjectDetailV1 } from "../../../api/project/wire.js";
 
 const project = {
   projectId: "project-1",

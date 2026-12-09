@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-import type { ProjectCreateInput, ProjectSummaryV1 } from "../../../../Discover/shared/http/project.js";
-import type { ProjectApi, ProjectFailure, ProjectResult } from "../../../shared/project.js";
+import type { ProjectCreateInput, ProjectSummaryV1 } from "../../api/project/wire.js";
+import type { ProjectApi, ProjectFailure, ProjectResult } from "../../api/project/model.js";
 
 export interface ProjectsModel {
   readonly state: ProjectListState;

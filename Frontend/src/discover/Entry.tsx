@@ -1,11 +1,11 @@
 import { ArrowUpRight, X } from "lucide-react";
-import { externalHref } from "../../shared/link";
+import { externalHref } from "../link";
 import { Avatar, AvatarFallback } from "@/ui/shadcn/avatar";
 import { Badge } from "@/ui/shadcn/badge";
 import { Button } from "@/ui/shadcn/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/ui/shadcn/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/ui/shadcn/dialog";
-import type { FeedEntryV1, FeedSourceV1 } from "../../../Discover/shared/http/feed.js";
+import type { FeedEntryV1, FeedSourceV1 } from "../api/feed.js";
 import styles from "./style.module.css";
 
 function Cover({ entry }: { entry: FeedEntryV1 }): React.JSX.Element | null {

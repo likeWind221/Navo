@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { NodeV1 } from "../../../../../Discover/shared/http/project.js";
-import { PROJECT_REVIEW_REASON_MAX_CHARS } from "../../../../../Discover/shared/http/project.js";
-import type { ProjectFailure } from "../../../../shared/project.js";
+import type { NodeV1 } from "../../../api/project/wire.js";
+import { PROJECT_REVIEW_REASON_MAX_CHARS } from "../../../api/project/wire.js";
+import type { ProjectFailure } from "../../../api/project/model.js";
 import { projectFailureMessage } from "../failure";
 import styles from "./style.module.css";
 

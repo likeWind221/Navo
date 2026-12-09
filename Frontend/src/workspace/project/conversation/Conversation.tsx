@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { ProjectDetailV1 } from "../../../../../Discover/shared/http/project.js";
+import type { ProjectDetailV1 } from "../../../api/project/wire.js";
 import { Composer } from "../../chat/Composer";
 import { MessageList } from "../../chat/List";
 import { ProjectRuntime } from "../runtime.js";

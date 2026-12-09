@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ProjectDetailV1 } from "../../../../Discover/shared/http/project.js";
-import type { ProjectApi, ProjectFailure } from "../../../shared/project.js";
-import type { ResourceApi } from "../../../shared/resource.js";
+import type { ProjectDetailV1 } from "../../api/project/wire.js";
+import type { ProjectApi, ProjectFailure } from "../../api/project/model.js";
+import type { ResourceApi } from "../../api/resource/model.js";
 import { projectFailureMessage } from "./failure";
 import { missingBridge } from "./hook";
 import { ProjectWorkspace } from "./Workspace";

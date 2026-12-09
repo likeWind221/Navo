@@ -1,9 +1,9 @@
-import type { ProjectCreateInput } from "../../../../Discover/shared/http/project.js";
+import type { ProjectCreateInput } from "../../api/project/wire.js";
 import {
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_NAME_MAX_CHARS,
   PROJECT_WORKSPACE_ROOT_MAX_CHARS,
-} from "../../../../Discover/shared/http/project.js";
+} from "../../api/project/wire.js";
 
 export interface ProjectDraft {
   readonly name: string;

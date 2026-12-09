@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
-import type { ResourceLibraryInputV1, ResourceLibraryItemV1, ResourceLibrarySnapshotV1, UserImportItemV1 } from "../../../Discover/shared/http/resource.js";
-import type { ProjectDetailV1 } from "../../../Discover/shared/http/project.js";
-import type { ResourceApi, ResourceEvent, ResourceResult } from "../../shared/resource.js";
+import type { ResourceLibraryInputV1, ResourceLibraryItemV1, ResourceLibrarySnapshotV1, UserImportItemV1 } from "../api/resource/wire.js";
+import type { ProjectDetailV1 } from "../api/project/wire.js";
+import type { ResourceApi, ResourceEvent, ResourceResult } from "../api/resource/model.js";
 import { WorkspaceShell } from "../workspace/Shell";
 import { ProjectWorkspace } from "../workspace/project/Workspace";
 

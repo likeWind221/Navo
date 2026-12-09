@@ -17,5 +17,5 @@
     "types": ["vite/client"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["shared/**/*.ts", "src/**/*.ts", "src/**/*.tsx", "scripts/qa/roadmap/**/*.tsx"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/qa/roadmap/**/*.tsx"]
 }

@@ -1,7 +1,7 @@
 import { Fragment, createElement, type ReactNode } from "react";
 import type { Definition, FootnoteDefinition, Nodes, Root } from "mdast";
 
-import { externalHref } from "../../../../shared/link.js";
+import { externalHref } from "../../../link.js";
 import styles from "./style.module.css";
 import { Math } from "./Math.js";
 

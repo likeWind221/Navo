@@ -1,4 +1,4 @@
-import type { ProjectFailure } from "../../../shared/project.js";
+import type { ProjectFailure } from "../../api/project/model.js";
 
 export function projectFailureMessage(failure: ProjectFailure): string {
   switch (failure.code) {

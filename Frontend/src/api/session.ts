@@ -1,8 +1,8 @@
-import type { SessionContextFollowEventV1, SessionContextFollowInputV1, SessionContextSnapshotV1, SessionHistoryV1 } from "../../../Discover/shared/http/session.js";
-import type { JsonValue } from "../../../Discover/shared/http/shape.js";
-import type { SessionApi, SessionEvent, SessionFailure } from "../../shared/session.js";
-import { isSessionFailureCode } from "../../shared/session.js";
-import { HttpClient, jsonBody, requestFailure, result } from "../../../Discover/shared/http/client.js";
+import type { SessionContextFollowEventV1, SessionContextFollowInputV1, SessionContextSnapshotV1, SessionHistoryV1 } from "./session/wire.js";
+import type { JsonValue } from "./json.js";
+import type { SessionApi, SessionEvent, SessionFailure } from "./session/model.js";
+import { isSessionFailureCode } from "./session/model.js";
+import { HttpClient, jsonBody, requestFailure, result } from "./client.js";
 import { Operations, Updates } from "./operations.js";
 import { sessionPath } from "./agent.js";
 

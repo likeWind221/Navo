@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ProjectSummaryV1 } from "../../../../../Discover/shared/http/project.js";
-import type { ProjectClientFailureCode } from "../../../../shared/project.js";
+import type { ProjectSummaryV1 } from "../../../api/project/wire.js";
+import type { ProjectClientFailureCode } from "../../../api/project/model.js";
 import { checkDraft } from "../draft.js";
 import { projectFailureMessage } from "../failure.js";
 import { initialProjectListState, projectListReducer } from "../hook.js";

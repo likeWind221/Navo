@@ -1,12 +1,12 @@
-import type { AgentTurnV2Event } from "../../../Discover/shared/http/content.js";
-import type { HttpNode, NodeRunSnapshot, RunEvent } from "../../../Discover/shared/http/run.js";
-import type { AutoRunSnapshotV1, NodeV1, ProjectDetailV1, ProjectFollowV1, ProjectListV1, ProjectSummaryV1, ProjectTurnInput } from "../../../Discover/shared/http/project.js";
-import type { ProjectSessionRecoveryV1 } from "../../../Discover/shared/http/project/session.js";
-import type { ActiveNodeRun, ProjectApi, ProjectEvent, ProjectFailure } from "../../shared/project.js";
-import { isProjectFailureCode } from "../../shared/project.js";
+import type { AgentTurnV2Event } from "./agent/events.js";
+import type { HttpNode, NodeRunSnapshot, RunEvent } from "./project/run.js";
+import type { AutoRunSnapshotV1, NodeV1, ProjectDetailV1, ProjectFollowV1, ProjectListV1, ProjectSummaryV1, ProjectTurnInput } from "./project/wire.js";
+import type { ProjectSessionRecoveryV1 } from "./project/session.js";
+import type { ActiveNodeRun, ProjectApi, ProjectEvent, ProjectFailure } from "./project/model.js";
+import { isProjectFailureCode } from "./project/model.js";
 import type { LocalPathPicker } from "../workspace/Paths.js";
 import { terminalTurn } from "./agent.js";
-import { HttpClient, HttpError, jsonBody, projectPath, requestFailure, result } from "../../../Discover/shared/http/client.js";
+import { HttpClient, HttpError, jsonBody, requestFailure, result } from "./client.js";
 import { Operations, Updates } from "./operations.js";
 
 type NodeTurnEvent = { readonly type: "turn"; readonly sequence: number; readonly event: AgentTurnV2Event };
@@ -176,4 +176,8 @@ function nodePath(projectId: string, nodeId: string): string {
 
 function runPath(runId: string): string {
   return "/runs/" + encodeURIComponent(runId);
+}
+
+export function projectPath(projectId: string): string {
+  return `/projects/${encodeURIComponent(projectId)}`;
 }

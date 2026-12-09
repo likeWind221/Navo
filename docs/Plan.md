@@ -2,7 +2,9 @@
 
 [Navo Discover PRD（Obsidian）](obsidian://open?vault=%E7%9F%A5%E8%AF%86%E5%BA%93&file=%E9%A1%B9%E7%9B%AE%E5%BC%80%E5%8F%91%2FNavo%20Discover%20%E4%BA%A7%E5%93%81%E9%9C%80%E6%B1%82%E6%96%87%E6%A1%A3%EF%BC%88PRD%EF%BC%89) · [Research Workspace 旧计划](https://github.com/likeWind221/Navo/blob/fe963f423590236d86b3dafe2d579691b3aed73b/docs/Plan.md)
 
-R6 本机验收后进入 PR 与 CI。合入 `dev` 后从 F1.1 的小红书授权与关键词查询验证开始。
+- [ ] 重建本机 Mastra 后端，使客户端能连接本地服务并验证首个业务入口。F1.1 的本机联调依赖新 Host。旧 R1–R6 条目保留当时的交付记录，旧长程 Agent 设计见[归档](../ARCHIVE.md)。
+  - [x] Mastra Agent 骨架：本机可启动调试服务，离线验证单轮工具调用、流式输出、失败与取消。（本机验收完成于 2026-12-09 15:34）[交付简报](<Done/007-Mastra Agent 骨架.md>)
+  - [x] 本机多轮对话：通过后端接口创建和读取会话、流式追问、取消与重试，重启后可读取历史并继续对话。（本机验收完成于 2026-12-09 16:04）[交付简报](<Done/008-本机多轮对话.md>)
 
 ## Navo Discover 重构
 

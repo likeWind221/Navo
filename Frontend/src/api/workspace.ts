@@ -1,13 +1,13 @@
 import type { LocalPathPicker } from "../workspace/Paths.js";
 import { createAgentApi } from "./agent.js";
-import { HttpClient } from "../../../Discover/shared/http/client.js";
+import { httpClient } from "./client.js";
 import { createProjectApi } from "./project.js";
 import { createResourceApi } from "./resource.js";
 import { createSessionApi } from "./session.js";
 
 export type WorkspaceApi = ReturnType<typeof createWorkspaceApi>;
 
-export function createWorkspaceApi(pick: LocalPathPicker, http = new HttpClient()) {
+export function createWorkspaceApi(pick: LocalPathPicker, http = httpClient) {
   return {
     agent: createAgentApi(http),
     project: createProjectApi(http, pick),

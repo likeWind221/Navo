@@ -1,10 +1,7 @@
-import type { AgentTurnInput } from "../../../Discover/shared/http/agent.js";
-import type { AgentTurnV2Event } from "../../../Discover/shared/http/content.js";
-import type { SessionCommandInput } from "../../../Discover/shared/http/command.js";
-import type { CommandEvent } from "../../../Discover/shared/content.js";
-import type { AgentApi, AgentEvent } from "../../shared/agent.js";
-import { AgentCommandError } from "../../shared/agent/errors.js";
-import { HttpClient, jsonBody, requestFailure } from "../../../Discover/shared/http/client.js";
+import type { AgentTurnV2Event, CommandEvent } from "./agent/events.js";
+import type { AgentApi, AgentEvent, AgentTurnInput, SessionCommandInput } from "./agent/model.js";
+import { AgentCommandError } from "./agent/errors.js";
+import { HttpClient, jsonBody, requestFailure } from "./client.js";
 import { Operations, Updates } from "./operations.js";
 
 export function createAgentApi(http: HttpClient): AgentApi {

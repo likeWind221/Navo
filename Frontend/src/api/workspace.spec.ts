@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
-import { HttpClient } from "../../../Discover/shared/http/client.js";
-import type { AgentEvent } from "../../shared/agent.js";
-import type { ProjectEvent } from "../../shared/project.js";
+import { HttpClient } from "./client.js";
+import type { AgentEvent } from "./agent/model.js";
+import type { ProjectEvent } from "./project/model.js";
 import { createWorkspaceApi } from "./workspace.js";
 
 const input = { sessionId: "local-session", requestId: "request-1", text: "你好" };

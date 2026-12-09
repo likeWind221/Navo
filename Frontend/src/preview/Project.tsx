@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { WorkspaceShell } from "../workspace/Shell";
 import { ProjectWorkspace } from "../workspace/project/Workspace";
 import type { MapGraph } from "../workspace/project/map/model";
-import type { ProjectDetailV1 } from "../../../Discover/shared/http/project.js";
+import type { ProjectDetailV1 } from "../api/project/wire.js";
 
 const initial: MapGraph = {
   nodes: [

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { NodeV1, ProjectDetailV1 } from "../../../../Discover/shared/http/project.js";
-import type { ProjectApi } from "../../../shared/project.js";
-import type { ResourceApi } from "../../../shared/resource.js";
+import type { NodeV1, ProjectDetailV1 } from "../../api/project/wire.js";
+import type { ProjectApi } from "../../api/project/model.js";
+import type { ResourceApi } from "../../api/resource/model.js";
 import { Icon } from "../../ui/Icon";
 import { RoadmapMap } from "./Map";
 import { statusLabels } from "./map/model";

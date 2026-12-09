@@ -1,4 +1,4 @@
-import type { NodeV1, RoadmapV1 } from "../../../../../Discover/shared/http/project.js";
+import type { NodeV1, RoadmapV1 } from "../../../api/project/wire.js";
 import { Icon } from "../../../ui/Icon";
 import { stateSymbols, statusLabels as labels } from "../map/model";
 import { NodeReview } from "./Review";

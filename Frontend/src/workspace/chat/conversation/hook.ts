@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-import { AgentCommandError } from "../../../../shared/agent/errors.js";
-import type { AgentApi, AgentEvent, AgentFailure } from "../../../../shared/agent.js";
+import { AgentCommandError } from "../../../api/agent/errors.js";
+import type { AgentApi, AgentEvent, AgentFailure } from "../../../api/agent/model.js";
 import {
   conversationReducer,
   initialConversationState,
