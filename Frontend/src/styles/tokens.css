@@ -1,31 +1,205 @@
+/* 设计 token —— 全站唯一的取值来源。
+   方向：晨雾纸感（Paper Daylight）。暖象牙纸底 + 湿润的墨色文字，
+   层级靠“极细描边 + 多层柔和落影 + 内高光”叠出来，不靠大色块；
+   品牌色只用陶土红做点缀（状态点、当前项、链接、焦点）。
+   命名约定：
+   - 原始色板 --paper-* / --ink-* / --clay-* / --jade-* / --brick-*：只在这里出现。
+   - 语义色 --bg-* / --fg-* / --line-* / --accent-*：页面和组件只用这一层。
+   - 尺寸/字号/动效/层级：页面只引用，不写字面量。 */
+
 :root {
   color-scheme: light;
-  --canvas: #f6f7f3;
-  --surface: #ffffff;
-  --surface-muted: #edf2ee;
-  --surface-hover: #e6ede7;
-  --text: #233c39;
-  --text-secondary: #687b76;
-  --text-tertiary: #87958f;
-  --accent: #76a598;
-  --accent-strong: #3f7569;
-  --accent-hover: #315e54;
-  --coral: #dc846e;
-  --border: #dfe6df;
-  --control-border: #9bb6aa;
-  --danger: #ae5148;
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
-  --font-heading: var(--font-ui);
-  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+
+  /* 原始色板：纸 */
+  --paper-50: #fdfcf9;
+  --paper-100: #faf7f1;
+  --paper-200: #f3efe8;
+  --paper-300: #eae4da;
+  --paper-400: #ded6c9;
+  --paper-500: #cfc5b5;
+
+  /* 原始色板：墨 */
+  --ink-900: #1c1a17;
+  --ink-800: #2a2724;
+  --ink-600: #55514a;
+  --ink-500: #635e57;
+  --ink-400: #6e6961;
+
+  /* 原始色板：点缀与状态 */
+  --clay-700: #7f3518;
+  --clay-600: #9a4520;
+  --clay-500: #b4532a;
+  --jade-600: #2f6f5e;
+  --ochre-600: #7d5a1c;
+  --ochre-200: #f2e6cd;
+  --brick-600: #a5372c;
+  --brick-200: #f3deda;
+
+  /* 语义：背景 —— 逐层提亮，最多三层 */
+  --bg-canvas: var(--paper-200);
+  --bg-main: var(--paper-100);
+  --bg-surface: var(--paper-50);
+  --bg-raised: #fffefb;
+  --bg-inset: var(--paper-300);
+  --bg-muted: rgb(28 26 23 / 4%);
+  --bg-hover: rgb(28 26 23 / 7%);
+  --bg-glass: rgb(253 252 249 / 82%);
+  --bg-scrim: rgb(35 31 26 / 44%);
+
+  /* 主操作按钮用墨色，品牌色只做点缀 */
+  --bg-solid: var(--ink-900);
+  --bg-solid-top: #34302b;
+  --bg-solid-hover: var(--ink-800);
+  --bg-field: linear-gradient(180deg, var(--bg-raised), var(--paper-100));
+
+  /* 语义：文字 */
+  --fg: var(--ink-900);
+  --fg-muted: var(--ink-600);
+  --fg-subtle: var(--ink-500);
+  --fg-faint: var(--ink-400);
+  --fg-on-solid: var(--paper-50);
+
+  /* 语义：半透明层（明亮界面上的“压暗”只有这几种强度） */
+  --line-soft: rgb(28 26 23 / 4%);
+  --line-faint: rgb(28 26 23 / 7%);
+  --sheen: rgb(255 255 255 / 70%);
+  --sheen-strong: rgb(255 255 255 / 90%);
+  --scrim-veil: rgb(35 31 26 / 34%);
+  --scrim-edge: rgb(35 31 26 / 10%);
+  --accent-wash: rgb(180 83 42 / 5%);
+  --accent-wash-strong: rgb(180 83 42 / 9%);
+  --accent-glow: rgb(180 83 42 / 14%);
+  --accent-glow-strong: rgb(180 83 42 / 22%);
+  --jade-wash: rgb(47 111 94 / 4%);
+  --success-line: rgb(47 111 94 / 26%);
+  --danger-line: rgb(165 55 44 / 24%);
+  --skeleton-sheen: rgb(255 255 255 / 72%);
+
+  /* 语义：线与焦点 */
+  --line: rgb(28 26 23 / 9%);
+  --line-strong: rgb(28 26 23 / 16%);
+  --line-accent: rgb(154 69 32 / 38%);
+  --focus-ring: var(--clay-600);
+
+  /* 语义：强调色（陶土红，只做点缀） */
+  --accent: var(--clay-600);
+  --accent-strong: var(--clay-700);
+  --accent-soft: rgb(180 83 42 / 10%);
+  --accent-fill: var(--clay-500);
+  --fg-on-accent: var(--paper-50);
+
+  /* 语义：状态 */
+  --success: var(--jade-600);
+  --success-soft: rgb(47 111 94 / 9%);
+  --warning: var(--ochre-600);
+  --warning-soft: var(--ochre-200);
+  --danger: var(--brick-600);
+  --danger-soft: var(--brick-200);
+  --danger-soft-strong: rgb(165 55 44 / 14%);
+
+  /* 封面图上方的磨砂标签 */
+  --chip-bg: rgb(253 252 249 / 88%);
+  --chip-border: rgb(28 26 23 / 6%);
+  --chip-fg: var(--ink-800);
+
+  /* 滚动条与工具提示的线条 */
+  --scrollbar-thumb: var(--paper-400);
+  --scrollbar-thumb-hover: var(--paper-500);
+  --tooltip-line: rgb(253 252 249 / 14%);
+
+  /* 工具提示：反过来用深色，保持“浮起来”的感觉 */
+  --tooltip-bg: rgb(28 26 23 / 94%);
+  --tooltip-fg: var(--paper-100);
+
+  /* 排版：OPPO Sans 自托管，回退到系统中文字体，加载失败也不会掉排版 */
+  --font-sans: "OPPO Sans", "OPPO Sans 3.0", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Noto Sans SC", sans-serif;
+  --font-mono: "Cascadia Code", "SF Mono", ui-monospace, Consolas, "Liberation Mono", monospace;
+
+  --text-3xs: 10px;
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+  --text-3xl: clamp(30px, 3.4vw, 44px);
+  --text-4xl: clamp(36px, 4.6vw, 60px);
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.6;
+  --leading-relaxed: 1.8;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 700;
+
+  /* 中文标题不加负字距，只有拉丁字形才收紧 */
+  --tracking-caps: 0.14em;
+
+  /* 间距：4px 基准，只保留会被用到的档位 */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
-  --space-8: 32px;
-  --radius-control: 9px;
-  --radius-card: 18px;
-  --shadow-panel: 0 8px 32px #24483d0a, 0 1px 3px #24483d06;
-  --duration: 160ms;
-  --ease: cubic-bezier(.22, 1, .36, 1);
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+  --space-12: 96px;
+
+  /* 尺寸 */
+  --control-sm: 32px;
+  --control-md: 38px;
+  --control-lg: 48px;
+  --control-xl: 56px;
+  --rail-width: 76px;
+  --panel-width: 244px;
+  --content-max: 1240px;
+  --measure: 66ch;
+
+  /* 圆角 */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 999px;
+
+  /* 层级：只允许用这些值，避免页面里出现 9999 */
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-rail: 200;
+  --z-overlay: 300;
+  --z-dialog: 400;
+  --z-tooltip: 500;
+  --z-toast: 600;
+
+  /* 阴影：一层紧贴的落影定位置，一层大范围柔光定体积，再加 1px 内高光提亮边缘 */
+  --shadow-1: 0 1px 1px rgb(35 31 26 / 4%), 0 1px 2px rgb(35 31 26 / 6%);
+  --shadow-2:
+    0 1px 2px rgb(35 31 26 / 5%),
+    0 8px 20px -12px rgb(35 31 26 / 16%),
+    inset 0 1px 0 var(--sheen-strong);
+  --shadow-3:
+    0 2px 6px rgb(35 31 26 / 6%),
+    0 32px 64px -28px rgb(35 31 26 / 30%),
+    inset 0 1px 0 var(--sheen-strong);
+
+  /* 动效：时长与曲线成对使用 */
+  --dur-1: 110ms;
+  --dur-2: 180ms;
+  --dur-3: 280ms;
+  --dur-4: 440ms;
+  --dur-5: 640ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.5, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
+  --motion-rise: 10px;
+  --motion-scale: 0.985;
+  --motion-stagger: 45ms;
 }

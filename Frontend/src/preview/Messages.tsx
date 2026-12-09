@@ -31,7 +31,7 @@ function Demo(): React.JSX.Element {
   };
 
   return (
-    <div className={styles.demo}>
+    <div className={`legacy-theme ${styles.demo}`}>
       <header className={styles.topbar}>
         <div className={styles.brand}>NAVO<span>.</span></div>
         <span className={styles.badge}>消息体验 · MOCK</span>

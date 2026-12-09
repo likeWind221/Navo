@@ -1,0 +1,54 @@
+.input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+  color: var(--fg);
+  font-family: inherit;
+  font-weight: var(--weight-regular);
+  appearance: none;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.input::placeholder {
+  color: var(--fg-faint);
+}
+
+.input:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.input:focus {
+  outline: none;
+}
+
+.input:focus-visible {
+  outline: none;
+  border-color: var(--line-accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.input[data-size="sm"] { height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--text-sm); }
+.input[data-size="md"] { height: var(--control-md); padding-inline: var(--space-3); font-size: var(--text-md); }
+.input[data-size="lg"] { height: var(--control-lg); padding-inline: var(--space-4); font-size: var(--text-lg); }
+
+/* 内嵌在搜索条里时，边框和背景交给外层容器 */
+.input[data-variant="bare"] {
+  height: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.input[data-variant="bare"]:focus-visible {
+  box-shadow: none;
+}

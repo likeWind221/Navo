@@ -1,0 +1,47 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bubble {
+  position: absolute;
+  z-index: var(--z-tooltip);
+  left: 50%;
+  padding: 5px 9px;
+  border: 1px solid var(--tooltip-line);
+  border-radius: var(--radius-xs);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  opacity: 0;
+  translate: -50% 3px;
+  transition:
+    opacity var(--dur-2) var(--ease-out) var(--dur-1),
+    translate var(--dur-2) var(--ease-out) var(--dur-1);
+}
+
+.wrap[data-side="top"] .bubble {
+  bottom: calc(100% + 8px);
+}
+
+.wrap[data-side="bottom"] .bubble {
+  top: calc(100% + 8px);
+  translate: -50% -3px;
+}
+
+.wrap:hover .bubble,
+.wrap:focus-within .bubble {
+  opacity: 1;
+  translate: -50% 0;
+  transition-delay: 0ms;
+}
+
+.wrap:has(> :disabled) .bubble {
+  display: none;
+}

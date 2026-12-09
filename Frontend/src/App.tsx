@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { ToastProvider } from "./ui";
 import { Discover } from "./discover/Discover";
 
 const DesignSample = import.meta.env.DEV
@@ -9,22 +10,29 @@ const WorkspacePreview = import.meta.env.DEV ? lazy(() => import("./preview/Work
 const ProjectPreview = import.meta.env.DEV ? lazy(() => import("./preview/Project")) : null;
 const ResourcePreview = import.meta.env.DEV ? lazy(() => import("./preview/Resource")) : null;
 
+const preview = new URLSearchParams(window.location.search).get("preview");
+
+function Pending({ label }: { readonly label: string }): React.JSX.Element {
+  return <p role="status" style={{ padding: 32, color: "var(--fg-muted)" }}>{label}</p>;
+}
+
+function previewPage(): React.JSX.Element | null {
+  if (ProjectPreview !== null && preview === "project") {
+    return <Suspense fallback={<Pending label="正在加载项目原型……" />}><ProjectPreview /></Suspense>;
+  }
+  if (ResourcePreview !== null && preview === "resource") {
+    return <Suspense fallback={<Pending label="正在加载资料库验收页……" />}><ResourcePreview /></Suspense>;
+  }
+  if (WorkspacePreview !== null && preview === "workspace") {
+    return <Suspense fallback={<Pending label="正在加载工作区……" />}><WorkspacePreview /></Suspense>;
+  }
+  if (DesignSample !== null && preview === "design") {
+    return <Suspense fallback={<Pending label="正在加载视觉样板……" />}><DesignSample /></Suspense>;
+  }
+  return null;
+}
+
 export function App(): React.JSX.Element {
-  if (ProjectPreview !== null && new URLSearchParams(window.location.search).get("preview") === "project") {
-    return <Suspense fallback={<p>正在加载项目原型……</p>}><ProjectPreview /></Suspense>;
-  }
-  if (ResourcePreview !== null && new URLSearchParams(window.location.search).get("preview") === "resource") {
-    return <Suspense fallback={<p>正在加载资料库验收页……</p>}><ResourcePreview /></Suspense>;
-  }
-  if (WorkspacePreview !== null && new URLSearchParams(window.location.search).get("preview") === "workspace") {
-    return <Suspense fallback={<p>正在加载工作区……</p>}><WorkspacePreview /></Suspense>;
-  }
-  if (DesignSample !== null && new URLSearchParams(window.location.search).get("preview") === "design") {
-    return (
-      <Suspense fallback={<p className="placeholder" role="status">正在加载视觉样板……</p>}>
-        <DesignSample />
-      </Suspense>
-    );
-  }
-  return <Discover />;
+  const page = previewPage();
+  return <ToastProvider>{page ?? <Discover />}</ToastProvider>;
 }

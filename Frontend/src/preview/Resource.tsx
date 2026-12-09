@@ -87,7 +87,7 @@ function createFixture(project: ProjectDetailV1): { api: ResourceApi; controls: 
 export default function ResourcePreview(): React.JSX.Element {
   const fixtures = useMemo(() => ({ a: createFixture(projectA), b: createFixture(projectB) }), []);
   useEffect(() => { const target = window as FixtureWindow; const controls = { project: (id: string) => fixtures[id as "a" | "b"].controls }; target.__f71 = controls; target.__f72 = controls; return () => { delete target.__f71; delete target.__f72; }; }, [fixtures]);
-  return <div data-ready="true"><WorkspaceShell initialSection="project" openRequest={{ id: projectA.project.projectId }} entries={[
+  return <div data-ready="true" className="legacy-theme"><WorkspaceShell initialSection="project" openRequest={{ id: projectA.project.projectId }} entries={[
     { id: projectA.project.projectId, kind: "project", title: projectA.project.name, content: <ProjectWorkspace detail={projectA} resource={fixtures.a.api} /> },
     { id: projectB.project.projectId, kind: "project", title: projectB.project.name, content: <ProjectWorkspace detail={projectB} resource={fixtures.b.api} /> },
   ]} /></div>;

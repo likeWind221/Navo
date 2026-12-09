@@ -1,0 +1,27 @@
+/* 动效约定 —— 时长/缓动/位移/错峰全部来自 tokens.css，这里只负责“系统偏好”这一层。
+   keyframes 定义在使用它的 CSS Module 里：CSS Modules 会把动画名按模块作用域改写，
+   全局 @keyframes 与模块里的引用对不上，所以不做全局动画名共享。
+   统一词汇：fade-in / rise-in / pop-in / pop-out / overlay-in / slide-in-left / shimmer / spin / pulse-dot。 */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-rise: 0px;
+    --motion-scale: 1;
+    --motion-stagger: 0ms;
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+    --dur-4: 0ms;
+    --dur-5: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

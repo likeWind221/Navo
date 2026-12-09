@@ -1,0 +1,34 @@
+/* 归档原型的兼容主题 —— 只服务 src/workspace 与 src/preview 这两处开发预览页。
+   这些页面是 F1 之前的旧工作区原型，视觉已被冻结，用 .legacy-theme 作用域保留原来的浅色外观。
+   新代码禁止使用这里的任何变量；旧原型随 F1 收口删除时，本文件一起删除。 */
+
+.legacy-theme {
+  color-scheme: light;
+  min-height: 100%;
+  background: #f6f7f3;
+  color: #233c39;
+  font-family: var(--font-sans);
+
+  --canvas: #f6f7f3;
+  --surface: #ffffff;
+  --surface-muted: #edf2ee;
+  --surface-hover: #e6ede7;
+  --text: #233c39;
+  --text-secondary: #687b76;
+  --text-tertiary: #87958f;
+  --accent: #76a598;
+  --accent-strong: #3f7569;
+  --accent-hover: #315e54;
+  --coral: #dc846e;
+  --danger: #ae5148;
+  --border: #dfe6df;
+  --control-border: #9bb6aa;
+  --radius-control: 9px;
+  --radius-card: 18px;
+  --shadow-panel: 0 8px 32px #24483d0a, 0 1px 3px #24483d06;
+  --duration: 160ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-ui: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --font-body: var(--font-sans);
+}

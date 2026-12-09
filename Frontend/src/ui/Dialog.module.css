@@ -1,0 +1,49 @@
+.dialog {
+  width: 100%;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--bg-raised);
+  color: var(--fg);
+  box-shadow: var(--shadow-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog[data-size="sm"] { max-width: calc(100vw - var(--space-7)); width: 24rem; }
+.dialog[data-size="md"] { max-width: min(36rem, calc(100vw - var(--space-7))); }
+.dialog[data-size="lg"] { max-width: min(56rem, calc(100vw - var(--space-7))); }
+.dialog { max-height: calc(100dvh - var(--space-7)); }
+
+.dialog::backdrop {
+  background: var(--bg-scrim);
+  backdrop-filter: blur(5px) saturate(115%);
+}
+
+.dialog[data-phase="open"] {
+  animation: pop-in var(--dur-3) var(--ease-spring);
+}
+
+.dialog[data-phase="open"]::backdrop {
+  animation: overlay-in var(--dur-3) var(--ease-out);
+}
+
+.dialog[data-phase="closing"] {
+  animation: pop-out var(--dur-2) var(--ease-in-out) forwards;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(calc(var(--motion-rise) * 0.6)) scale(var(--motion-scale)); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(calc(var(--motion-rise) * 0.6)) scale(var(--motion-scale)); }
+}
+
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

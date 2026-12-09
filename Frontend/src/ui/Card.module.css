@@ -1,0 +1,45 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  color: var(--fg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.card[data-variant="glass"] {
+  border-color: var(--line);
+  background: var(--bg-glass);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+
+.card[data-variant="outline"] {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+.card[data-interactive] {
+  transition:
+    transform var(--dur-3) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out);
+}
+
+.card[data-interactive]:hover {
+  transform: translateY(-3px);
+  border-color: var(--line-accent);
+  box-shadow: var(--shadow-2);
+}
+
+.card[data-interactive]:focus-within {
+  border-color: var(--line-accent);
+  box-shadow: 0 0 0 1px var(--line-accent), 0 18px 40px -20px var(--accent-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-interactive]:hover { transform: none; }
+}

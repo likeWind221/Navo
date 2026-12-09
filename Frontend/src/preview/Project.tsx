@@ -47,8 +47,8 @@ export default function ProjectPreview(): React.JSX.Element {
     });
   }
 
-  return <WorkspaceShell initialSection="project" openRequest={{ id: "research" }} entries={[
+  return <div className="legacy-theme"><WorkspaceShell initialSection="project" openRequest={{ id: "research" }} entries={[
     { id: "research", kind: "project", title: detail.project.name, content: <ProjectWorkspace detail={detail} demo={graph}
       previewControls={<><span>生成预览</span><button onClick={add}>新增岛屿</button><button disabled={graph.nodes.length === 0} onClick={remove}>移除末岛</button></>} /> },
-  ]} />;
+  ]} /></div>;
 }
