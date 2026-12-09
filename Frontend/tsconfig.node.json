@@ -17,7 +17,7 @@
   },
   "include": [
     "electron/**/*.ts",
-    "scripts/qa/roadmap.ts",
+    "scripts/dev/*.ts",
     "electron.vite.config.ts",
     "vite.config.ts",
     "vitest.config.ts"

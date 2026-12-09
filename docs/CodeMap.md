@@ -5,9 +5,11 @@
 | 想找什么 | 从这里读 |
 | --- | --- |
 | 独立 Web 前端 | [Vite 配置](../Frontend/vite.config.ts) · [React 入口](../Frontend/src/main.tsx) · [页面装配](../Frontend/src/App.tsx) |
-| Discover Feed 与客户端 | [发现页](../Frontend/src/discover/Discover.tsx) · [加载与取消](../Frontend/src/discover/feed.ts) · [Feed 类型与响应校验](../Frontend/src/api/feed.ts) |
-| Research Workspace 界面 | [工作区外壳](../Frontend/src/workspace/Shell.tsx) · [项目交互状态](../Frontend/src/workspace/project/runtime.ts) · [资料库](../Frontend/src/workspace/project/resource/Library.tsx) |
-| 前端 HTTP 接入 | [HTTP 客户端](../Frontend/src/api/client.ts) · [Agent 事件](../Frontend/src/api/agent/events.ts) · [项目客户端](../Frontend/src/api/project.ts) |
+| Discover 页面 | [发现页](../Frontend/src/discover/Discover.tsx) · [内容源侧栏](../Frontend/src/discover/Sources.tsx) · [卡片与预览](../Frontend/src/discover/Entry.tsx) · [排序规则](../Frontend/src/discover/sort.ts) |
+| Discover Feed 与客户端 | [加载与取消](../Frontend/src/discover/feed.ts) · [Feed 类型与响应校验](../Frontend/src/api/feed.ts) · [HTTP 客户端与事件流](../Frontend/src/api/client.ts) |
+| 组件层 | [统一入口](../Frontend/src/ui/index.ts) · 每个组件一个 `*.module.css`：Button/IconButton/Input/Select/Card/Badge/Tabs/Dialog/Toast/Tooltip/Skeleton |
+| 样式与设计 token | [样式装配](../Frontend/src/styles.css) · [tokens](../Frontend/src/styles/tokens.css)（原始色板 → 语义变量） · [动效与 reduce 偏好](../Frontend/src/styles/motion.css) · [自托管字体](../Frontend/src/styles/fonts.css) |
+| 无后端联调 | [示例数据中间件](../Frontend/scripts/dev/mock-api.ts) 在 `dev:web` 下接管 `/api/v1`，提供 12 条示例笔记与 4 条本地缓存 |
 | Electron 窗口 | [主进程](../Frontend/electron/main.ts)在开发时打开 Vite 地址，构建后打开本地页面。 |
 | 本机 Agent | [Mastra 装配](../Backend/mastra/index.ts) → [Agent 入口](../Backend/mastra/agents/agent.ts) → [关键词规范化工具](../Backend/mastra/tools/normalize.ts) |
 | 本机对话 | [会话 HTTP 路由](../Backend/mastra/chat/routes.ts) → [单轮运行与取消](../Backend/mastra/chat/turn.ts) · [本地历史存储](../Backend/mastra/storage.ts) · [离线测试](../Backend/tests/chat.spec.ts) |

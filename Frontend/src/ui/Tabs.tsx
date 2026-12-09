@@ -31,6 +31,17 @@ export function Tabs({ value, onValueChange, className, children }: {
   </TabsContext.Provider>;
 }
 
+/** Tab 键盘导航的纯函数部分：返回下一个应聚焦的索引，不处理键盘时不返回。 */
+export function nextTabIndex(current: number, key: string, count: number): number | null {
+  if (count === 0) return null;
+  const last = count - 1;
+  if (key === "Home") return 0;
+  if (key === "End") return last;
+  if (key === "ArrowRight") return current >= last ? 0 : current + 1;
+  if (key === "ArrowLeft") return current <= 0 ? last : current - 1;
+  return null;
+}
+
 export function TabsList({ label, className, children }: {
   readonly label: string;
   readonly className?: string | undefined;
@@ -39,16 +50,11 @@ export function TabsList({ label, className, children }: {
   const { select } = useTabsState();
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
     const triggers = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]:not(:disabled)")];
-    if (triggers.length === 0) return;
-    event.preventDefault();
     const current = triggers.findIndex(trigger => trigger.getAttribute("aria-selected") === "true");
-    const last = triggers.length - 1;
-    const next = event.key === "Home" ? 0
-      : event.key === "End" ? last
-        : event.key === "ArrowRight" ? (current + 1) % triggers.length
-          : (current <= 0 ? last : current - 1);
+    const next = nextTabIndex(current, event.key, triggers.length);
+    if (next === null) return;
+    event.preventDefault();
     const target = triggers[next];
     if (target === undefined) return;
     target.focus();

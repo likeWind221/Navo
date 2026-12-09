@@ -1,0 +1,16 @@
+import type { FeedEntryV1 } from "../api/feed.js";
+
+export const sortOptions = [
+  { value: "newest", label: "最新优先" },
+  { value: "oldest", label: "最早优先" },
+  { value: "author", label: "按作者" },
+] as const;
+
+export type SortKey = (typeof sortOptions)[number]["value"];
+
+/** 排序只作用于展示副本，不改动 Feed 快照本身。 */
+export function sortEntries(entries: readonly FeedEntryV1[], key: SortKey): readonly FeedEntryV1[] {
+  if (key === "author") return [...entries].sort((left, right) => left.author.localeCompare(right.author, "zh-CN"));
+  const direction = key === "newest" ? -1 : 1;
+  return [...entries].sort((left, right) => left.date.localeCompare(right.date) * direction);
+}

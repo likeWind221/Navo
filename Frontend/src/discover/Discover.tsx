@@ -2,27 +2,14 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowRight, Database, Search, X } from "lucide-react";
 import { Badge, Button, Card, IconButton, Input, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "@/ui";
-import { feedKeywordLimit, type FeedEntryV1 } from "../api/feed.js";
+import { feedKeywordLimit } from "../api/feed.js";
 import { EntryCard } from "./Entry";
 import { Sources } from "./Sources";
 import { useFeed } from "./feed";
+import { sortEntries, sortOptions, type SortKey } from "./sort";
 import styles from "./style.module.css";
 
 const suggestions = ["工作流", "视频创作", "知识管理"];
-
-const sortOptions = [
-  { value: "newest", label: "最新优先" },
-  { value: "oldest", label: "最早优先" },
-  { value: "author", label: "按作者" },
-] as const;
-
-type SortKey = (typeof sortOptions)[number]["value"];
-
-function sortEntries(entries: readonly FeedEntryV1[], key: SortKey): readonly FeedEntryV1[] {
-  if (key === "author") return [...entries].sort((left, right) => left.author.localeCompare(right.author, "zh-CN"));
-  const direction = key === "newest" ? -1 : 1;
-  return [...entries].sort((left, right) => left.date.localeCompare(right.date) * direction);
-}
 
 export function Discover(): React.JSX.Element {
   const [view, setView] = useState("results");
