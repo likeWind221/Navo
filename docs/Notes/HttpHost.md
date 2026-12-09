@@ -1,8 +1,8 @@
 # Fastify HTTP 层与 Web／桌面复用
 
-当前结构与启动方式见[纯 HTTP 与统一工作区迁移](Engineering.md#http-workspace-refactor)。本文保留 F18 的早期设计和当时验收记录。
+本文保留 F18 的早期设计、当时的启动方式和验收记录。后续迁移见[纯 HTTP 与统一工作区迁移](Engineering.md#http-workspace-refactor)，现行 Host 与工作区入口见[代码地图](../CodeMap.md#现存-host-与-research-workspace-后端入口)。
 
-本笔记记录 [F18 开发计划](../Plan.md)及本地实现。首版在已有项目里从 Web 或桌面发起单节点任务，实时查看进度，刷新后接回同一次运行，并手动取消。节点页显示交付摘要、产物引用及待验收状态，验收操作沿用现有项目工作区。
+本笔记记录 [F18 历史排期](PlanningHistory.md#research-workspace-plan-archive)及本地实现。首版在已有项目里从 Web 或桌面发起单节点任务，实时查看进度，刷新后接回同一次运行，并手动取消。节点页显示交付摘要、产物引用及待验收状态，验收操作沿用现有项目工作区。
 
 ## 架构与职责
 
@@ -13,8 +13,8 @@ Web UI -> Fastify HTTP API -> 运行记录与订阅 -> Cordis ProjectRuntime
   +---------------------------------+<-------------------+
 ```
 
-- Fastify 负责 HTTP 路由、请求校验、鉴权入口、错误映射与 SSE 写出。现有 [Cordis 应用装配](../../Discover/src/app.ts) 继续管理项目、会话、节点和 Agent 服务。
-- [运行服务](../../Discover/src/project/runs.ts)负责 `runId`、提交去重、状态、取消和事件顺序。复用 [`ProjectRuntime`](../../src/project/runtime.ts) 的 `startNode` 和 `continueNode`，沿用节点上下文、并发限制和验收规则。HTTP 取消通过创建运行时绑定的 AbortSignal 作用于该次执行。
+- Fastify 负责 HTTP 路由、请求校验、鉴权入口、错误映射与 SSE 写出。现有 [Cordis 应用装配](https://github.com/likeWind221/Navo/blob/fe963f423590236d86b3dafe2d579691b3aed73b/src/app.ts) 继续管理项目、会话、节点和 Agent 服务。
+- [运行服务](https://github.com/likeWind221/Navo/blob/fe963f423590236d86b3dafe2d579691b3aed73b/src/project/runs.ts)负责 `runId`、提交去重、状态、取消和事件顺序。复用 [`ProjectRuntime`](https://github.com/likeWind221/Navo/blob/fe963f423590236d86b3dafe2d579691b3aed73b/src/project/index.ts) 的 `startNode` 和 `continueNode`，沿用节点上下文、并发限制和验收规则。HTTP 取消通过创建运行时绑定的 AbortSignal 作用于该次执行。
 - F18 初期，回合读取流关闭时会取消对应执行。持久 Node 运行由 Host 持有，上游 SSE 关闭只解除订阅，显式取消才向这次运行发出停止请求。
 - 云端先提供 API。桌面复用时，Electron 启动本机 Host，在回环地址提供同一 API。桌面壳负责 Host 启停、就绪和原生能力，业务请求由共用 Web UI 发送。
 
@@ -77,4 +77,4 @@ Web 启动参考 DeepSeek Harness 的 [CLI profile boot](https://github.com/deep
 
 - 在 Windows 和 Node.js 24 上，后端常规套件 1,169 项、PR 档崩溃恢复套件 3 项、前端套件 230 项和 RPC 套件 49 项通过。前后端类型检查与 Web、Electron 构建通过。
 - 本机运行 Host 进程测试时，通过测试进程的临时用户目录隔离 Host 锁。进程测试使用真实加锁逻辑，现有 Web Host 继续运行。
-- 本机工作区在浏览器使用模拟 Host 验证了项目列表、普通会话回复和退出。真实模型及项目全流程的验收仍按开发计划记录。
+- 本机工作区在浏览器使用模拟 Host 验证了项目列表、普通会话回复和退出。真实模型及项目全流程的验收按当时的开发计划单独记录。

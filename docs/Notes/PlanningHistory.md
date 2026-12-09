@@ -2,10 +2,23 @@
 
 [文档入口](../README.md) · [当前待办](../Plan.md)
 
-以下保留合并前的阶段目标、验收标准与历史状态。当前待办以 Plan 为准，F5.6b 完成情况见[交付简报](../Done/ProjectReview.md)。
+以下保留 Research Workspace 和 Agent Core 的历史计划及验收标准。
 
+- [2026-12-08 Research Workspace 旧计划](#research-workspace-plan-archive)
 - [Navo 后端与 Agent Core 开发计划](#backend-plan)
 - [Navo 前端开发计划](#frontend-plan)
+
+<a name="research-workspace-plan-archive"></a>
+
+## 2026-12-08 Research Workspace 旧计划
+
+以下是转向 Discover 前的阶段状态。完整的前后端条目、依赖及验收条件见 [2026-12-08 计划快照](https://github.com/likeWind221/Navo/blob/fe963f423590236d86b3dafe2d579691b3aed73b/docs/Plan.md)。该快照中尚未完成的事项随旧主线退出当前排期。已登记的缺陷见[缺陷跟踪](../Bugs.md)。
+
+| 历史事项 | 交付与验收范围 |
+| --- | --- |
+| F5.6b 作业验收、Main 复盘与会话恢复 | 交付记录见 [F5.6b 简报](../Done/ProjectReview.md)。F5.7 消息与资源元数据、F5.8 Electron 项目闭环验收在快照中仍待完成。 |
+| F13.7 资料检索改造 | F13.7a 已交付向量与 BM25 两路召回，并用 RRF 融合候选，见[混合检索简报](../Done/HybridRetrieval.md)。F13.7b 证据重排和 F13.7c 图谱扩展已退出排期，设计留存于 [F13.7 研发记录](ResourceRetrieval.md#devlog-f13-7-rag-plan)。 |
+| F18 HTTP 节点运行与统一工作区 | F18 的后端节点运行入口和 Web／Electron 共用工作区已交付。双端验收使用固定 Mock 模型，资料搜索覆盖 HTTP API。正式搜索界面及桌面资料辅助任务验收由当时的 F7.4、F7.5 分别跟踪。见 [F18 简报](../Done/HttpWorkspace.md)和 [HTTP Host 笔记](HttpHost.md)。 |
 
 <a name="backend-plan"></a>
 
@@ -383,7 +396,7 @@ Host restart -> unmatched compaction marked interrupted -> replay committed chec
 
 Coding 与 Learning 作为后续 Mode Adapter 验证 Core 通用性，不恢复为独立产品主线。
 
-### 12. 当前下一步
+### 12. 当时的实施顺序
 
 2026-11-30 检索改造排期：Phase 13 新增 F13.7。改造的首个待实施步骤为 F13.7a「按术语与语义查找正文」；F13.7b/c 依次推进，详见 [200](ResourceRetrieval.md#devlog-f13-7-rag-plan)。F15.2 仍为 MCP 主线下一项，F7.4 仍负责搜索 Bridge 与页面消费。
 
@@ -889,7 +902,7 @@ F9 和 F10 没有相互的硬依赖，模型配置可按用户优先级在 F6 �
 - F9–F11 的阶段验收还应覆盖键盘操作、中文输入法、长内容、窄屏、视图切换、迟到事件与关闭清理；只为实际改动和具体风险补检查，不新增无关测试或通用框架。
 - 整体出口为：用户能管理会话与项目、显式配置模型，并通过资料库搜索和系统默认应用使用资料，且既有手动和自动任务闭环仍可使用。跨设备同步、多人协作、跨项目知识库、OCR、多媒体处理、完整文献管理、安装发布与自动更新不因本轮排期自动加入目标。
 
-### 7. 当前下一步
+### 7. 当时的实施顺序
 
 F11.3 后端公共契约的前端独立验收已通过：前端 typecheck/test/build、Electron bridge 实际调用和代码 head CI 均通过（收口提交仍执行当前 head CI 门禁），记录见 [108](Automation.md#devlog-f11-3-desktop-acceptance)，[BUG-013](BugInvestigations.md#bugfix-bug-013-autorun-desktop) 已关闭。此次只验收 Electron bridge 的启动、查询、暂停、恢复和状态返回，不新增正式页面 AutoRun 控件，也不推进 F5.4–F5.8；阶段状态以 [backend-plan.md](PlanningHistory.md#backend-plan) 为准。
 

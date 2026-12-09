@@ -3046,7 +3046,7 @@ F13.6 保持进行中，前端状态不变。保留本轮失败现场与 Draft P
 
 ### 做了什么
 
-将改造拆成三个可沿现有入口独立交付的功能。实施状态见[历史后端计划](PlanningHistory.md#backend-plan)。
+当时将改造拆成三个可沿原入口独立交付的功能。F13.7a 已交付，F13.7b 与 F13.7c 已退出当前排期。下文保留当时的设计与验收条件，阶段状态见 [Research Workspace 旧计划](PlanningHistory.md#research-workspace-plan-archive)。
 
 | 步骤 | 单独交付后的行为 | 设计边界 |
 | --- | --- | --- |

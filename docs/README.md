@@ -15,7 +15,7 @@
 以下资料记录 Discover 之前的长程 Agent 框架、Research Workspace 和 SkillWorld 的产品演进与研发过程。仍存在于仓库的历史代码及开发预览从 [代码地图](CodeMap.md) 查找。
 
 - [原 Navo PRD](Notes/ResearchWorkspacePRD.md)
-- [前后端计划历史](Notes/PlanningHistory.md)
+- [前后端计划历史](Notes/PlanningHistory.md) · [Research Workspace 旧计划](Notes/PlanningHistory.md#research-workspace-plan-archive)
 - [Agent 内核与早期产品](Notes/AgentCore.md)
 - [项目运行、路线与执行](Notes/ProjectRuntime.md)
 - [任务自动化](Notes/Automation.md)

@@ -59,9 +59,9 @@ Browser / Electron window
 
 1. **会话回合。** 用户提交输入，Host 验证请求并解析会话身份，Agent Runtime 组装上下文、调用模型和工具、保存回合结果。桌面通过公开流观察过程。历史、会话快照与实时事件共同支持关闭重开后的恢复。
 2. **项目任务。** Main 围绕项目目标规划路线，Node 在自己的会话执行并提交，Main 审查后根据结论推进或返工。项目和节点状态由后端管理，共用界面用快照及订阅更新视图。Node 通过运行 ID 查询快照、按序号补读事件及显式取消。自动运行的调度与暂停由项目侧服务负责。
-3. **资料查找。** 导入后按正文代次保存片段，词法索引和向量构建各自使用同一批片段 ID。项目检索先限定可见资源，在其中计算 BM25 统计并按片段 ID 融合词法与向量候选，交付前校验当前正文代次并按资料归并。未配置 Embedding 时，混合搜索可独立使用词法索引。Main / Node 调用资料工具，用户问题搜索使用 Host 的公开接口。图谱扩展在 F13.7c 接入。
+3. **资料查找。** 导入后按正文代次保存片段，词法索引和向量构建各自使用同一批片段 ID。项目检索先限定可见资源，在其中计算 BM25 统计并按片段 ID 融合词法与向量候选，交付前校验当前正文代次并按资料归并。未配置 Embedding 时，混合搜索可独立使用词法索引。Main / Node 调用资料工具，用户问题搜索使用 Host 的公开接口。
 
-检索入口和旧工作区的桌面交付记录见 [检索实现](../Discover/src/resource/retrieval.ts)、[F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)和[历史前端计划](Notes/PlanningHistory.md#frontend-plan)。
+检索入口见[检索实现](../Discover/src/resource/retrieval.ts)和 [F13.7 开发记录](Notes/ResourceRetrieval.md#devlog-f13-7-rag-plan)。旧工作区的交付和验收范围见 [Research Workspace 旧计划](Notes/PlanningHistory.md#research-workspace-plan-archive)。
 
 ## 目标架构
 
