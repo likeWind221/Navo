@@ -2,6 +2,9 @@ import { timingSafeEqual } from "node:crypto";
 import type { Context } from "./lifecycle.js";
 import Fastify from "fastify";
 import type { FastifyRequest, FastifyServerFactory } from "fastify";
+import { createExampleFeed } from "./feed/example.js";
+import type { FeedService } from "./feed/index.js";
+import { registerFeedRoutes } from "./host/http/feed/routes.js";
 import { registerProjectRoutes } from "./host/http/project/routes.js";
 import { registerRunRoutes } from "./host/http/project/run.js";
 import type { KernelHostConfig } from "./host/config.js";
@@ -17,6 +20,7 @@ export interface HttpHostOptions {
   readonly agent?: KernelHostConfig["agent"];
   readonly stop?: () => void;
   readonly localWorkspace?: boolean;
+  readonly feed?: FeedService;
 }
 
 const prefix = "/api/v1";
@@ -77,6 +81,7 @@ export function createHttpHost(ctx: Context, options: HttpHostOptions) {
   }
 
   const transport = { server, principal, access, shutdown: shutdown.signal, localWorkspace: options.localWorkspace ?? false };
+  registerFeedRoutes(options.feed ?? createExampleFeed(), transport);
   registerProjectRoutes(ctx, transport);
   registerRunRoutes(ctx, transport);
   registerResourceRoutes(ctx, transport);

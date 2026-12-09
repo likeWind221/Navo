@@ -5,15 +5,16 @@ import { Badge } from "@/ui/shadcn/badge";
 import { Button } from "@/ui/shadcn/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/ui/shadcn/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/ui/shadcn/dialog";
-import { source, type Entry } from "./examples";
+import type { FeedEntryV1, FeedSourceV1 } from "../../../Discover/shared/http/feed.js";
 import styles from "./style.module.css";
 
-function Cover({ entry }: { entry: Entry }): React.JSX.Element {
-  const backgroundPosition = `${(entry.image % 3) * 50}% ${Math.floor(entry.image / 3) * 100}%`;
+function Cover({ entry }: { entry: FeedEntryV1 }): React.JSX.Element | null {
+  if (entry.exampleCover === undefined) return null;
+  const backgroundPosition = `${(entry.exampleCover % 3) * 50}% ${Math.floor(entry.exampleCover / 3) * 100}%`;
   return <div className={styles.cover} style={{ backgroundPosition }} aria-hidden="true" />;
 }
 
-function EntryMeta({ entry }: { entry: Entry }): React.JSX.Element {
+function EntryMeta({ entry }: { entry: FeedEntryV1 }): React.JSX.Element {
   return <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
     <Avatar className="size-5" aria-hidden="true">
       <AvatarFallback className="bg-secondary text-[10px] text-secondary-foreground">{entry.author.slice(0, 1)}</AvatarFallback>
@@ -24,7 +25,7 @@ function EntryMeta({ entry }: { entry: Entry }): React.JSX.Element {
   </span>;
 }
 
-export function EntryCard({ entry }: { entry: Entry }): React.JSX.Element {
+export function EntryCard({ entry, source }: { entry: FeedEntryV1; source: FeedSourceV1 }): React.JSX.Element {
   const original = entry.originalUrl ? externalHref(entry.originalUrl) : null;
   return <Dialog>
     <Card role="article" className="relative gap-0 overflow-hidden border-border py-0 shadow-none transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring/50">
@@ -46,7 +47,7 @@ export function EntryCard({ entry }: { entry: Entry }): React.JSX.Element {
     </Card>
     <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] gap-0 overflow-auto border-border p-0 sm:max-w-xl">
       <div className="flex items-center justify-between px-4 py-2 text-xs text-muted-foreground">
-        <span>{source.name} · 示例笔记</span>
+        <span>{source.name}{source.mode === "example" && " · 示例笔记"}</span>
         <DialogClose asChild>
           <Button variant="ghost" size="icon-sm" type="button" aria-label="关闭预览"><X aria-hidden="true" /></Button>
         </DialogClose>

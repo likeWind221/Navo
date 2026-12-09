@@ -4,10 +4,12 @@
 
 ## 当前系统
 
-当前 React 应用的默认入口是 Discover 示例页。Web 与 Electron 由 Discover 的本机 Fastify Host 提供页面和 API。示例页在 Renderer 中筛选固定的小红书数据，展示笔记详情、搜索空状态和缓存示例。真实平台授权、查询及本地 Feed 持久化属于 [F1](Plan.md#f1-discover-feed)。
+当前 React 应用的默认入口是 Discover 示例页。Web 与 Electron 由 Discover 的本机 Fastify Host 提供页面和 API。页面通过同源 HTTP 查询固定的小红书示例，展示详情、搜索空状态、错误与缓存。真实平台授权、查询及本地 Feed 持久化属于 [F1](Plan.md#f1-discover-feed)。
 
 ```text
-Web command / Electron -> Discover Host -> Frontend React -> bundled Xiaohongshu examples
+Web / Electron -> React Discover -> Fastify /api/v1/feed -> Feed service -> example connector
+                                                               |
+                                                               +-> in-memory cache
 ```
 
 ### 模块与启动路径
@@ -17,6 +19,13 @@ Web command / Electron -> Discover Host -> Frontend React -> bundled Xiaohongshu
 - `Cloud/` 提供独立的包、构建和验证入口。本机启动链仅使用 Discover 与 Frontend。见 [Cloud 包](../Cloud/package.json)。
 
 `Discover/shared/` 保存既有 HTTP 类型、校验与客户端，以及本机启动所需的公开参数、地址和控制端点。根包转发旧的本机开发命令，各模块独立安装和验证。
+
+### 本机 Feed
+
+- [Feed v1 契约](../Discover/shared/http/feed.ts)包含来源 ID、名称、示例模式与授权状态。响应的条目 ID 在同一来源内稳定，随同统一标题、作者、摘要、日期、主题和可选原文链接返回。`POST /api/v1/feed/search` 验证关键词，限制为 200 字符并去掉首尾空白，空关键词查询全部示例，空结果仍返回 200。授权不足返回 403，来源暂不可用返回 503 和可重试标记。
+- [连接器](../Discover/src/feed/index.ts)报告当前授权状态并将查询结果映射为统一条目。实例对应一个来源。示例连接器允许以未连接状态搜索。真实连接器需要有效授权，查询收到取消信号时应停止。Feed 服务将单次调用的超时设为 10 秒，已取消、超时或无效的结果不会写入缓存。
+- Feed 服务以来源内的条目 ID 去重。单次响应重复时取首条，成功后合并进 Host 进程内缓存，空结果与失败保留已缓存条目。缓存从三条示例开始，每次 Host 重启时重新初始化。`GET /api/v1/feed/cache` 直接读取 Feed 快照，前端可在查询失败时读取它，并手动重试原关键词。
+- Feed 路由复用 Fastify 的本机鉴权。Web 与 Electron 由同源入口接线。查询路径由 Discover 业务层执行，依赖固定示例与进程内存，可在 Cloud 停止和未配置模型密钥时运行。
 
 ### 现存 Research Workspace 运行链路
 

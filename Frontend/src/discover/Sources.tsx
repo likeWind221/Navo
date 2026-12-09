@@ -3,10 +3,9 @@ import { Layers, Leaf } from "lucide-react";
 import { Badge } from "@/ui/shadcn/badge";
 import { Button } from "@/ui/shadcn/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/shadcn/collapsible";
-import { source } from "./examples";
 import styles from "./style.module.css";
 
-export function Sources({ onSelect }: { onSelect: () => void }): React.JSX.Element {
+export function Sources({ name, onSelect }: { name: string; onSelect: () => void }): React.JSX.Element {
   const [expanded, setExpanded] = useState(() => !window.matchMedia("(max-width: 670px)").matches);
 
   return <aside className={styles.sidebar} aria-label="内容导航">
@@ -23,7 +22,7 @@ export function Sources({ onSelect }: { onSelect: () => void }): React.JSX.Eleme
         <nav aria-label="内容源列表">
           <p className="mt-0 mb-2 px-2 text-xs font-medium text-muted-foreground">内容源</p>
           <Button type="button" variant="secondary" aria-current="page" className="w-full justify-start gap-2 rounded-lg px-2.5" onClick={onSelect}>
-            <Badge variant="outline" className="size-5 rounded-sm bg-background p-0 text-[10px] text-primary" aria-hidden="true">书</Badge>{source.name}
+            <Badge variant="outline" className="size-5 rounded-sm bg-background p-0 text-[10px] text-primary" aria-hidden="true">书</Badge>{name}
           </Button>
         </nav>
       </CollapsibleContent>

@@ -47,14 +47,18 @@ if (target === "--electron") {
 async function verifyDiscover(page, url) {
   const oldRequests = [];
   const errors = [];
+  const feedRequests = [];
   page.on("request", request => {
-    if (/^\/api\/v1\/(projects|agent|sessions)(\/|$)/u.test(new URL(request.url()).pathname)) {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/v1\/(projects|agent|sessions)(\/|$)/u.test(path)) {
       oldRequests.push(request.url());
     }
+    if (path.startsWith("/api/v1/feed/")) feedRequests.push(`${request.method()} ${path}`);
   });
   page.on("pageerror", error => errors.push(error.message));
   if (url) await page.goto(url);
   await expect(page.getByRole("heading", { name: "小红书", level: 1 })).toBeVisible();
+  await expect(page.getByText("示例模式", { exact: true })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(6);
 
   const sources = page.getByRole("button", { name: "内容源", exact: true });
@@ -72,6 +76,7 @@ async function verifyDiscover(page, url) {
   await expect(result).toHaveCSS("appearance", "none");
   await result.click();
   await expect(page.getByRole("dialog", { name: /实测 3 款 AI 视频工具/u })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("小红书 · 示例笔记")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(result).toBeFocused();
@@ -80,15 +85,32 @@ async function verifyDiscover(page, url) {
   await page.getByRole("button", { name: "搜索", exact: true }).click();
   await expect(page.getByText("没有找到匹配的笔记")).toBeVisible();
   await page.getByRole("button", { name: "查看本地缓存" }).click();
-  await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(page.getByRole("article")).toHaveCount(6);
   const cache = page.getByRole("tab", { name: "本地缓存" });
   await expect(cache).toHaveAttribute("aria-selected", "true");
   await cache.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("tab", { name: "搜索结果" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("没有找到匹配的笔记")).toBeVisible();
+
+  await page.route("**/api/v1/feed/search", route => route.fulfill({ status: 503, json: {
+    code: "source-unavailable", message: "内容源查询失败。可以重试或查看本地缓存。", details: { retryable: true },
+  } }), { times: 1 });
+  await search.fill("AI 视频");
+  await search.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("内容源查询失败");
+  await page.getByRole("button", { name: "查看本地缓存" }).click();
+  await expect(page.getByRole("article")).toHaveCount(6);
+  await page.getByRole("tab", { name: "搜索结果" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByRole("button", { name: "重试", exact: true }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(result).toBeVisible();
+
   await page.getByRole("button", { name: "清空搜索" }).click();
   await expect(page.getByRole("article")).toHaveCount(6);
+  expect(feedRequests).toContain("POST /api/v1/feed/search");
+  expect(feedRequests.filter(request => request === "GET /api/v1/feed/cache")).toHaveLength(2);
   expect(oldRequests).toEqual([]);
   expect(errors).toEqual([]);
 }
