@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { cx } from "./cx";
 import styles from "./Badge.module.css";
 
-export type BadgeVariant = "primary" | "secondary" | "outline" | "success" | "warning" | "danger" | "glass";
+export type BadgeVariant = "primary" | "accent" | "secondary" | "outline" | "success" | "warning" | "danger" | "glass";
 export type BadgeSize = "sm" | "md";
 
 export interface BadgeProps extends ComponentProps<"span"> {

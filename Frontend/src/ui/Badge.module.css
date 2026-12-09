@@ -24,8 +24,14 @@
 .badge[data-size="md"] { padding: 6px 11px; font-size: var(--text-xs); }
 
 .badge[data-variant="primary"] {
-  background-image: linear-gradient(180deg, var(--accent), var(--accent-fill));
+  background: var(--accent);
   color: var(--fg-on-accent);
+}
+
+/* M3 的 primary container：浅色底 + 深色字，用于提示类标签 */
+.badge[data-variant="accent"] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .badge[data-variant="secondary"] {

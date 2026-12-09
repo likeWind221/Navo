@@ -1,4 +1,5 @@
-/* Discover 页面 —— 视觉承担“晨雾纸感”：暖纸底 + 墨色文字 + 陶土点缀，层级靠发丝线与柔光落影。
+/* Discover 页面 —— 视觉承担“白瓷蓝”：纯白纸面 + 冷调中性灰 + Google 蓝点缀，
+   层级靠极浅填充与发丝线拉出来；背景留一层很淡的蓝光晕。
    布局和装饰都留在这里；控件行为与变体由 @/ui 负责。 */
 
 /* 骨架 ------------------------------------------------------------- */
@@ -31,9 +32,7 @@
   align-self: flex-start;
   height: 100dvh;
   border-right: 1px solid var(--line);
-  background:
-    linear-gradient(180deg, var(--sheen), transparent 34%),
-    var(--bg-canvas);
+  background: var(--bg-canvas);
 }
 
 .rail {
@@ -52,9 +51,8 @@
   width: 40px;
   height: 40px;
   border-radius: var(--radius-sm);
-  background-image: linear-gradient(160deg, var(--accent), var(--accent-fill));
+  background: var(--accent);
   color: var(--fg-on-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 10px 22px -14px var(--accent-glow-strong);
 }
 
 .brand svg {
@@ -171,7 +169,7 @@
 }
 
 .source[aria-current="page"] {
-  border-color: var(--line-accent);
+  border-color: transparent;
   background: var(--accent-soft);
 }
 
@@ -230,19 +228,7 @@
   min-width: 0;
   flex: 1;
   padding: var(--space-9) clamp(var(--space-5), 4vw, var(--space-10)) var(--space-10);
-  background: var(--bg-main);
   overflow-x: clip;
-}
-
-.glow {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 620px;
-  background:
-    radial-gradient(58% 100% at 12% 0%, var(--accent-wash-strong), transparent 68%),
-    radial-gradient(44% 76% at 88% 4%, var(--jade-wash), transparent 72%);
-  pointer-events: none;
-  animation: glow-breathe 12s var(--ease-in-out) infinite;
 }
 
 .inner {
@@ -272,7 +258,7 @@
 .eyebrowRule {
   width: 24px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent));
+  background: var(--accent);
 }
 
 .titleRow {
@@ -298,7 +284,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--warning);
+  background: var(--accent);
   animation: pulse-dot 2.4s var(--ease-in-out) infinite;
 }
 
@@ -327,8 +313,8 @@
   gap: var(--space-2);
   padding: 0 var(--space-2) 0 var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--bg-field);
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
   box-shadow: var(--shadow-1);
   transition:
     border-color var(--dur-2) var(--ease-out),
@@ -458,9 +444,8 @@
 .coverVeil {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(180deg, transparent 38%, var(--scrim-veil) 100%),
-    linear-gradient(90deg, var(--scrim-edge), transparent 58%);
+  background: var(--scrim-edge);
+  opacity: 0.35;
   pointer-events: none;
 }
 
@@ -590,7 +575,7 @@
   padding: var(--space-12) var(--space-6);
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-xl);
-  background: radial-gradient(70% 130% at 50% 0%, var(--accent-wash), transparent 72%);
+  background: var(--bg-muted);
   text-align: center;
   animation: fade-in var(--dur-4) var(--ease-out);
 }
@@ -874,7 +859,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glow,
   .pulse {
     animation: none;
   }
@@ -905,7 +889,4 @@
   50% { opacity: 0.45; transform: scale(0.72); }
 }
 
-@keyframes glow-breathe {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.9; }
-}
+

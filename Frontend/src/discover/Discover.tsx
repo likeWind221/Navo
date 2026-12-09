@@ -54,13 +54,12 @@ export function Discover(): React.JSX.Element {
     <Sources name={name} onSelect={() => submit("")} />
 
     <main className={styles.main}>
-      <div className={styles.glow} aria-hidden="true" />
       <div className={styles.inner}>
         <header className={styles.header}>
           <p className={styles.eyebrow}><span className={styles.eyebrowRule} aria-hidden="true" />内容源 · FEED</p>
           <div className={styles.titleRow}>
             <h1 className={styles.title}>{name}</h1>
-            {example && <Badge variant="warning" size="md" className={styles.mode}>
+            {example && <Badge variant="accent" size="md" className={styles.mode}>
               <span className={styles.pulse} aria-hidden="true" />示例模式
             </Badge>}
           </div>

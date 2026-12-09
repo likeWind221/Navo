@@ -11,7 +11,7 @@
   align-self: flex-start;
   gap: var(--space-1);
   padding: 3px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-full);
   background: var(--bg-muted);
 }
@@ -50,9 +50,8 @@
 }
 
 .trigger[data-state="active"] {
-  background: var(--bg-raised);
+  background: var(--accent-soft);
   color: var(--accent-strong);
-  box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line);
 }
 
 .trigger:disabled {

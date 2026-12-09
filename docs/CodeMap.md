@@ -8,7 +8,7 @@
 | Discover 页面 | [发现页](../Frontend/src/discover/Discover.tsx) · [内容源侧栏](../Frontend/src/discover/Sources.tsx) · [卡片与预览](../Frontend/src/discover/Entry.tsx) · [排序规则](../Frontend/src/discover/sort.ts) |
 | Discover Feed 与客户端 | [加载与取消](../Frontend/src/discover/feed.ts) · [Feed 类型与响应校验](../Frontend/src/api/feed.ts) · [HTTP 客户端与事件流](../Frontend/src/api/client.ts) |
 | 组件层 | [统一入口](../Frontend/src/ui/index.ts) · 每个组件一个 `*.module.css`：Button/IconButton/Input/Select/Card/Badge/Tabs/Dialog/Toast/Tooltip/Skeleton |
-| 样式与设计 token | [样式装配](../Frontend/src/styles.css) · [tokens](../Frontend/src/styles/tokens.css)（原始色板 → 语义变量） · [动效与 reduce 偏好](../Frontend/src/styles/motion.css) · [自托管字体](../Frontend/src/styles/fonts.css) |
+| 样式与设计 token | [样式装配](../Frontend/src/styles.css) · [tokens](../Frontend/src/styles/tokens.css)（M3 tonal palette → 语义变量；种子色 #0B57D0，白瓷蓝主题） · [动效与 reduce 偏好](../Frontend/src/styles/motion.css) · [自托管字体](../Frontend/src/styles/fonts.css) |
 | 无后端联调 | [示例数据中间件](../Frontend/scripts/dev/mock-api.ts) 在 `dev:web` 下接管 `/api/v1`，提供 12 条示例笔记与 4 条本地缓存 |
 | Electron 窗口 | [主进程](../Frontend/electron/main.ts)在开发时打开 Vite 地址，构建后打开本地页面。 |
 | 本机 Agent | [Mastra 装配](../Backend/mastra/index.ts) → [Agent 入口](../Backend/mastra/agents/agent.ts) → [关键词规范化工具](../Backend/mastra/tools/normalize.ts) |

@@ -1,115 +1,137 @@
 /* 设计 token —— 全站唯一的取值来源。
-   方向：晨雾纸感（Paper Daylight）。暖象牙纸底 + 湿润的墨色文字，
-   层级靠“极细描边 + 多层柔和落影 + 内高光”叠出来，不靠大色块；
-   品牌色只用陶土红做点缀（状态点、当前项、链接、焦点）。
-   命名约定：
-   - 原始色板 --paper-* / --ink-* / --clay-* / --jade-* / --brick-*：只在这里出现。
+   主题：白瓷蓝（Gemini White）。纯白纸面 + 冷调中性灰 + Google 蓝点缀，
+   层级靠极浅填充与发丝线拉出来，几乎不用大阴影；背景留一层很淡的蓝光晕。
+   取色方法沿用 Material Design 3：一个种子色（#0B57D0）派生六条 tonal palette，
+   所有界面颜色都从 tone 档位取，不手写色号。命名约定：
+   - 原始色板 --blue-* / --neutral-* / --nv-* / --green-* / --amber-* / --red-*：
+     数字是 M3 的 tone（0 黑 → 100 白），只在本文件出现。
    - 语义色 --bg-* / --fg-* / --line-* / --accent-*：页面和组件只用这一层。
    - 尺寸/字号/动效/层级：页面只引用，不写字面量。 */
 
 :root {
   color-scheme: light;
 
-  /* 原始色板：纸 */
-  --paper-50: #fdfcf9;
-  --paper-100: #faf7f1;
-  --paper-200: #f3efe8;
-  --paper-300: #eae4da;
-  --paper-400: #ded6c9;
-  --paper-500: #cfc5b5;
+  /* 原始色板：主色（种子 #0B57D0，M3 tone 40 = #0856cf） */
+  --blue-6: #001137;
+  --blue-10: #001847;
+  --blue-20: #002b72;
+  --blue-30: #0040a1;
+  --blue-40: #0856cf;
+  --blue-50: #3770ea;
+  --blue-60: #5b8cff;
+  --blue-70: #88a9ff;
+  --blue-80: #b2c5ff;
+  --blue-90: #dae2ff;
+  --blue-95: #eef0ff;
+  --blue-98: #faf8ff;
+  --blue-100: #ffffff;
 
-  /* 原始色板：墨 */
-  --ink-900: #1c1a17;
-  --ink-800: #2a2724;
-  --ink-600: #55514a;
-  --ink-500: #635e57;
-  --ink-400: #6e6961;
+  /* 原始色板：中性（界面骨架，背景与正文都由它承担） */
+  --neutral-6: #131316;
+  --neutral-10: #1b1b1f;
+  --neutral-17: #292a2d;
+  --neutral-20: #303034;
+  --neutral-24: #39393c;
+  --neutral-30: #46464a;
+  --neutral-40: #5e5e62;
+  --neutral-50: #77777a;
+  --neutral-60: #919094;
+  --neutral-70: #acaaaf;
+  --neutral-80: #c7c6ca;
+  --neutral-87: #dbd9dd;
+  --neutral-90: #e4e2e6;
+  --neutral-92: #e9e7ec;
+  --neutral-94: #efedf1;
+  --neutral-95: #f2f0f4;
+  --neutral-96: #f5f3f7;
+  --neutral-98: #fbf8fd;
+  --neutral-100: #ffffff;
 
-  /* 原始色板：点缀与状态 */
-  --clay-700: #7f3518;
-  --clay-600: #9a4520;
-  --clay-500: #b4532a;
-  --jade-600: #2f6f5e;
-  --ochre-600: #7d5a1c;
-  --ochre-200: #f2e6cd;
-  --brick-600: #a5372c;
-  --brick-200: #f3deda;
+  /* 原始色板：中性变体（描边、次要文字，比 neutral 略偏冷） */
+  --nv-30: #45464f;
+  --nv-50: #757780;
+  --nv-60: #8f909a;
+  --nv-80: #c5c6d0;
+  --nv-90: #e1e2ec;
+  --nv-95: #f0f0fa;
 
-  /* 语义：背景 —— 逐层提亮，最多三层 */
-  --bg-canvas: var(--paper-200);
-  --bg-main: var(--paper-100);
-  --bg-surface: var(--paper-50);
-  --bg-raised: #fffefb;
-  --bg-inset: var(--paper-300);
-  --bg-muted: rgb(28 26 23 / 4%);
-  --bg-hover: rgb(28 26 23 / 7%);
-  --bg-glass: rgb(253 252 249 / 82%);
-  --bg-scrim: rgb(35 31 26 / 44%);
+  /* 原始色板：状态 */
+  --green-10: #002108;
+  --green-40: #1c6c30;
+  --green-90: #a4f5a9;
+  --amber-30: #6d3900;
+  --amber-40: #904d00;
+  --amber-90: #ffdcc2;
+  --amber-95: #ffede2;
+  --red-10: #410002;
+  --red-40: #ba1a1a;
+  --red-90: #ffdad6;
 
-  /* 主操作按钮用墨色，品牌色只做点缀 */
-  --bg-solid: var(--ink-900);
-  --bg-solid-top: #34302b;
-  --bg-solid-hover: var(--ink-800);
-  --bg-field: linear-gradient(180deg, var(--bg-raised), var(--paper-100));
+  /* 背景：纯白，不用光晕与渐变 */
+  --bg-canvas: var(--neutral-100);
+  --bg-surface: var(--neutral-100);
+  --bg-raised: var(--neutral-100);
+  --bg-inset: var(--nv-95);
+  --bg-muted: rgb(27 27 31 / 4%);
+  --bg-hover: rgb(27 27 31 / 7%);
+  --bg-glass: rgb(255 255 255 / 82%);
+  --bg-scrim: rgb(11 20 40 / 32%);
+
+  /* 主操作按钮：M3 的 primary 填充，白字 */
+  --bg-solid: var(--blue-40);
+  --bg-solid-hover: var(--blue-30);
 
   /* 语义：文字 */
-  --fg: var(--ink-900);
-  --fg-muted: var(--ink-600);
-  --fg-subtle: var(--ink-500);
-  --fg-faint: var(--ink-400);
-  --fg-on-solid: var(--paper-50);
+  --fg: var(--neutral-10);
+  --fg-muted: var(--neutral-30);
+  --fg-subtle: var(--nv-30);
+  --fg-faint: var(--nv-50);
+  --fg-on-solid: var(--neutral-100);
 
-  /* 语义：半透明层（明亮界面上的“压暗”只有这几种强度） */
-  --line-soft: rgb(28 26 23 / 4%);
-  --line-faint: rgb(28 26 23 / 7%);
-  --sheen: rgb(255 255 255 / 70%);
-  --sheen-strong: rgb(255 255 255 / 90%);
-  --scrim-veil: rgb(35 31 26 / 34%);
-  --scrim-edge: rgb(35 31 26 / 10%);
-  --accent-wash: rgb(180 83 42 / 5%);
-  --accent-wash-strong: rgb(180 83 42 / 9%);
-  --accent-glow: rgb(180 83 42 / 14%);
-  --accent-glow-strong: rgb(180 83 42 / 22%);
-  --jade-wash: rgb(47 111 94 / 4%);
-  --success-line: rgb(47 111 94 / 26%);
-  --danger-line: rgb(165 55 44 / 24%);
-  --skeleton-sheen: rgb(255 255 255 / 72%);
+  /* 语义：半透明层（白底上的“压暗”只有这几种强度） */
+  --line-soft: rgb(27 27 31 / 4%);
+  --line-faint: rgb(27 27 31 / 7%);
+  --scrim-edge: rgb(11 20 40 / 8%);
+  --accent-glow: rgb(8 86 207 / 14%);
+  --accent-glow-strong: rgb(8 86 207 / 22%);
+  --success-line: rgb(28 108 48 / 28%);
+  --danger-line: rgb(186 26 26 / 24%);
+  --skeleton-sheen: rgb(255 255 255 / 70%);
 
   /* 语义：线与焦点 */
-  --line: rgb(28 26 23 / 9%);
-  --line-strong: rgb(28 26 23 / 16%);
-  --line-accent: rgb(154 69 32 / 38%);
-  --focus-ring: var(--clay-600);
+  --line: var(--nv-90);
+  --line-strong: var(--nv-80);
+  --line-accent: rgb(8 86 207 / 32%);
+  --focus-ring: var(--blue-40);
 
-  /* 语义：强调色（陶土红，只做点缀） */
-  --accent: var(--clay-600);
-  --accent-strong: var(--clay-700);
-  --accent-soft: rgb(180 83 42 / 10%);
-  --accent-fill: var(--clay-500);
-  --fg-on-accent: var(--paper-50);
+  /* 语义：强调色（Google 蓝，链接/选中/主按钮同源） */
+  --accent: var(--blue-40);
+  --accent-strong: var(--blue-30);
+  --accent-soft: var(--blue-90);
+  --fg-on-accent: var(--neutral-100);
 
   /* 语义：状态 */
-  --success: var(--jade-600);
-  --success-soft: rgb(47 111 94 / 9%);
-  --warning: var(--ochre-600);
-  --warning-soft: var(--ochre-200);
-  --danger: var(--brick-600);
-  --danger-soft: var(--brick-200);
-  --danger-soft-strong: rgb(165 55 44 / 14%);
+  --success: var(--green-40);
+  --success-soft: rgb(28 108 48 / 9%);
+  --warning: var(--amber-40);
+  --warning-soft: var(--amber-95);
+  --danger: var(--red-40);
+  --danger-soft: rgb(186 26 26 / 9%);
+  --danger-soft-strong: rgb(186 26 26 / 14%);
 
   /* 封面图上方的磨砂标签 */
-  --chip-bg: rgb(253 252 249 / 88%);
-  --chip-border: rgb(28 26 23 / 6%);
-  --chip-fg: var(--ink-800);
+  --chip-bg: rgb(255 255 255 / 92%);
+  --chip-border: rgb(27 27 31 / 8%);
+  --chip-fg: var(--neutral-20);
 
   /* 滚动条与工具提示的线条 */
-  --scrollbar-thumb: var(--paper-400);
-  --scrollbar-thumb-hover: var(--paper-500);
-  --tooltip-line: rgb(253 252 249 / 14%);
+  --scrollbar-thumb: var(--neutral-80);
+  --scrollbar-thumb-hover: var(--neutral-70);
+  --tooltip-line: rgb(255 255 255 / 14%);
 
   /* 工具提示：反过来用深色，保持“浮起来”的感觉 */
-  --tooltip-bg: rgb(28 26 23 / 94%);
-  --tooltip-fg: var(--paper-100);
+  --tooltip-bg: rgb(27 27 31 / 92%);
+  --tooltip-fg: var(--neutral-100);
 
   /* 排版：OPPO Sans 自托管，回退到系统中文字体，加载失败也不会掉排版 */
   --font-sans: "OPPO Sans", "OPPO Sans 3.0", -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -140,6 +162,7 @@
   --tracking-caps: 0.14em;
 
   /* 间距：4px 基准，只保留会被用到的档位 */
+  /* 间距：4px 基准，只保留会被用到的档位 */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -154,7 +177,7 @@
 
   /* 尺寸 */
   --control-sm: 32px;
-  --control-md: 38px;
+  --control-md: 40px;
   --control-lg: 48px;
   --control-xl: 56px;
   --rail-width: 76px;
@@ -162,12 +185,12 @@
   --content-max: 1240px;
   --measure: 66ch;
 
-  /* 圆角 */
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  /* 圆角：主按钮和输入框走 pill，卡片走大圆角 */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
   --radius-full: 999px;
 
   /* 层级：只允许用这些值，避免页面里出现 9999 */
@@ -179,16 +202,10 @@
   --z-tooltip: 500;
   --z-toast: 600;
 
-  /* 阴影：一层紧贴的落影定位置，一层大范围柔光定体积，再加 1px 内高光提亮边缘 */
-  --shadow-1: 0 1px 1px rgb(35 31 26 / 4%), 0 1px 2px rgb(35 31 26 / 6%);
-  --shadow-2:
-    0 1px 2px rgb(35 31 26 / 5%),
-    0 8px 20px -12px rgb(35 31 26 / 16%),
-    inset 0 1px 0 var(--sheen-strong);
-  --shadow-3:
-    0 2px 6px rgb(35 31 26 / 6%),
-    0 32px 64px -28px rgb(35 31 26 / 30%),
-    inset 0 1px 0 var(--sheen-strong);
+  /* 阴影：M3 elevation 的做法 —— 两层灰，不叠内高光 */
+  --shadow-1: 0 1px 2px rgb(60 64 67 / 12%), 0 1px 3px 1px rgb(60 64 67 / 8%);
+  --shadow-2: 0 1px 2px rgb(60 64 67 / 10%), 0 2px 6px 2px rgb(60 64 67 / 8%);
+  --shadow-3: 0 1px 3px rgb(60 64 67 / 12%), 0 4px 8px 3px rgb(60 64 67 / 10%);
 
   /* 动效：时长与曲线成对使用 */
   --dur-1: 110ms;
