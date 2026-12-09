@@ -25,10 +25,12 @@ export function isJsonValue(value: unknown, ancestors = new Set<object>()): valu
 }
 
 export function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return invalid(`${label} must be an object`);
-  }
-  return value as Record<string, unknown>;
+  if (!isRecord(value)) return invalid(`${label} must be an object`);
+  return value;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {

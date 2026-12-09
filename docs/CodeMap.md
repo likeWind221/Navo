@@ -9,11 +9,13 @@
 | 想找什么 | 从这里读 |
 | --- | --- |
 | Web 与 Electron 启动 | [本机 Web Host CLI](../Discover/scripts/web/main.ts) · [Vite 页面资源](../Frontend/scripts/web/vite.ts) · [Electron 主进程](../Frontend/electron/main.ts) · [React 入口](../Frontend/src/main.tsx) · [默认页面选择](../Frontend/src/App.tsx) |
-| 来源、筛选结果与缓存示例 | [发现页](../Frontend/src/discover/Discover.tsx) · [来源导航](../Frontend/src/discover/Sources.tsx) · [固定条目和缓存 ID](../Frontend/src/discover/examples.ts) |
+| 来源导航、筛选结果、缓存与错误状态 | [发现页](../Frontend/src/discover/Discover.tsx) · [加载与取消](../Frontend/src/discover/feed.ts) · [来源导航](../Frontend/src/discover/Sources.tsx) |
+| Feed API 与请求校验 | [v1 契约](../Discover/shared/http/feed.ts) · [Fastify 路由](../Discover/src/host/http/feed/routes.ts) · [HTTP 回归](../Discover/tests/host/feed.spec.ts) |
+| 内容源、授权、去重与缓存 | [连接器与 Feed 服务](../Discover/src/feed/index.ts) · [固定示例与初始缓存](../Discover/src/feed/example.ts) |
 | 条目卡片、预览与原文入口 | [条目组件](../Frontend/src/discover/Entry.tsx) · [外链校验](../Frontend/shared/link.ts) |
 | 示例交互检查 | Web 启动后执行 `node Frontend/scripts/qa/discover.mjs <本机 Web URL>`。Electron 构建后执行 `node Frontend/scripts/qa/discover.mjs --electron`。两端共用 [Playwright 交互脚本](../Frontend/scripts/qa/discover.mjs)。 |
 
-当前示例页读取前端固定数据。真实内容源与 Feed 接入见 [R6 与 F1 待办](Plan.md)。
+默认页通过同源 HTTP 查询小红书示例。`POST /api/v1/feed/search` 接受 `{ keyword }`，`GET /api/v1/feed/cache` 读取当前 Host 中的缓存。真实内容源、持久化与个性化 Feed 见 [F1 待办](Plan.md#f1-discover-feed)。
 
 ## 当前目录分工
 
@@ -23,7 +25,7 @@ Discover/shared/       公开启动契约、HTTP 数据契约、验证与共用�
 Discover/scripts/      本机 Web Host CLI、后端运行与 CI 脚本
 Discover/tests/        后端单测、HTTP 契约与进程回归
 Frontend/electron/     Electron 窗口和本机 Host 子进程启动
-Frontend/src/discover/ Discover 默认页面、示例条目和状态展示
+Frontend/src/discover/ Discover 默认页面、Feed 客户端与状态展示
 Frontend/src/api/      工作区的会话、项目和资料客户端
 Frontend/src/workspace/ React 功能页面和交互状态
 Frontend/scripts/      Vite 页面适配和界面验收
