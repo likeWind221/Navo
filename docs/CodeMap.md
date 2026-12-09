@@ -10,7 +10,22 @@
 | 前端 HTTP 接入 | [HTTP 客户端](../Frontend/src/api/client.ts) · [Agent 事件](../Frontend/src/api/agent/events.ts) · [项目客户端](../Frontend/src/api/project.ts) |
 | Electron 窗口 | [主进程](../Frontend/electron/main.ts)在开发时打开 Vite 地址，构建后打开本地页面。 |
 | 本机 Agent | [Mastra 装配](../Backend/mastra/index.ts) → [Agent 入口](../Backend/mastra/agents/agent.ts) → [关键词规范化工具](../Backend/mastra/tools/normalize.ts) |
-| 本机对话 | [会话 HTTP 路由](../Backend/mastra/chat/routes.ts) → [单轮运行与取消](../Backend/mastra/chat/turn.ts) · [本地历史存储](../Backend/mastra/storage.ts) · [离线测试](../Backend/tests/chat.spec.ts) |
+| 本机对话 | [会话 HTTP 路由](../Backend/chat/routes.ts) → [单轮运行与取消](../Backend/chat/turn.ts) · [本地历史存储](../Backend/mastra/storage.ts) · [离线测试](../Backend/tests/chat.spec.ts) |
+| 本机来源检索 | [来源路由](../Backend/sources/routes.ts) → [注册、队列与超时](../Backend/sources/index.ts) → [小红书连接器](../Backend/sources/xiaohongshu/index.ts) → [推荐页](../Backend/sources/xiaohongshu/feed.ts) · [搜索页](../Backend/sources/xiaohongshu/search.ts) · [详情页](../Backend/sources/xiaohongshu/detail.ts) · [拦截与会话](../Backend/sources/xiaohongshu/guard.ts) · [卡片兜底](../Backend/sources/xiaohongshu/cards.ts) · [字段映射](../Backend/sources/xiaohongshu/map.ts) · [登录脚本](../Backend/scripts/login.ts) |
 | 云端骨架 | [Cloud 入口](../Cloud/src/index.ts) |
 | 本机验证 | 三个模块各自提供 `typecheck`、`test`、`build`。[后端离线测试](../Backend/tests/agent.spec.ts) 覆盖 Mastra 的工具执行、流式输出、失败与取消。当前 [CI](../.github/workflows/ci.yml) 覆盖 Frontend 和 Cloud。 |
 | 旧本机后端 | 已从当前工作树移除，源码版本、项目循环与恢复设计见[归档](../ARCHIVE.md)。 |
+
+## HTTP 路由
+
+| 路由 | 所属模块 | 说明 |
+| --- | --- | --- |
+| `POST /navo/v1/chat/threads` | [chat](../Backend/chat/routes.ts) | 新建会话。 |
+| `GET /navo/v1/chat/threads` | [chat](../Backend/chat/routes.ts) | 分页列出会话。 |
+| `GET /navo/v1/chat/threads/:threadId/messages` | [chat](../Backend/chat/routes.ts) | 读取会话历史。 |
+| `POST /navo/v1/chat/threads/:threadId/turns/:turnId` | [chat](../Backend/chat/routes.ts) | 发送消息并流式返回。 |
+| `POST /navo/v1/chat/threads/:threadId/turns/:turnId/cancel` | [chat](../Backend/chat/routes.ts) | 取消正在执行的一轮。 |
+| `GET /navo/v1/sources` | [sources](../Backend/sources/routes.ts) | 列出来源、能力和最近已知状态。 |
+| `GET /navo/v1/feed` | [sources](../Backend/sources/routes.ts) | 读取来源首页推荐列表。 |
+| `POST /navo/v1/search` | [sources](../Backend/sources/routes.ts) | 按来源检索关键词。 |
+| `POST /navo/v1/detail` | [sources](../Backend/sources/routes.ts) | 读取单条笔记详情与首屏评论。 |

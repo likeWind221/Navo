@@ -4,6 +4,8 @@
 
 ## 当前状态
 
+- [ ] BUG-052：小红书 `/website-login/error`（安全限制、`error_code=300012`）被当成登录页，会把会话误标为 `expired` 并返回 409；已改判风控返回 503，单测通过。触发源已查明：浏览器跟随系统代理走了境外机房 IP，已改为默认直连。真实风控页复验与当前 head CI 待做，见 [201](Notes/BugInvestigations.md#bugfix-bug-052-risk-page)。
+- [ ] BUG-051：小红书检索结果 `publishedAt` 恒缺失（搜索卡片无时间字段，字段映射只能拿到空值）；已改为按笔记 ID 前 8 位时间戳推导，本机单测与真实检索 40/40 条通过，待当前 head CI 与合并，见 [200](Notes/BugInvestigations.md#bugfix-bug-051-publish-time)。
 - [ ] BUG-050：本机 Web 显示「后端未连接」。已修复浏览器请求调用，隔离 Host 的浏览器复验通过，待当前 head CI 与合并。见[本机 Web 工作区连接](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch)。
 
 - [ ] BUG-049：用户报告 Node 对话记录再次变空；已接入 Node 会话定位及有效历史，前端检查通过，实际现场和桌面验收由用户进行，见 [199](Notes/BugInvestigations.md#bugfix-bug-049-node-history)。
@@ -93,6 +95,8 @@
 
 | ID | 优先级 / 所属端 | 现象与影响 | 证据与归因状态 | 关闭条件 | 笔记 |
 |---|---|---|---|---|---|
+| BUG-052 | P2 / 后端来源连接器 | 详情页跳转到 `/website-login/error` 时被当作登录失效，返回 409 并把 `session.json` 改成 `expired`，用户重新登录也无法解决 | 实测跳转 URL 含 `error_code=300012`，页面标题「安全限制」；旧分类只按 `/website-login` 前缀判断 | 该路径归类为风控并返回 503、不改写会话状态；路径分类有单元测试，真实风控页复验与当前 head CI 通过 | [201：本机已修复](Notes/BugInvestigations.md#bugfix-bug-052-risk-page) |
+| BUG-051 | P2 / 后端来源连接器 | 小红书检索条目 `publishedAt` 恒空，客户端无法按时间排序或展示发布时间 | 搜索接口 `note_card` 不含任何时间字段，只有角标短文本；笔记 ID 前 8 位十六进制等于详情页 `note.time`（秒级），3 条抽样中 2 条完全相等 | 真实检索条目全部带 `publishedAt`，推导规则有单元测试，本机验证与当前 head CI 通过 | [200：本机已修复](Notes/BugInvestigations.md#bugfix-bug-051-publish-time) |
 | BUG-050 | P1 / Web 工作区 | 项目列表显示后端未连接，普通会话请求也会受影响 | 同源接口返回 200 时浏览器仍复现。修复原生 fetch 的调用上下文后，两项浏览器复验通过 | 浏览器读取项目列表并收到普通会话回复，定向回归和当前 head CI 通过并合并 | [本机已修复](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch) |
 | BUG-049 | P1 / 前端会话 | Node 对话区域为空，无法查看此前记录 | 用户截图；已接入项目会话恢复 RPC 和已有 Session 历史接口，前端 209 项测试、类型检查和构建通过；未读取现场历史 | 正确定位已存在 Node 会话并展示有效历史，区分尚未建立与不可读，验证刷新、重启及新消息衔接和真实现场；完整验证与当前 head CI 通过 | [199：待用户桌面验收](Notes/BugInvestigations.md#bugfix-bug-049-node-history) |
 | BUG-048 | P1 / 前端 | 未提交作业的 Node 错误显示验收卡片，退回按钮不可用 | 前端曾将 reviewPending 当作展示条件；后端 reviewPending 不等于提交作业。用户明确验收卡片须等待提交工具，已改为要求 submitted 状态及作业数据 | 未提交及普通回合结束不展示，成功提交后在回复下方展示并可验收；完成真实桌面验收及当前 head CI | [197：待验收](Notes/BugInvestigations.md#bugfix-bug-048-node-review) |
@@ -145,6 +149,10 @@
 | BUG-011 | P2 / 后端 | 重启后 `getByProject` / `listByProject` 的顺序改变，资源列表 RPC、Main 项目事实、节点可见资源和复盘清单的顺序随之改变；数据不受影响 | F10.5 场景观察到节点顺序改变；已证实恢复时按 `ORDER BY owner_id, seq` 读取，Store 按读取顺序插入 `Map`。UI 上的影响根据代码推断，未实际观察。2026-10-15 已修复：按 owner 首条事件 rowid 回放；资源列表经核实本不受影响 | 重启前后上述列表及依赖它们的 RPC、模型上下文顺序一致；有重启顺序回归测试；F10.5 测试改回严格比较 | [99：排查与修复笔记](Notes/BugInvestigations.md#bugfix-bug-011-restart-order) |
 
 ## 处理时间线
+
+2026-12-09：F1.1a 联调详情时，小红书把一次笔记页跳转到 `/website-login/error?...&error_code=300012`，页面标题「安全限制」。旧分类把 `/website-login` 前缀一律当成登录页，会返回 409 并把 `session.json` 写成 `expired`，实际账号仍可用。已把 `/website-login/error` 与 `/website-login/captcha` 归为风控，映射 503 且不改会话状态；详情在返回前复查跳转，并要求当前路径仍是该笔记页。单测覆盖路径分类，真实风控页复验待下次触发。同日补查触发源：浏览器出口是境外机房 IP（跟随系统代理），已改为默认直连，并保留 `NAVO_XHS_PROXY` 覆盖。详见 [201](Notes/BugInvestigations.md#bugfix-bug-052-risk-page)。
+
+2026-12-09：F1.1 小红书连接器的 `publishedAt` 从未有值。实测两次检索 40 条条目全部缺该字段：搜索响应 `note_card` 只有角标短文本 `corner_tag_info[].{type:publish_time}`（月-日，无年份），没有 `time`。已证实笔记 ID 为 24 位 ObjectId，前 8 位十六进制是秒级时间戳，且抽样中与详情页 `noteDetailMap[id].note.time` 精确相等（2/3，第 3 条详情时间比 ID 晚 2 天）。修复为 `card.time` 优先、ID 推导兜底、`lastUpdateTime` 最后，DOM 兜底路径同样使用 ID 推导。本机 24 项测试、类型检查通过，真实检索 40/40 条带时间。详见 [200](Notes/BugInvestigations.md#bugfix-bug-051-publish-time)。
 
 2026-10-20：F13.1a 收尾审查发现 BUG-023：已完成操作的重试路径只按 `resource_id` 返回最新 Resource，不核对原提交事件与版本。修复新增共享的“操作记录 ↔ 提交事件”核对，状态已变化返回 `operation-result-stale`，Resource 已删除返回 `resource-unavailable`，删除重试先核对原删除事件。新增 5 项回归；本机定向 28 项与完整 856 项通过（本机 Node 22.23.1，未达项目 Node ≥24 基线）；PR #81 的 GitHub Actions CI 已通过并合入 master。详见 [133](Notes/BugInvestigations.md#bugfix-bug-023-replayed-operation-result)。
 

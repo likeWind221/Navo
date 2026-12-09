@@ -1,0 +1,107 @@
+import { registerApiRoute, type ContextWithMastra } from "@mastra/core/server";
+import { z } from "zod";
+import { SourceError } from "./contract.js";
+import { sourceErrorStatus, type Sources } from "./index.js";
+
+const feedQuery = z.object({
+  sourceId: z.string().trim().min(1),
+}).strict();
+
+const searchBody = z.object({
+  sourceId: z.string().trim().min(1),
+  keyword: z.string().trim().min(1).max(200),
+}).strict();
+
+const detailBody = z.object({
+  sourceId: z.string().trim().min(1),
+  id: z.string().trim().min(1).max(64),
+  token: z.string().trim().max(512).optional(),
+}).strict();
+
+export function sourceRoutes(sources: Sources) {
+  return [
+    // 列出已注册来源及其最近已知状态。
+    registerApiRoute("/navo/v1/sources", {
+      method: "GET",
+      handler: (c) => listSources(c, sources),
+    }),
+    // 读取来源的首页推荐列表。
+    registerApiRoute("/navo/v1/feed", {
+      method: "GET",
+      handler: (c) => feed(c, sources),
+    }),
+    // 按来源检索关键词，返回统一条目。
+    registerApiRoute("/navo/v1/search", {
+      method: "POST",
+      handler: (c) => search(c, sources),
+    }),
+    // 读取单条笔记详情，含正文、图片、标签、互动数和评论。
+    registerApiRoute("/navo/v1/detail", {
+      method: "POST",
+      handler: (c) => detail(c, sources),
+    }),
+  ];
+}
+
+async function listSources(c: ContextWithMastra, sources: Sources) {
+  return c.json({ sources: await sources.list() });
+}
+
+async function feed(c: ContextWithMastra, sources: Sources) {
+  const input = feedQuery.safeParse(c.req.query());
+  if (!input.success) return c.json({ error: "invalid_request" }, 400);
+  if (!sources.has(input.data.sourceId)) {
+    return c.json({ error: "unknown_source" }, 404);
+  }
+
+  try {
+    return c.json(await sources.feed(input.data.sourceId, c.req.raw.signal));
+  } catch (error) {
+    return failure(c, error);
+  }
+}
+
+async function search(c: ContextWithMastra, sources: Sources) {
+  const input = searchBody.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: "invalid_request" }, 400);
+  if (!sources.has(input.data.sourceId)) {
+    return c.json({ error: "unknown_source" }, 404);
+  }
+
+  try {
+    return c.json(await sources.search(
+      input.data.sourceId,
+      input.data.keyword,
+      c.req.raw.signal,
+    ));
+  } catch (error) {
+    return failure(c, error);
+  }
+}
+
+async function detail(c: ContextWithMastra, sources: Sources) {
+  const input = detailBody.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: "invalid_request" }, 400);
+  if (!sources.has(input.data.sourceId)) {
+    return c.json({ error: "unknown_source" }, 404);
+  }
+
+  try {
+    return c.json(await sources.detail(
+      input.data.sourceId,
+      input.data.id,
+      input.data.token || undefined,
+      c.req.raw.signal,
+    ));
+  } catch (error) {
+    return failure(c, error);
+  }
+}
+
+function failure(c: ContextWithMastra, error: unknown) {
+  if (error instanceof SourceError) {
+    return c.json({ error: error.code }, sourceErrorStatus(error.code));
+  }
+  console.error("[sources] request failed", error);
+  return c.json({ error: "source_unavailable" }, 502);
+}

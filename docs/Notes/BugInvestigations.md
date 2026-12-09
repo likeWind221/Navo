@@ -4,6 +4,8 @@
 
 当前缺陷状态和逐项关闭条件见 [Bug 跟踪](../Bugs.md)。
 
+- [BUG-052：小红书风控页被误判为登录失效](#bugfix-bug-052-risk-page)
+- [BUG-051：小红书检索发布时间恒缺失](#bugfix-bug-051-publish-time)
 - [BUG-050：本机 Web 工作区连接](#bugfix-bug-050-web-workspace-fetch)
 
 - [67：Bug 跟踪机制与 F9.8 已知问题交接](#devlog-bug-tracking)
@@ -2615,3 +2617,68 @@ Web 传输的默认实现通过 `globalThis.fetch(input, init)` 发起请求，�
 ### 后续
 
 工作区使用 `pnpm web` 的实际监听地址。当前 head CI 与合并状态见[跟踪条目](../Bugs.md)。
+
+<a id="bugfix-bug-051-publish-time"></a>
+
+## BUG-051 小红书检索发布时间恒缺失
+
+### 现象与复现
+
+2026-12-09 检查 F1.1 连接器时，对 `POST /navo/v1/search` 取两个关键词各 20 条结果，`publishedAt` 出现 0 次。映射代码已经读取 `card.time` 与 `card.lastUpdateTime`，说明平台在搜索路径上根本不返回这些字段。
+
+### 已证实事实与根因
+
+真实搜索响应 `/api/sns/web/v1|v2/search/notes` 的 `note_card` 完整字段里没有 `time`、`publish_time`、`create_time`、`last_update_time`、`ip_location`；唯一的时间信息是 `corner_tag_info` 中 `{ "type": "publish_time", "text": "06-15" }` 这类月-日短文本，没有年份。
+
+笔记 ID 为 24 位 ObjectId 形态，前 8 位十六进制是秒级 Unix 时间戳。抽样对照详情页 `__INITIAL_STATE__.note.noteDetailMap[id].note.time`：`6a2b79340000000008030913` 两侧均为 `1781233972000`，`6a5d2ab7000000000c003000` 两侧均为 `1784490679000`，完全相等；`6a6803b0000000001101b33e` ID 推导 `2026-07-28T01:19:44Z`、详情 `2026-07-30T04:10:04Z`，相差 2 天（该笔记详情时间更晚）。同一条笔记的角标文本 `06-15` 与实际时间 `2026-06-12` 也不一致，因此角标文本不作为时间来源。
+
+### 修复内容
+
+`Backend/sources/xiaohongshu/map.ts` 新增 `notePublishTime(id)`：只接受 24 位十六进制 ID，取前 8 位换算秒级时间，并限制在 2013-06-01 至当前时间加 1 天之间，超出范围视为无值。`mapFeed` 的时间优先级改为 `card.time` / `card.publishTime` / `card.publish_time` → ID 推导 → `card.lastUpdateTime` / `card.last_update_time`。`search.ts` 的 DOM 兜底路径同样用 ID 推导补充 `publishedAt`。
+
+### 验证结果与边界
+
+`pnpm test` 4 个文件 24 项通过（新增 2 项覆盖 ID 推导、显式时间优先、非 ObjectId 与越界前缀），`pnpm typecheck` 通过。本机真实检索关键词 `Mastra`、`露营装备` 各 20 条，`publishedAt` 覆盖率 40/40，其中 `Mastra` 首条为 `2026-06-12T03:12:52.000Z`，与详情页时间一致。
+
+边界：ID 前缀是笔记创建时间，笔记被编辑或重发时与详情页 `note.time` 可能相差数天；ID 不是 24 位十六进制的形态（例如部分旧笔记或非笔记卡片）仍然没有 `publishedAt`；时间输出为 UTC ISO 8601，客户端展示时需按本地时区转换。搜索页角标月-日与推导值可能不一致，未采用。
+
+### 后续
+
+当前 head CI 与合并状态见[跟踪条目](../Bugs.md)。若前端需要“最近编辑时间”，应另加字段，不复用 `publishedAt`。
+
+<a id="bugfix-bug-052-risk-page"></a>
+
+## BUG-052 小红书风控页被误判为登录失效
+
+### 现象与复现
+
+2026-12-09 联调 F1.1a 详情读取时，首条笔记页跳转到 `/website-login/error?redirectPath=...&error_code=300012&error_msg=当前网络存在风险，请切换可靠网络后重试`，页面标题「安全限制」。按旧分类，该路径匹配 `/website-login` 前缀，会被判为登录页：返回 409 `source_login_required` 并把 `session.json` 从 `authorized` 改成 `expired`。实际账号仍可用，同一时段推荐流与搜索均正常返回。
+
+### 已证实事实与根因
+
+拦截路径只按前缀区分：`/website-login/captcha` 归为风控，其余 `/website-login/*` 一律归为登录。小红书的「安全限制」页使用 `/website-login/error` 路径，因此落到登录分支。同一次联调中，详情请求先读到页面状态并返回 200，随后页面才跳转到风控页，说明只读一次状态、返回前不复查跳转，会把已不可读的笔记当作成功返回。
+
+### 修复内容
+
+`classifyBlockedPath` 把 `/website-login/error` 与 `/website-login/captcha` 都归为 `verification`，只有真正的 `/website-login` 页才是 `login`。详情读取要求当前路径仍以 `/explore/{id}` 开头，并在返回前再执行一次阻塞检查；搜索与推荐沿用同一 `guard.ts` 检查。
+
+### 验证结果与边界
+
+路径分类新增单元测试断言（`/website-login/error` → `verification`），`pnpm test` 4 个文件 29 项、`pnpm typecheck` 通过。修复后同一笔记的详情请求返回 200 并带完整字段，说明该次风控已自行解除；此后未再触发风控页，503 的真实返回码尚未在真实页面复验。
+
+边界：识别依赖 URL 路径，若小红书改用其他风控路径或在前端弹层中拦截（页面不跳转），当前只靠 `.login-container` 可见性判断，仍可能漏判。
+
+### 后续
+
+真实风控页复验与当前 head CI 状态见[跟踪条目](../Bugs.md)。
+
+### 风控触发因素与直连修复（2026-12-09 续）
+
+同一轮联调中补查了风控来源：
+
+- 浏览器出口 IP 为 `37.9.33.114`（美国加州，G-Core Labs 机房），说明 Playwright 的 Chromium 跟随了系统代理 `127.0.0.1:7897`；小红书对大陆账号 + 境外机房 IP 直接给「当前网络存在风险」。
+- `navigator.userAgent` 带 `HeadlessChrome/159.0.8154.6`，自动化浏览器特征未处理。
+- 被拒端点是 `edith.xiaohongshu.com/api/sns/web/v1/login/activate`，属于页面级登录态激活；推荐流与搜索读取的是页面状态，不经过该端点，所以同时间段正常。
+- 短时间大量「启动浏览器 → 多次导航 → 关闭」会反复触发登录态激活，放大命中概率。
+
+修复：`launchProfile` 默认加 `--proxy-server=direct://`，把小红书流量改回直连，需要代理时用 `NAVO_XHS_PROXY` 覆盖。验证一次：`/explore` 直连打开正常，`feeds` 35 条、`loggedIn` 为真，无风控跳转；同时浏览器访问境外 `api.ipify.org` 失败，确认不再走代理。UA 仍是 headless 特征，尚未修改。
