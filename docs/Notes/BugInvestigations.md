@@ -2644,7 +2644,7 @@ Web 传输的默认实现通过 `globalThis.fetch(input, init)` 发起请求，�
 
 ### 后续
 
-当前 head CI 与合并状态见[跟踪条目](../Bugs.md)。若前端需要“最近编辑时间”，应另加字段，不复用 `publishedAt`。
+收尾复验的后端 29 项测试、类型检查和构建通过。[PR #138](https://github.com/likeWind221/Navo/pull/138) 的代码提交 `6cf879c` 已通过 [CI](https://github.com/likeWind221/Navo/actions/runs/48323131945)。合并状态见 PR。
 
 <a id="bugfix-bug-052-risk-page"></a>
 
@@ -2670,13 +2670,13 @@ Web 传输的默认实现通过 `globalThis.fetch(input, init)` 发起请求，�
 
 ### 后续
 
-真实风控页复验与当前 head CI 状态见[跟踪条目](../Bugs.md)。
+该路径的分类逻辑随 [PR #138](https://github.com/likeWind221/Navo/pull/138) 交付。真实风控页的 503 和会话不变仍待复验，见[跟踪条目](../Bugs.md)。
 
 ### 风控触发因素与直连修复（2026-12-09 续）
 
 同一轮联调中补查了风控来源：
 
-- 浏览器出口 IP 为 `37.9.33.114`（美国加州，G-Core Labs 机房），说明 Playwright 的 Chromium 跟随了系统代理 `127.0.0.1:7897`；小红书对大陆账号 + 境外机房 IP 直接给「当前网络存在风险」。
+- 触发安全限制时，Playwright 的 Chromium 跟随了系统代理，使用境外机房出口。这是观察到的因素，单次记录无法独立确认平台的判定规则。
 - `navigator.userAgent` 带 `HeadlessChrome/159.0.8154.6`，自动化浏览器特征未处理。
 - 被拒端点是 `edith.xiaohongshu.com/api/sns/web/v1/login/activate`，属于页面级登录态激活；推荐流与搜索读取的是页面状态，不经过该端点，所以同时间段正常。
 - 短时间大量「启动浏览器 → 多次导航 → 关闭」会反复触发登录态激活，放大命中概率。

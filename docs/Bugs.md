@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-- [ ] BUG-052：小红书 `/website-login/error`（安全限制、`error_code=300012`）被当成登录页，会把会话误标为 `expired` 并返回 409；已改判风控返回 503，单测通过。触发源已查明：浏览器跟随系统代理走了境外机房 IP，已改为默认直连。真实风控页复验与当前 head CI 待做，见 [201](Notes/BugInvestigations.md#bugfix-bug-052-risk-page)。
-- [ ] BUG-051：小红书检索结果 `publishedAt` 恒缺失（搜索卡片无时间字段，字段映射只能拿到空值）；已改为按笔记 ID 前 8 位时间戳推导，本机单测与真实检索 40/40 条通过，待当前 head CI 与合并，见 [200](Notes/BugInvestigations.md#bugfix-bug-051-publish-time)。
+- [ ] BUG-052：小红书 `/website-login/error`（安全限制、`error_code=300012`）被当成登录页，会把会话误标为 `expired` 并返回 409；已改判风控返回 503，单测通过。出现安全限制时，浏览器跟随系统代理使用了境外机房出口。默认直连后验证首页正常，真实风控页的 503 和会话保留仍待复验。见 [201](Notes/BugInvestigations.md#bugfix-bug-052-risk-page)。
+- [x] BUG-051：小红书检索结果 `publishedAt` 恒缺失。搜索卡片无完整时间时，使用笔记 ID 前 8 位推导。本机单测、真实检索 40/40 条与 [PR #138 的代码检查](https://github.com/likeWind221/Navo/actions/runs/48323131945)已通过。见 [200](Notes/BugInvestigations.md#bugfix-bug-051-publish-time)。
 - [ ] BUG-050：本机 Web 显示「后端未连接」。已修复浏览器请求调用，隔离 Host 的浏览器复验通过，待当前 head CI 与合并。见[本机 Web 工作区连接](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch)。
 
 - [ ] BUG-049：用户报告 Node 对话记录再次变空；已接入 Node 会话定位及有效历史，前端检查通过，实际现场和桌面验收由用户进行，见 [199](Notes/BugInvestigations.md#bugfix-bug-049-node-history)。
@@ -96,7 +96,7 @@
 | ID | 优先级 / 所属端 | 现象与影响 | 证据与归因状态 | 关闭条件 | 笔记 |
 |---|---|---|---|---|---|
 | BUG-052 | P2 / 后端来源连接器 | 详情页跳转到 `/website-login/error` 时被当作登录失效，返回 409 并把 `session.json` 改成 `expired`，用户重新登录也无法解决 | 实测跳转 URL 含 `error_code=300012`，页面标题「安全限制」；旧分类只按 `/website-login` 前缀判断 | 该路径归类为风控并返回 503、不改写会话状态；路径分类有单元测试，真实风控页复验与当前 head CI 通过 | [201：本机已修复](Notes/BugInvestigations.md#bugfix-bug-052-risk-page) |
-| BUG-051 | P2 / 后端来源连接器 | 小红书检索条目 `publishedAt` 恒空，客户端无法按时间排序或展示发布时间 | 搜索接口 `note_card` 不含任何时间字段，只有角标短文本；笔记 ID 前 8 位十六进制等于详情页 `note.time`（秒级），3 条抽样中 2 条完全相等 | 真实检索条目全部带 `publishedAt`，推导规则有单元测试，本机验证与当前 head CI 通过 | [200：本机已修复](Notes/BugInvestigations.md#bugfix-bug-051-publish-time) |
+| BUG-051 | P2 / 后端来源连接器 | 小红书检索条目 `publishedAt` 恒空，客户端无法按时间排序或展示发布时间 | 搜索接口 `note_card` 只有角标短文本；笔记 ID 前 8 位可推导秒级时间戳，抽样 3 条中有 2 条与详情页 `note.time` 完全相等 | 真实检索 40/40 条带 `publishedAt`，推导规则单测、本机验证与 PR CI 通过 | [200：已验证](Notes/BugInvestigations.md#bugfix-bug-051-publish-time) |
 | BUG-050 | P1 / Web 工作区 | 项目列表显示后端未连接，普通会话请求也会受影响 | 同源接口返回 200 时浏览器仍复现。修复原生 fetch 的调用上下文后，两项浏览器复验通过 | 浏览器读取项目列表并收到普通会话回复，定向回归和当前 head CI 通过并合并 | [本机已修复](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch) |
 | BUG-049 | P1 / 前端会话 | Node 对话区域为空，无法查看此前记录 | 用户截图；已接入项目会话恢复 RPC 和已有 Session 历史接口，前端 209 项测试、类型检查和构建通过；未读取现场历史 | 正确定位已存在 Node 会话并展示有效历史，区分尚未建立与不可读，验证刷新、重启及新消息衔接和真实现场；完整验证与当前 head CI 通过 | [199：待用户桌面验收](Notes/BugInvestigations.md#bugfix-bug-049-node-history) |
 | BUG-048 | P1 / 前端 | 未提交作业的 Node 错误显示验收卡片，退回按钮不可用 | 前端曾将 reviewPending 当作展示条件；后端 reviewPending 不等于提交作业。用户明确验收卡片须等待提交工具，已改为要求 submitted 状态及作业数据 | 未提交及普通回合结束不展示，成功提交后在回复下方展示并可验收；完成真实桌面验收及当前 head CI | [197：待验收](Notes/BugInvestigations.md#bugfix-bug-048-node-review) |
