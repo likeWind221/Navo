@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig } from "electron-vite";
 import react from "@vitejs/plugin-react";
+import { mockFeedApi } from "./scripts/dev/mock-api.js";
 
 export default defineConfig({
   main: {
@@ -8,10 +9,7 @@ export default defineConfig({
       externalizeDeps: true,
       rollupOptions: {
         external: ["vite", "@vitejs/plugin-react"],
-        input: {
-          index: resolve("electron/main.ts"),
-          roadmap: resolve("scripts/qa/roadmap.ts"),
-        },
+        input: { index: resolve("electron/main.ts") },
       },
     },
   },
@@ -27,6 +25,6 @@ export default defineConfig({
         "@": resolve("src"),
       },
     },
-    plugins: [react()],
+    plugins: [react(), mockFeedApi()],
   },
 });

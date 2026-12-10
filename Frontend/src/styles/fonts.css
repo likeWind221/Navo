@@ -1,0 +1,36 @@
+/* OPPO Sans —— 自托管 woff2，官方站点发布的 3.0 中文字体文件（Regular / Medium / Bold 各一个全量文件）。
+   来源：https://www.oppo.com/cn/ 官方 @font-face 资产（OPPOSans3.0cn-*.woff2）。
+   许可：OPPO Sans 由 OPPO 广东移动通信有限公司发布，个人与商业用途均可免费使用，
+   禁止二次改编、单独售卖和另设下载渠道；详见 src/assets/fonts/LICENSE.md。
+   文件名走 Vite 资源管线，Electron 的 file:// 运行时也能正确解析相对路径。
+
+   为什么不做子集 / 不按 unicode-range 切片：
+   卡片标题、摘要、作者名都来自小红书笔记，是动态内容。按项目文案做静态子集会保证缺字
+   （生僻字直接变豆腐块）；按字频切成 multi-range 分片虽然能少下几百 KB，但会让字体分片
+   数量、CSS 体积和回退时机都变得难以解释，收益不值这份复杂度。上一轮的实测结论记在
+   Frontend/qa-output/design/CLEANUP.md，需要时再按那份数据重新决策。
+   所以这里保留全量三个文件，宁可首屏多下字体，也不让动态内容缺字。 */
+
+@font-face {
+  font-family: "OPPO Sans";
+  src: url("../assets/fonts/OPPOSans3.0cn-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OPPO Sans";
+  src: url("../assets/fonts/OPPOSans3.0cn-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OPPO Sans";
+  src: url("../assets/fonts/OPPOSans3.0cn-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

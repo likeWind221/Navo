@@ -10,7 +10,7 @@ function createWindow(page: URL): void {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    backgroundColor: "#f4f1ea",
+    backgroundColor: "#e5dac4",
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   window.on("ready-to-show", () => window.show());
