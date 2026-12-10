@@ -67,8 +67,9 @@
   --red-40: #ba1a1a;
   --red-90: #ffdad6;
 
-  /* 背景：纯白，不用光晕与渐变 */
+  /* 背景：白色主面 + 浅灰外壳（顶栏与侧栏） */
   --bg-canvas: var(--neutral-100);
+  --bg-chrome: var(--neutral-92);
   --bg-surface: var(--neutral-100);
   --bg-raised: var(--neutral-100);
   --bg-inset: var(--nv-95);
@@ -181,7 +182,7 @@
   --control-md: 40px;
   --control-lg: 48px;
   --control-xl: 56px;
-  --rail-width: 76px;
+  --rail-width: 60px;
   --panel-width: 244px;
   --content-max: 1240px;
   --measure: 66ch;

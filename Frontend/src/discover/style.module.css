@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: var(--bg-canvas);
+  background: var(--bg-chrome);
   color: var(--fg);
 }
 
@@ -39,25 +39,33 @@
   flex: none;
   align-items: center;
   gap: var(--space-3);
-  padding-inline: var(--space-4);
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-canvas);
+  padding-right: var(--space-4);
+  background: var(--bg-chrome);
 }
 
+/* 折叠键占住 rail 的宽度，让 logo 的起点与展开后的侧栏内容对齐 */
 .topbarStart {
-  display: flex;
+  display: grid;
+  width: var(--rail-width);
   flex: none;
-  align-items: center;
-  gap: var(--space-2);
+  place-items: center;
 }
 
 .wordmark {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin-left: 4px;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
   line-height: 1;
+  white-space: nowrap;
+}
+
+.wordmarkSuffix {
+  margin-left: 2px;
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
 }
 
 .wordmarkMark {
@@ -90,7 +98,6 @@
     border-color var(--dur-2) var(--ease-out),
     box-shadow var(--dur-2) var(--ease-out);
 }
-
 .searchBar:hover:not(:focus-within) {
   border-color: var(--line-strong);
 }
@@ -118,9 +125,14 @@
   height: 100%;
 }
 
-.searchSubmit {
+/* 提交键做成与 pill 同心的圆形。Button 的尺寸按 data-size 定义，
+   这里叠一个同名类提高权重才能压过它，避免引 !important。 */
+.searchBar .searchSubmit.searchSubmit {
+  width: 32px;
+  height: 32px;
   flex: none;
-  margin-right: 3px;
+  margin-right: 4px;
+  border-radius: var(--radius-full);
 }
 
 .topbarEnd {
@@ -150,14 +162,13 @@
   flex: none;
   align-self: flex-start;
   height: calc(100dvh - var(--topbar-h));
-  border-right: 1px solid var(--line);
-  background: var(--bg-canvas);
+  background: var(--bg-chrome);
 }
 
 .sidebarInner {
   display: flex;
   height: 100%;
-  background: var(--bg-canvas);
+  background: var(--bg-chrome);
 }
 
 .rail {
@@ -166,8 +177,8 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-5);
-  padding: var(--space-5) var(--space-2);
-  border-right: 1px solid var(--line);
+  padding: var(--space-4) var(--space-2);
+  border-right: 1px solid var(--line-soft);
 }
 
 .railItem {
@@ -321,7 +332,9 @@
   position: relative;
   min-width: 0;
   flex: 1;
-  padding: var(--space-9) clamp(var(--space-5), 4vw, var(--space-10)) var(--space-10);
+  padding: var(--space-8) clamp(var(--space-5), 4vw, var(--space-10)) var(--space-10);
+  border-top-left-radius: var(--radius-lg);
+  background: var(--bg-canvas);
   overflow-x: clip;
 }
 
@@ -832,18 +845,13 @@
     padding-inline: var(--space-2);
   }
 
+  .topbarStart {
+    width: auto;
+  }
+
+  /* 窄屏把品牌位置让给搜索框 */
   .wordmark {
-    font-size: var(--text-md);
-  }
-
-  .wordmarkMark {
-    width: 26px;
-    height: 26px;
-  }
-
-  .wordmarkMark svg {
-    width: 15px;
-    height: 15px;
+    display: none;
   }
 
   .searchBar {
@@ -883,11 +891,6 @@
     pointer-events: auto;
   }
 
-  .searchSubmit {
-    width: var(--control-sm);
-    height: var(--control-sm);
-  }
-
   .sidebar[data-open="true"] .sidebarInner {
     transform: none;
   }
@@ -904,6 +907,7 @@
 
   .main {
     padding: var(--space-6) var(--space-4) var(--space-8);
+    border-top-left-radius: 0;
   }
 
   .title {
@@ -929,11 +933,6 @@
   }
 }
 
-@media (max-width: 520px) {
-  .wordmarkText {
-    display: none;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .pulse {

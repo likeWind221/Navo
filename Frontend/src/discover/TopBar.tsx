@@ -31,11 +31,12 @@ export function TopBar({ sidebarId, sidebarOpen, onToggleSidebar, keyword, onKey
         ariaControls={sidebarId}
         onClick={onToggleSidebar}
       />
-      <span className={styles.wordmark}>
-        <span className={styles.wordmarkMark} aria-hidden="true"><Leaf /></span>
-        <span className={styles.wordmarkText}>Navo</span>
-      </span>
     </div>
+
+    <span className={styles.wordmark}>
+      <span className={styles.wordmarkMark} aria-hidden="true"><Leaf /></span>
+      <span className={styles.wordmarkText}>Navo<span className={styles.wordmarkSuffix}> Discover</span></span>
+    </span>
 
     <form className={styles.searchBar} role="search" onSubmit={submitSearch}>
       <Search className={styles.searchIcon} aria-hidden="true" />
