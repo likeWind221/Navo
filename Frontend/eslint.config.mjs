@@ -14,7 +14,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["out/**", "node_modules/**", "qa-output/**", "src/assets/**"],
+    ignores: ["out/**", "dist/**", "node_modules/**", "qa-output/**", "src/assets/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
