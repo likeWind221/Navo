@@ -5,7 +5,7 @@
 | 想找什么 | 从这里读 |
 | --- | --- |
 | 独立 Web 前端 | [Vite 配置](../Frontend/vite.config.ts) · [React 入口](../Frontend/src/main.tsx) · [页面装配](../Frontend/src/App.tsx) |
-| Discover 页面 | [发现页](../Frontend/src/discover/Discover.tsx) · [内容源侧栏](../Frontend/src/discover/Sources.tsx) · [卡片与预览](../Frontend/src/discover/Entry.tsx) · [排序规则](../Frontend/src/discover/sort.ts) |
+| Discover 页面 | [顶栏与全局搜索](../Frontend/src/discover/TopBar.tsx) · [发现页](../Frontend/src/discover/Discover.tsx) · [内容源侧栏](../Frontend/src/discover/Sources.tsx) · [卡片与预览](../Frontend/src/discover/Entry.tsx) · [排序规则](../Frontend/src/discover/sort.ts) |
 | Discover Feed 与客户端 | [加载与取消](../Frontend/src/discover/feed.ts) · [Feed 类型与响应校验](../Frontend/src/api/feed.ts) · [HTTP 客户端与事件流](../Frontend/src/api/client.ts) |
 | 组件层 | [统一入口](../Frontend/src/ui/index.ts) · 每个组件一个 `*.module.css`：Button/IconButton/Input/Select/Card/Badge/Tabs/Dialog/Toast/Tooltip/Skeleton |
 | 样式与设计 token | [样式装配](../Frontend/src/styles.css) · [tokens](../Frontend/src/styles/tokens.css)（M3 tonal palette → 语义变量；种子色 #0B57D0，白瓷蓝主题） · [动效与 reduce 偏好](../Frontend/src/styles/motion.css) · [自托管字体](../Frontend/src/styles/fonts.css) |

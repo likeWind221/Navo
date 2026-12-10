@@ -11,6 +11,9 @@ export interface IconButtonProps {
   readonly disabled?: boolean;
   readonly onClick?: () => void;
   readonly type?: "button" | "submit";
+  /** 用在折叠按钮上，向读屏器说明它控制哪块内容 */
+  readonly ariaExpanded?: boolean;
+  readonly ariaControls?: string;
 }
 
 /** 纯图标按钮：统一由 label 兜住 aria-label，避免出现没有名字的按钮。 */
@@ -23,12 +26,16 @@ export function IconButton({
   disabled,
   onClick,
   type = "button",
+  ariaExpanded,
+  ariaControls,
 }: IconButtonProps): React.JSX.Element {
   return <Button
     variant={variant}
     size={size}
     className={className}
     aria-label={label}
+    aria-expanded={ariaExpanded}
+    aria-controls={ariaControls}
     icon={icon}
     disabled={disabled}
     onClick={onClick}
