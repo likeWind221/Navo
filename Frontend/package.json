@@ -17,7 +17,9 @@
     "preview": "electron-vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "qa:discover": "node scripts/qa/discover.mjs"
+    "qa:discover": "node scripts/qa/discover.mjs",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
   },
   "dependencies": {
     "lucide-react": "1.89.0",
@@ -25,14 +27,20 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "@playwright/test": "1.65.2",
     "@types/node": "24.13.3",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
+    "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "5.2.0",
     "electron": "44.2.0",
     "electron-vite": "5.0.0",
-    "typescript": "7.0.2",
+    "eslint": "9.39.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.75.0",
     "vite": "7.3.6",
     "vitest": "4.1.11"
   },

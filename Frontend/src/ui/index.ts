@@ -1,5 +1,5 @@
 /* 组件层统一入口：页面只从 "@/ui" 取控件，不再直接写 <button>/<input> 的样式变体。
-   Icon 是旧工作区原型专用的图标系统（reicon + 自绘），按明确路径 "@/ui/Icon" 引用。 */
+   图标统一用 lucide-react，组件层不再自带图标集。 */
 
 export { cx } from "./cx";
 
@@ -20,8 +20,6 @@ export type { CardProps, CardVariant } from "./Card";
 
 export { Badge } from "./Badge";
 export type { BadgeProps, BadgeSize, BadgeVariant } from "./Badge";
-
-export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
 
 export { Dialog, DialogClose, DialogContent, DialogTrigger } from "./Dialog";
 

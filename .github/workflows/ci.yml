@@ -77,3 +77,8 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
+      - name: Lint Frontend
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          pnpm -C Frontend lint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
