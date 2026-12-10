@@ -14,3 +14,5 @@ venv/
 snapshots/
 # 第三方参考源码（不纳入版本库，仅本地研究用）
 deepseek-harness/
+# Orca 的 worktree/备份目录，实际目录名以空格开头（" .orca"），空格属于模式本身，勿删
+/ .orca/
