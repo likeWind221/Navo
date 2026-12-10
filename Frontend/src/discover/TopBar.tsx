@@ -1,72 +1,30 @@
-import type { FormEvent, RefObject } from "react";
-import { CircleHelp, Leaf, Menu, Search, X } from "lucide-react";
-import { IconButton, Input } from "@/ui";
-import { feedKeywordLimit } from "../api/feed.js";
+import { CircleHelp, Leaf, Menu } from "lucide-react";
+import { IconButton } from "@/ui";
 import styles from "./style.module.css";
 
-/** 顶栏：最左侧是侧边栏折叠键，中间是全局搜索，右侧收着帮助与身份。 */
-export function TopBar({ sidebarId, sidebarOpen, onToggleSidebar, keyword, onKeywordChange, onSubmit, onClear, inputRef, sourceName }: {
+/** 顶栏：只留品牌与身份，搜索入口在内容纸面的标题下方。
+    桌面端的收起/展开控件在轨道顶部（和轨道图标同形同位置）；
+    那个控件在手机抽屉收起时看不见，所以窄屏另外在顶栏留一个抽屉入口。 */
+export function TopBar({ sidebarId, sidebarOpen, onToggleSidebar }: {
   readonly sidebarId: string;
   readonly sidebarOpen: boolean;
   readonly onToggleSidebar: () => void;
-  readonly keyword: string;
-  readonly onKeywordChange: (value: string) => void;
-  readonly onSubmit: (value: string) => void;
-  readonly onClear: () => void;
-  readonly inputRef: RefObject<HTMLInputElement | null>;
-  readonly sourceName: string;
 }): React.JSX.Element {
-  function submitSearch(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    onSubmit(keyword);
-  }
-
   return <header className={styles.topbar}>
-    <div className={styles.topbarStart}>
-      <IconButton
-        label={sidebarOpen ? "收起侧边栏" : "展开侧边栏"}
-        icon={<Menu aria-hidden="true" />}
-        size="icon"
-        ariaExpanded={sidebarOpen}
-        ariaControls={sidebarId}
-        onClick={onToggleSidebar}
-      />
-    </div>
+    <IconButton
+      label={sidebarOpen ? "收起内容源" : "打开内容源"}
+      icon={<Menu aria-hidden="true" />}
+      size="icon"
+      className={styles.topbarMenu}
+      ariaExpanded={sidebarOpen}
+      ariaControls={sidebarId}
+      onClick={onToggleSidebar}
+    />
 
     <span className={styles.wordmark}>
       <span className={styles.wordmarkMark} aria-hidden="true"><Leaf /></span>
       <span className={styles.wordmarkText}>Navo<span className={styles.wordmarkSuffix}> Discover</span></span>
     </span>
-
-    <form className={styles.searchBar} role="search" onSubmit={submitSearch}>
-      <Search className={styles.searchIcon} aria-hidden="true" />
-      <Input
-        ref={inputRef}
-        type="search"
-        variant="bare"
-        size="md"
-        className={styles.searchInput}
-        aria-label={`搜索${sourceName}笔记`}
-        placeholder="搜索关键词、主题或作者"
-        maxLength={feedKeywordLimit}
-        value={keyword}
-        onChange={event => onKeywordChange(event.target.value)}
-      />
-      {keyword !== "" && <IconButton
-        label="清空搜索"
-        icon={<X aria-hidden="true" />}
-        size="icon-sm"
-        onClick={onClear}
-      />}
-      <IconButton
-        label="搜索"
-        icon={<Search aria-hidden="true" />}
-        variant="primary"
-        size="icon"
-        type="submit"
-        className={styles.searchSubmit}
-      />
-    </form>
 
     <div className={styles.topbarEnd}>
       <IconButton label="帮助" icon={<CircleHelp aria-hidden="true" />} size="icon" />

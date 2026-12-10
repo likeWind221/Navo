@@ -35,6 +35,20 @@
   translate: -50% -3px;
 }
 
+/* 侧栏收窄后，图标按钮的提示放在右侧，避免压住下一个图标 */
+.wrap[data-side="right"] .bubble {
+  top: 50%;
+  bottom: auto;
+  left: calc(100% + 10px);
+  translate: -4px -50%;
+}
+
+.wrap[data-side="right"]:hover .bubble,
+.wrap[data-side="right"]:focus-within .bubble {
+  translate: 0 -50%;
+  transition-delay: 0ms;
+}
+
 .wrap:hover .bubble,
 .wrap:focus-within .bubble {
   opacity: 1;
