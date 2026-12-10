@@ -13,10 +13,15 @@ body,
   height: 100%;
 }
 
+/* 侧栏宽度过渡会带动正文宽度变化，常驻滚动条槽位可避免滚动条闪烁与横向抖动 */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   min-width: 320px;
-  background: var(--bg-canvas);
+  background: var(--bg-chrome);
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: var(--text-md);
