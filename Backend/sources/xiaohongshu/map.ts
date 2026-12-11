@@ -37,6 +37,7 @@ export function mapFeed(value: unknown): SourceEntry | undefined {
   const type = noteType(text(card.type));
   const author = mapAuthor(card.user);
   const cover = mapCover(card.cover);
+  const stats = mapStats(card.interactInfo ?? card.interact_info);
   const publishedAt = firstIso(card.time, card.publishTime, card.publish_time)
     ?? notePublishTime(id)
     ?? firstIso(card.lastUpdateTime, card.last_update_time);
@@ -48,6 +49,7 @@ export function mapFeed(value: unknown): SourceEntry | undefined {
     url: noteUrl(id, token),
     ...(author ? { author } : {}),
     ...(cover ? { cover } : {}),
+    ...(stats ? { stats } : {}),
     ...(publishedAt ? { publishedAt } : {}),
   };
 }
@@ -141,7 +143,10 @@ function mapAuthor(value: unknown): SourceEntry["author"] | undefined {
   const name = text(user.nickname) ?? text(user.nickName) ?? text(user.nick_name);
   if (!name) return undefined;
   const id = text(user.userId) ?? text(user.user_id);
-  return id ? { id, name } : { name };
+  const avatar = text(user.avatar) ?? text(user.avatarUrl) ?? text(user.avatar_url)
+    ?? text(user.image) ?? text(user.images);
+  const avatarUrl = avatar?.startsWith("//") ? `https:${avatar}` : avatar;
+  return { name, ...(id ? { id } : {}), ...(avatarUrl ? { avatarUrl } : {}) };
 }
 
 function mapStats(value: unknown): SourceStats | undefined {

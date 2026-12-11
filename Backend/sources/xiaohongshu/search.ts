@@ -23,7 +23,7 @@ export async function searchXiaohongshu(
   signal: AbortSignal,
 ): Promise<readonly SourceEntry[]> {
   signal.throwIfAborted();
-  const page = await getPage();
+  const page = await getPage({ skipMedia: true });
   const closePage = () => { void page.close().catch(() => undefined); };
   signal.addEventListener("abort", closePage, { once: true });
   signal.throwIfAborted();
@@ -55,12 +55,12 @@ export async function searchXiaohongshu(
         continue;
       }
 
-      if (state.kind === "ready") return finish(mapFeeds(state.feeds));
-      if (state.kind === "empty" && payload?.kind === "empty") return finish([]);
+      if (state.kind === "ready") return finish(page, mapFeeds(state.feeds));
+      if (state.kind === "empty" && payload?.kind === "empty") return finish(page, []);
       if (state.kind === "failed" && payload?.kind === "error") {
         throw new SourceError("source_unavailable");
       }
-      if (payload?.kind === "ok") return finish(mapFeeds(payload.items));
+      if (payload?.kind === "ok") return finish(page, mapFeeds(payload.items));
 
       await page.waitForTimeout(250);
     }
@@ -135,18 +135,18 @@ async function readSearchResponse(
   }
 }
 
-async function finish(entries: readonly SourceEntry[]): Promise<readonly SourceEntry[]> {
-  await confirmAuthorized();
+async function finish(page: Page, entries: readonly SourceEntry[]): Promise<readonly SourceEntry[]> {
+  await confirmAuthorized(page);
   return entries;
 }
 
 async function fallback(page: Page): Promise<readonly SourceEntry[]> {
   await checkBlocked(page);
   const entries = await readCards(page);
-  if (entries.length > 0) return finish(entries);
+  if (entries.length > 0) return finish(page, entries);
 
   const text = await page.locator("body").innerText().catch(() => "");
-  if (/暂无|没有找到|无相关结果/.test(text)) return finish([]);
+  if (/暂无|没有找到|无相关结果/.test(text)) return finish(page, []);
 
   console.error(`[xiaohongshu] 未识别的搜索页: ${page.url()} ${await page.title().catch(() => "")}`);
   throw new SourceError("source_unavailable");

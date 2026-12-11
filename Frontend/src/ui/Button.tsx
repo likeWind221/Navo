@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
 import styles from "./Button.module.css";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "outline" | "danger" | "link";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "glass" | "outline" | "danger" | "link";
 export type ButtonSize = "xs" | "sm" | "md" | "lg" | "icon-sm" | "icon" | "icon-lg";
 
 export interface ButtonProps extends ComponentProps<"button"> {
@@ -13,7 +13,6 @@ export interface ButtonProps extends ComponentProps<"button"> {
   readonly icon?: ReactNode;
 }
 
-/** 统一按钮：变体只描述“语义强弱”，尺寸只描述“占位大小”，两者互不耦合。 */
 export function Button({
   variant = "primary",
   size = "md",

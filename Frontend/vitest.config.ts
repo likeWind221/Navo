@@ -2,7 +2,22 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["electron/**/*.spec.ts", "src/**/*.spec.{ts,tsx}"],
-    testTimeout: 10_000,
+    projects: [
+      {
+        test: {
+          name: "unit",
+          include: ["test/unit/**/*.spec.{ts,tsx}"],
+          testTimeout: 10_000,
+        },
+      },
+      {
+        test: {
+          name: "browser",
+          include: ["test/browser/**/*.spec.ts"],
+          testTimeout: 90_000,
+          fileParallelism: false,
+        },
+      },
+    ],
   },
 });

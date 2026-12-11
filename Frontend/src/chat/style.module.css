@@ -1,0 +1,138 @@
+.chat:not([hidden]) {
+  display: flex;
+  min-width: 0;
+  height: calc(100dvh - var(--topbar-h));
+  flex: 1;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--line);
+  background: var(--bg-canvas);
+}
+
+.header {
+  display: flex;
+  min-height: 62px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-inline: clamp(var(--space-4), 4vw, var(--space-8));
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.header h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.transcript {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-4);
+}
+
+.transcript:focus-visible {
+  outline-offset: -2px;
+}
+
+.empty {
+  display: grid;
+  min-height: 100%;
+  align-content: center;
+  gap: var(--space-2);
+  padding-block-end: var(--space-7);
+  text-align: center;
+}
+
+.empty h2 {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.empty p,
+.status {
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+.messages {
+  display: grid;
+  max-width: 720px;
+  gap: var(--space-6);
+  margin-inline: auto;
+}
+
+.prompt,
+.reply {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.prompt {
+  max-width: 86%;
+  justify-self: end;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+}
+
+.error {
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.composer {
+  display: flex;
+  width: min(calc(100% - 2 * var(--space-4)), 720px);
+  flex: none;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-2) auto clamp(var(--space-3), 4vh, var(--space-7));
+  padding: var(--space-2);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+}
+
+.composer:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.input {
+  min-width: 0;
+  flex: 1;
+  padding: var(--space-2);
+  resize: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+}
+
+.input:focus-visible {
+  outline: 0;
+}
+
+.action.action {
+  border-radius: var(--radius-full);
+}
+
+.history {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.historyControl.historyControl {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.historyControl[aria-current="true"] {
+  background: var(--bg-inset);
+  color: var(--fg);
+}
+
+.historyControl span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

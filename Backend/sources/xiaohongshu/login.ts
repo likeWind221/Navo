@@ -1,24 +1,29 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { BrowserContext, Locator, Page } from "playwright";
-import { launchProfile, loginImage, writeSession } from "./browser.js";
+import { SourceError } from "../contract.js";
+import { closeBrowser, getContext, loginImage, writeSession } from "./browser.js";
 
 const exploreUrl = "https://www.xiaohongshu.com/explore";
 const loginTimeoutMs = 300_000;
 
-export async function loginXiaohongshu(): Promise<void> {
-  const context = await launchProfile(false);
-  const page = context.pages()[0] ?? await context.newPage();
-  page.setDefaultTimeout(30_000);
-  page.setDefaultNavigationTimeout(30_000);
-
+export async function loginXiaohongshu(signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  const context = await getContext(false);
+  const cancel = () => { void closeBrowser().catch(() => undefined); };
+  signal?.addEventListener("abort", cancel, { once: true });
   try {
+    signal?.throwIfAborted();
+    const page = context.pages()[0] ?? await context.newPage();
+    page.setDefaultTimeout(30_000);
+    page.setDefaultNavigationTimeout(30_000);
+
     await page.goto(exploreUrl, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(2_000);
     await page.bringToFront().catch(() => undefined);
 
     if (await isLoggedIn(page)) {
-      await writeSession("authorized");
+      await writeSession("authorized", await readAccountName(page));
       console.log("小红书已登录，无需扫码。");
       return;
     }
@@ -26,7 +31,6 @@ export async function loginXiaohongshu(): Promise<void> {
     await showQrcode(page);
     const initialSession = await sessionCookieValue(context);
     let lastSource: string | undefined;
-    let lastSavedAt = 0;
     let lastQrSeenAt = Date.now();
     let lastCookieCheck = 0;
     let cookieChangedAt: number | undefined;
@@ -35,7 +39,7 @@ export async function loginXiaohongshu(): Promise<void> {
 
     while (Date.now() < deadline) {
       if (await isLoggedIn(page)) {
-        await writeSession("authorized");
+        await writeSession("authorized", await readAccountName(page));
         console.log("小红书登录成功，会话已保存。");
         return;
       }
@@ -44,13 +48,10 @@ export async function loginXiaohongshu(): Promise<void> {
       if (await qrcode.isVisible().catch(() => false)) {
         lastQrSeenAt = Date.now();
         const source = await qrcode.getAttribute("src").catch(() => null);
-        if (source && (source !== lastSource || Date.now() - lastSavedAt > 3_000)) {
-          await saveQrcode(page, qrcode, source);
-          if (source !== lastSource) {
-            console.log(`二维码已更新，请以浏览器窗口中的最新二维码为准：${loginImage}`);
-          }
+        if (source && source !== lastSource) {
+          await saveQrcode(qrcode, source);
+          console.log(`二维码已更新，请以浏览器窗口中的最新二维码为准：${loginImage}`);
           lastSource = source;
-          lastSavedAt = Date.now();
         }
       } else if (Date.now() - lastQrSeenAt > 5_000) {
         await showQrcode(page);
@@ -72,7 +73,7 @@ export async function loginXiaohongshu(): Promise<void> {
         await page.reload({ waitUntil: "domcontentloaded" }).catch(() => undefined);
         await page.waitForTimeout(1_500);
         if (await isLoggedIn(page)) {
-          await writeSession("authorized");
+          await writeSession("authorized", await readAccountName(page));
           console.log("小红书登录成功，会话已保存。");
           return;
         }
@@ -82,9 +83,10 @@ export async function loginXiaohongshu(): Promise<void> {
       await page.waitForTimeout(1_000);
     }
 
-    throw new Error("登录超时，请重新运行 pnpm run login");
+    throw new SourceError("source_timeout");
   } finally {
-    await context.close().catch(() => undefined);
+    signal?.removeEventListener("abort", cancel);
+    await closeBrowser();
   }
 }
 
@@ -95,7 +97,7 @@ async function showQrcode(page: Page): Promise<void> {
   if (await qrcode.isVisible().catch(() => false)) {
     const source = await qrcode.getAttribute("src").catch(() => null);
     if (source) {
-      await saveQrcode(page, qrcode, source);
+      await saveQrcode(qrcode, source);
       console.log(`请使用小红书 App 扫码：${loginImage}`);
     }
     return;
@@ -107,19 +109,32 @@ async function showQrcode(page: Page): Promise<void> {
   await page.waitForTimeout(1_000);
   await qrcode.waitFor({ state: "visible", timeout: 15_000 });
   const source = await qrcode.getAttribute("src").catch(() => null);
-  if (source) await saveQrcode(page, qrcode, source);
+  if (source) await saveQrcode(qrcode, source);
   console.log(`请使用小红书 App 扫码：${loginImage}`);
 }
 
 async function isLoggedIn(page: Page): Promise<boolean> {
   const channel = page.locator(".main-container .user .link-wrapper .channel");
-  if (await channel.count().catch(() => 0) > 0) return true;
+  const status = await page.evaluate(() => {
+    const state = (globalThis as any).__INITIAL_STATE__;
+    const user = state?.user;
+    const info = user?.userInfo?.value !== undefined ? user.userInfo.value : user?.userInfo;
+    if (typeof info?.guest === "boolean") return !info.guest;
+    return undefined;
+  }).catch(() => undefined);
+  if (status !== undefined) return status;
+  return await channel.getAttribute("href", { timeout: 500 }).catch(() => null)
+    .then(href => href?.startsWith("/user/profile/") === true);
+}
+
+export async function readAccountName(page: Page): Promise<string | undefined> {
   return page.evaluate(() => {
     const state = (globalThis as any).__INITIAL_STATE__;
     const user = state?.user;
     const info = user?.userInfo?.value !== undefined ? user.userInfo.value : user?.userInfo;
-    return Boolean(info && !info.guest);
-  }).catch(() => false);
+    const nickname = info?.nickname ?? info?.nickName ?? info?.nick_name;
+    return typeof nickname === "string" && nickname.trim() ? nickname.trim() : undefined;
+  }).catch(() => undefined);
 }
 
 async function sessionCookieValue(context: BrowserContext): Promise<string | undefined> {
@@ -131,21 +146,13 @@ async function sessionCookieValue(context: BrowserContext): Promise<string | und
   return values.length > 0 ? values.join("|") : undefined;
 }
 
-async function saveQrcode(page: Page, qrcode: Locator, source: string): Promise<void> {
+async function saveQrcode(qrcode: Locator, source: string): Promise<void> {
   await mkdir(dirname(loginImage), { recursive: true });
 
   if (source.startsWith("data:image/")) {
     const data = source.slice(source.indexOf(",") + 1);
     await writeFile(loginImage, Buffer.from(data, "base64"));
     return;
-  }
-
-  if (source.startsWith("http")) {
-    const response = await page.request.get(source).catch(() => undefined);
-    if (response?.ok()) {
-      await writeFile(loginImage, await response.body());
-      return;
-    }
   }
 
   await qrcode.screenshot({ path: loginImage });

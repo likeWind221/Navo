@@ -18,6 +18,10 @@ const detailBody = z.object({
   token: z.string().trim().max(512).optional(),
 }).strict();
 
+const sessionBody = z.object({
+  sourceId: z.string().trim().min(1),
+}).strict();
+
 export function sourceRoutes(sources: Sources) {
   return [
     // 列出已注册来源及其最近已知状态。
@@ -39,6 +43,16 @@ export function sourceRoutes(sources: Sources) {
     registerApiRoute("/navo/v1/detail", {
       method: "POST",
       handler: (c) => detail(c, sources),
+    }),
+    // 打开指定内容源的扫码登录窗口并等待连接结果。
+    registerApiRoute("/navo/v1/login", {
+      method: "POST",
+      handler: (c) => login(c, sources),
+    }),
+    // 退出指定内容源的登录会话。
+    registerApiRoute("/navo/v1/logout", {
+      method: "POST",
+      handler: (c) => logout(c, sources),
     }),
   ];
 }
@@ -93,6 +107,33 @@ async function detail(c: ContextWithMastra, sources: Sources) {
       input.data.token || undefined,
       c.req.raw.signal,
     ));
+  } catch (error) {
+    return failure(c, error);
+  }
+}
+
+async function login(c: ContextWithMastra, sources: Sources) {
+  const input = sessionBody.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: "invalid_request" }, 400);
+  if (!sources.has(input.data.sourceId)) {
+    return c.json({ error: "unknown_source" }, 404);
+  }
+  try {
+    return c.json(await sources.login(input.data.sourceId, c.req.raw.signal));
+  } catch (error) {
+    return failure(c, error);
+  }
+}
+
+async function logout(c: ContextWithMastra, sources: Sources) {
+  const input = sessionBody.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: "invalid_request" }, 400);
+  if (!sources.has(input.data.sourceId)) {
+    return c.json({ error: "unknown_source" }, 404);
+  }
+  try {
+    await sources.logout(input.data.sourceId);
+    return c.json({ sourceId: input.data.sourceId });
   } catch (error) {
     return failure(c, error);
   }

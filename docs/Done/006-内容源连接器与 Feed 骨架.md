@@ -19,6 +19,6 @@ Windows 上使用 Node.js 24.22.1 和 pnpm 10.33.0，按两个模块各自的锁
 | Discover 普通回归 | 199 个文件、1,198 项通过，进程文件单独执行。包含 [Feed HTTP 回归](https://github.com/likeWind221/Navo/blob/dd16e282bd455f0c851878cfaddd6f2f5cb0d168/Discover/tests/host/feed.spec.ts)的 4 项，覆盖请求校验、授权、查询、空结果、重复条目、失败后可读缓存、重试、取消和无效响应。 |
 | Host 进程回归 | `NAVO_TEST_MODE=normal` 的 21 项通过，覆盖 Host 锁、鉴权、启动、退出及重启恢复。`crash-pr` 的 3 项通过，覆盖正文恢复及 D6、D8 附件恢复。 |
 | Frontend 类型、测试与构建 | 类型检查与构建通过，17 个文件、140 项测试通过。 |
-| Web / Electron | [Discover 交互验收](../../Frontend/scripts/qa/discover.mjs)在 Web 开发与构建版、Electron 自建 Host 及复用 Web Host 时通过。Electron 开发命令启动后检查窗口及其同源 Host。交互覆盖示例标记、搜索、详情、空结果、模拟 503、读缓存和重试。关闭复用方后 Web 仍健康，关闭自建方后发现记录清理。 |
+| Web / Electron | 当时的 `scripts/qa/discover.mjs` 在 Web 开发与构建版、Electron 自建 Host 及复用 Web Host 时通过。Electron 开发命令启动后检查窗口及其同源 Host。交互覆盖示例标记、搜索、详情、空结果、模拟 503、读缓存和重试。关闭复用方后 Web 仍健康，关闭自建方后发现记录清理。 |
 
 真实平台授权与内容采集、持久化离线缓存留在 F1.1，后续来源及兴趣排序沿用 [F1 待办](../Plan.md#f1-discover-feed)。PR、当前 head CI 与合并由协调者执行。

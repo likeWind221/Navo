@@ -10,7 +10,7 @@ const feedWaitMs = 15_000;
 
 export async function feedXiaohongshu(signal: AbortSignal): Promise<readonly SourceEntry[]> {
   signal.throwIfAborted();
-  const page = await getPage();
+  const page = await getPage({ skipMedia: true });
   const closePage = () => { void page.close().catch(() => undefined); };
   signal.addEventListener("abort", closePage, { once: true });
   signal.throwIfAborted();
@@ -26,14 +26,14 @@ export async function feedXiaohongshu(signal: AbortSignal): Promise<readonly Sou
       const feeds = await readFeedState(page).catch(() => undefined);
       if (feeds) {
         const entries = mapFeeds(feeds);
-        if (entries.length > 0) return finish(entries);
+        if (entries.length > 0) return finish(page, entries);
       }
 
       await page.waitForTimeout(250);
     }
 
     const entries = await readCards(page);
-    if (entries.length > 0) return finish(entries);
+    if (entries.length > 0) return finish(page, entries);
 
     console.error(`[xiaohongshu] 未识别的推荐页: ${page.url()} ${await page.title().catch(() => "")}`);
     throw new SourceError("source_unavailable");
@@ -58,7 +58,7 @@ async function readFeedState(page: Page): Promise<readonly unknown[] | undefined
   }) as Promise<readonly unknown[] | undefined>;
 }
 
-async function finish(entries: readonly SourceEntry[]): Promise<readonly SourceEntry[]> {
-  await confirmAuthorized();
+async function finish(page: Page, entries: readonly SourceEntry[]): Promise<readonly SourceEntry[]> {
+  await confirmAuthorized(page);
   return entries;
 }

@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import {
   classifyBlockedPath,
   mapDetail,
@@ -10,6 +13,35 @@ import {
   parseSearchResponse,
 } from "../sources/xiaohongshu/map.js";
 
+it("removes the saved session and browser profile before allowing a fresh login", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "navo-xhs-logout-"));
+  const profile = join(directory, "profile");
+  vi.stubEnv("NAVO_XHS_PROFILE", profile);
+  try {
+    const { createXiaohongshuSource } = await import("../sources/xiaohongshu/index.js");
+    const { loginImage, writeSession } = await import("../sources/xiaohongshu/browser.js");
+    await mkdir(profile);
+    await writeFile(join(profile, "Cookies"), "old session");
+    await writeFile(loginImage, "old QR");
+    await writeSession("authorized", "旧账号");
+
+    const source = createXiaohongshuSource();
+    expect(await source.describe()).toMatchObject({ status: "authorized", accountName: "旧账号" });
+    await source.logout?.();
+    await expect(source.describe()).resolves.toMatchObject({ status: "not-connected" });
+    expect(await source.describe()).not.toHaveProperty("accountName");
+    await expect(mkdir(profile)).resolves.toBeUndefined();
+    await expect(writeFile(loginImage, "", { flag: "wx" })).resolves.toBeUndefined();
+    const { signal } = new AbortController();
+    await expect(source.feed(signal)).rejects.toMatchObject({ code: "source_login_required" });
+    await expect(source.search("Alpha", signal)).rejects.toMatchObject({ code: "source_login_required" });
+    await expect(source.detail("123", undefined, signal)).rejects.toMatchObject({ code: "source_login_required" });
+  } finally {
+    vi.unstubAllEnvs();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 const camelFeed = {
   id: "note-1",
   xsecToken: "token-1",
@@ -17,7 +49,8 @@ const camelFeed = {
   noteCard: {
     type: "normal",
     displayTitle: "  标题  ",
-    user: { userId: "user-1", nickname: "作者" },
+    user: { userId: "user-1", nickname: "作者", avatar: "https://img.example/avatar.jpg" },
+    interactInfo: { likedCount: "1.2万" },
     cover: { urlDefault: "https://img.example/cover.jpg" },
   },
 };
@@ -29,8 +62,9 @@ describe("xiaohongshu mapping", () => {
       title: "标题",
       type: "note",
       url: "https://www.xiaohongshu.com/explore/note-1?xsec_token=token-1&xsec_source=pc_search",
-      author: { id: "user-1", name: "作者" },
+      author: { id: "user-1", name: "作者", avatarUrl: "https://img.example/avatar.jpg" },
       cover: "https://img.example/cover.jpg",
+      stats: { likes: 12_000 },
     });
   });
 
@@ -42,7 +76,8 @@ describe("xiaohongshu mapping", () => {
         note_id: "note-2",
         type: "video",
         display_title: "视频标题",
-        user: { user_id: "user-2", nickname: "视频作者" },
+        user: { user_id: "user-2", nickname: "视频作者", avatar_url: "//img.example/video-avatar.jpg" },
+        interact_info: { liked_count: "0" },
         cover: { url_default: "https://img.example/video.jpg" },
         time: 1_700_000_000_000,
       },
@@ -51,7 +86,8 @@ describe("xiaohongshu mapping", () => {
       title: "视频标题",
       type: "video",
       url: "https://www.xiaohongshu.com/explore/note-2?xsec_token=token-2&xsec_source=pc_search",
-      author: { id: "user-2", name: "视频作者" },
+      author: { id: "user-2", name: "视频作者", avatarUrl: "https://img.example/video-avatar.jpg" },
+      stats: { likes: 0 },
       cover: "https://img.example/video.jpg",
       publishedAt: new Date(1_700_000_000_000).toISOString(),
     });

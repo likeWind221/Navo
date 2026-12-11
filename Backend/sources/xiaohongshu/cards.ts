@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import type { SourceEntry } from "../contract.js";
-import { notePublishTime, noteUrl } from "./map.js";
+import { notePublishTime, noteUrl, parseCount } from "./map.js";
 
 export async function readCards(page: Page): Promise<SourceEntry[]> {
   const selector = await page.locator("section.note-item").count() > 0
@@ -25,6 +25,12 @@ export async function readCards(page: Page): Promise<SourceEntry[]> {
       .innerText().catch(() => "")).trim();
     const authorName = (await card.locator(".author .name, .author-wrapper .name").first()
       .innerText().catch(() => "")).trim();
+    const { avatarUrl, likesText } = await card.evaluate(element => ({
+      avatarUrl: element.querySelector(".author img, .author-wrapper img")?.getAttribute("src"),
+      likesText: element.querySelector(".like-wrapper .count, .like-wrapper .like-count")?.textContent
+        ?? element.querySelector(".like-wrapper")?.textContent,
+    })).catch(() => ({ avatarUrl: undefined, likesText: undefined }));
+    const likes = parseCount(likesText);
     const cover = await card.locator("img").first().getAttribute("src").catch(() => null);
     const video = await card.locator(".play-icon, .video-icon").count() > 0;
 
@@ -35,7 +41,13 @@ export async function readCards(page: Page): Promise<SourceEntry[]> {
       title,
       type: video ? "video" : "unknown",
       url: noteUrl(parsed.id, parsed.token),
-      ...(authorName ? { author: { name: authorName } } : {}),
+      ...(authorName ? {
+        author: {
+          name: authorName,
+          ...(avatarUrl ? { avatarUrl: avatarUrl.startsWith("//") ? `https:${avatarUrl}` : avatarUrl } : {}),
+        },
+      } : {}),
+      ...(likes === undefined ? {} : { stats: { likes } }),
       ...(cover ? { cover } : {}),
       ...(publishedAt ? { publishedAt } : {}),
     });

@@ -8,9 +8,11 @@ export const sortOptions = [
 
 export type SortKey = (typeof sortOptions)[number]["value"];
 
-/** 排序只作用于展示副本，不改动 Feed 快照本身。 */
 export function sortEntries(entries: readonly FeedEntryV1[], key: SortKey): readonly FeedEntryV1[] {
-  if (key === "author") return [...entries].sort((left, right) => left.author.localeCompare(right.author, "zh-CN"));
+  const sorted = [...entries];
+  if (key === "author") {
+    return sorted.sort((left, right) => (left.author ?? "").localeCompare(right.author ?? "", "zh-CN"));
+  }
   const direction = key === "newest" ? -1 : 1;
-  return [...entries].sort((left, right) => left.date.localeCompare(right.date) * direction);
+  return sorted.sort((left, right) => (left.date ?? "").localeCompare(right.date ?? "") * direction);
 }

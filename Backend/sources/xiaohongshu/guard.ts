@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { SourceError } from "../contract.js";
-import { markExpired, writeSession } from "./browser.js";
+import { markExpired, readSessionAccount, writeSession } from "./browser.js";
+import { readAccountName } from "./login.js";
 import { classifyBlockedPath, type BlockedPage } from "./map.js";
 
 export async function checkBlocked(page: Page): Promise<void> {
@@ -18,8 +19,9 @@ export async function checkBlocked(page: Page): Promise<void> {
   }
 }
 
-export async function confirmAuthorized(): Promise<void> {
-  await writeSession("authorized");
+export async function confirmAuthorized(page?: Page): Promise<void> {
+  const accountName = await readSessionAccount() ?? (page ? await readAccountName(page) : undefined);
+  await writeSession("authorized", accountName);
 }
 
 function classifyPageUrl(url: string): BlockedPage | undefined {

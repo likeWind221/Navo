@@ -35,7 +35,6 @@
   translate: -50% -3px;
 }
 
-/* 侧栏收窄后，图标按钮的提示放在右侧，避免压住下一个图标 */
 .wrap[data-side="right"] .bubble {
   top: 50%;
   bottom: auto;
@@ -43,19 +42,18 @@
   translate: -4px -50%;
 }
 
-.wrap[data-side="right"]:hover .bubble,
-.wrap[data-side="right"]:focus-within .bubble {
+.wrap[data-side="right"]:is(:hover, :has(:focus-visible)) .bubble {
   translate: 0 -50%;
   transition-delay: 0ms;
 }
 
-.wrap:hover .bubble,
-.wrap:focus-within .bubble {
+.wrap:is(:hover, :has(:focus-visible)) .bubble {
   opacity: 1;
   translate: -50% 0;
   transition-delay: 0ms;
 }
 
-.wrap:has(> :disabled) .bubble {
+.wrap:has(> :disabled) .bubble,
+.wrap[data-hidden] .bubble {
   display: none;
 }

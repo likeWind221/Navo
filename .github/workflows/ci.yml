@@ -68,7 +68,10 @@ jobs:
             pnpm -C $module install --frozen-lockfile
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Verify Frontend and Cloud
+      - name: Install Chromium for Frontend browser tests
+        if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm -C Frontend exec playwright install chromium
+      - name: Run Frontend and Cloud checks
         if: steps.changes.outputs.docs_only != 'true'
         run: |
           foreach ($module in 'Frontend', 'Cloud') {

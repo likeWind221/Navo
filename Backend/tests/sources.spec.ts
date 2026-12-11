@@ -167,10 +167,12 @@ describe("sources", () => {
     expect(calls).toEqual(["feed", "detail:note-1:token-1"]);
   });
 
-  it("serializes feed, search, and detail for the same source", async () => {
+  it("serializes feed, search, and detail and signals idle when the queue drains", async () => {
     let active = 0;
     let maximum = 0;
+    const onIdle = vi.fn();
     const track = async () => {
+      expect(onIdle).not.toHaveBeenCalled();
       active += 1;
       maximum = Math.max(maximum, active);
       await delay(20);
@@ -180,6 +182,7 @@ describe("sources", () => {
       feed: async () => { await track(); return []; },
       search: async () => { await track(); return []; },
       detail: async () => { await track(); return detail; },
+      onIdle,
     })]);
 
     await Promise.all([
@@ -189,6 +192,27 @@ describe("sources", () => {
     ]);
 
     expect(maximum).toBe(1);
+    expect(onIdle).toHaveBeenCalledTimes(1);
+  });
+
+  it("finishes running reads before logout and queues login behind it", async () => {
+    const calls: string[] = [];
+    const service = createSources([fakeSource({
+      feed: async () => {
+        await delay(20);
+        calls.push("feed");
+        return [];
+      },
+      logout: async () => { calls.push("logout"); },
+      login: async () => { calls.push("login"); },
+    })]);
+
+    const feed = service.feed("fake", signal);
+    const logout = service.logout("fake");
+    const login = service.login("fake", signal);
+    await Promise.all([feed, logout, login]);
+    expect(calls).toEqual(["feed", "logout", "login"]);
+    await expect(login).resolves.toMatchObject({ status: "authorized" });
   });
 
   it("closes every source once", async () => {

@@ -6,7 +6,6 @@ export type InputSize = "sm" | "md" | "lg";
 
 export interface InputProps extends Omit<ComponentProps<"input">, "size"> {
   readonly size?: InputSize;
-  /** bare：嵌在自定义容器里（例如搜索条）时只保留文字，不画自己的边框 */
   readonly variant?: "field" | "bare";
 }
 

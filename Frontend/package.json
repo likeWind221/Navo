@@ -13,15 +13,19 @@
   "scripts": {
     "dev": "electron-vite dev",
     "dev:web": "vite",
+    "dev:integration": "vite --mode integration",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "qa:discover": "node scripts/qa/discover.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
+    "axios": "1.22.0",
+    "eventsource-parser": "4.1.3",
     "lucide-react": "1.89.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"

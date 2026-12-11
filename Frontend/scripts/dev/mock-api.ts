@@ -2,8 +2,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import type { FeedEntryV1, FeedSnapshotV1, FeedSourceV1 } from "../../src/api/feed.js";
 
-// 浏览器预览专用的假数据层：只在 `pnpm dev:web` 的 Vite 开发服务器中挂载 /api/v1，
-// 不进入 Electron 运行时，也不进入生产构建。
 
 const xiaohongshu: FeedSourceV1 = {
   id: "xiaohongshu",
@@ -130,7 +128,7 @@ function search(keyword: string): readonly FeedEntryV1[] {
   const query = keyword.trim().toLowerCase();
   if (query === "") return entries;
   return entries.filter(entry =>
-    [entry.title, entry.summary, entry.topic, entry.author].some(field => field.toLowerCase().includes(query)));
+    [entry.title, entry.summary, entry.topic, entry.author].some(field => field?.toLowerCase().includes(query)));
 }
 
 export function mockFeedApi(): Plugin {
@@ -150,7 +148,6 @@ export function mockFeedApi(): Plugin {
 }
 
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-  // 中间件挂载在 /api/v1 上，req.url 只剩后续路径。
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
 
   if (path === "/feed/cache" && request.method === "GET") {

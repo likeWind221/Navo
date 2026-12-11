@@ -28,7 +28,6 @@
   color: var(--fg-on-accent);
 }
 
-/* M3 的 primary container：浅色底 + 深色字，用于提示类标签 */
 .badge[data-variant="accent"] {
   background: var(--accent-soft);
   color: var(--accent-strong);
@@ -59,7 +58,6 @@
   color: var(--danger);
 }
 
-/* 压在封面图上的磨砂标签 */
 .badge[data-variant="glass"] {
   border-color: var(--chip-border);
   background: var(--chip-bg);

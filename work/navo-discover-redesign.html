@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Navo Discover · 视觉方案</title>
+<style>
+@font-face{font-family:Opposans;src:url('../Frontend/src/assets/fonts/OPPOSans3.0cn-Regular.woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Opposans;src:url('../Frontend/src/assets/fonts/OPPOSans3.0cn-Bold.woff2');font-weight:700;font-display:swap}
+:root{
+  color-scheme:light;
+  --canvas:#fff;
+  --rail:#faf9f7;
+  --ink:#232522;
+  --muted:#60615b;
+  --line:#e8e6e1;
+  --control-line:#94938b;
+  --source-active:#efede8;
+  --accent:#3d515b;
+  --active:#edf1f1;
+  --action-hover:#3a3d37;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.55 Opposans,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+::selection{background:var(--active);color:var(--ink)}
+.layout{display:grid;grid-template-columns:208px minmax(0,1fr);min-height:100dvh}
+.rail{background:var(--rail);padding:27px 18px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;margin-bottom:43px}
+.brand img{width:125px;height:auto}
+.brand-mark{display:grid;place-items:center;width:30px;height:30px;flex:none;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink)}
+.brand-mark svg{width:19px;height:19px}
+.rail details{margin:0}
+.rail summary{width:max-content;padding:4px 8px;margin-bottom:9px;font-weight:700;color:var(--muted);cursor:pointer}
+.source{display:flex;align-items:center;gap:10px;background:var(--source-active);padding:9px 10px;border-radius:8px;font-weight:700}
+.source img{width:25px;height:25px;border-radius:6px}
+.source small{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.canvas{width:min(100%,1240px);padding:38px clamp(24px,4vw,60px) 52px;margin-inline:auto}
+.toolbar{display:grid;grid-template-columns:auto minmax(280px,560px);align-items:center;justify-content:space-between;gap:34px;margin-bottom:28px}
+h1,h2,h3,p{margin:0}
+h1{font-size:36px;line-height:1.2;letter-spacing:-.04em}
+h2{min-width:0;overflow-wrap:anywhere;font-size:24px;letter-spacing:-.025em}
+.search{display:flex;align-items:center;gap:10px;min-width:0;padding:5px 5px 5px 14px;border:1px solid var(--control-line);border-radius:10px;background:var(--canvas)}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--active)}
+.search svg{width:18px;height:18px;flex:none;color:var(--muted)}
+.search input{width:100%;min-width:0;border:0;background:transparent;outline:none;caret-color:var(--accent)}
+.search input::placeholder{color:var(--muted)}
+.search button{min-height:38px;padding:0 17px;flex:none;border:0;border-radius:6px;background:var(--ink);color:var(--canvas);font-weight:700}
+.search button:hover{background:var(--action-hover)}
+.tabs{display:flex;gap:24px;overflow:auto;border-bottom:1px solid var(--line);min-height:44px}
+.tab{display:flex;flex:none;align-items:center;gap:7px;padding:0 1px;color:var(--muted);border:0;border-bottom:2px solid transparent;background:transparent}
+.tab{max-width:230px}
+.tab-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab[aria-pressed=true]{font-weight:700;color:var(--accent);border-bottom-color:var(--accent)}
+.tab svg{width:16px;height:16px}
+.feed-title{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:25px 0 9px}
+.feed-title span{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:34px}
+article{display:grid;grid-template-columns:clamp(90px,9vw,122px) minmax(0,1fr) 28px;align-items:start;gap:13px;padding:16px 0;border-top:1px solid var(--line)}
+.cover{aspect-ratio:1.12;background:url('../Frontend/src/discover/covers.webp') var(--image) / 300% 200% no-repeat;border-radius:8px}
+h3{font-size:15px;line-height:1.45;margin:2px 0 6px;letter-spacing:-.01em}
+.summary{color:var(--muted);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.topic{color:var(--ink);font-weight:700}
+.save{display:grid;place-items:center;width:32px;height:36px;margin-left:-4px;border:0;border-radius:6px;background:transparent;color:var(--muted)}
+.save:hover,.save[aria-pressed=true]{background:var(--active);color:var(--accent)}
+.save[aria-pressed=true] svg{fill:currentColor}
+.save svg{width:17px;height:17px}
+.empty{padding:22px 0;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:1100px){.layout{grid-template-columns:175px minmax(0,1fr)}.feed{column-gap:22px}.canvas{padding-inline:28px}article{grid-template-columns:78px minmax(0,1fr) 28px;gap:9px}}
+@media(max-width:850px){.feed{grid-template-columns:minmax(0,1fr)}article{grid-template-columns:100px minmax(0,1fr) 32px}.toolbar{grid-template-columns:auto minmax(200px,1fr);gap:20px}}
+@media(max-width:650px){.layout{display:block}.rail{padding:10px 15px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-bottom:1px solid var(--line)}.brand{margin:0;padding:0}.brand img{width:110px}.rail summary{margin:0;font-size:12px}.rail details{position:relative}.source{position:absolute;right:0;top:34px;min-width:132px;z-index:1}.canvas{padding:20px 16px 32px}.toolbar{grid-template-columns:minmax(0,1fr);gap:13px;margin-bottom:13px}h1{font-size:27px}h2{font-size:20px}.feed-title{margin:17px 0 7px}.tabs{gap:21px}article{grid-template-columns:82px minmax(0,1fr) 38px;gap:10px;padding:12px 0}.save{width:42px;height:44px}.summary{-webkit-line-clamp:1}h3{font-size:14px;margin-top:0}.tab{min-height:44px}}
+</style>
+<div class="layout">
+  <aside class="rail" aria-label="内容源">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.6 20 2c2 14-2.5 18-9 18Z"/><path d="M2 22c2-5 6-8 12-10"/></svg></span>
+      <img src="../Frontend/src/assets/navo-wordmark.svg" alt="Navo Discover">
+    </div>
+    <details id="sources" open>
+      <summary>内容源</summary>
+      <div class="source"><img src="../Frontend/src/assets/xiaohongshu.png" alt=""><span>小红书<small>示例数据</small></span></div>
+    </details>
+  </aside>
+  <main class="canvas">
+    <header class="toolbar">
+      <h1>发现</h1>
+      <form class="search" role="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input type="search" aria-label="搜索小红书笔记" placeholder="搜索关键词、主题或作者">
+        <button>搜索</button>
+      </form>
+    </header>
+    <nav class="tabs" aria-label="推荐和搜索结果"></nav>
+    <div class="feed-title"><h2 id="feed-heading">首页推荐</h2><span role="status" id="count"></span></div>
+    <section class="feed" aria-labelledby="feed-heading"></section>
+    <p class="empty" hidden>没有找到匹配的示例笔记。试试「工作流」或「知识管理」。</p>
+  </main>
+</div>
+<script>
+const notes = [
+  ['用三个文件夹搭起不会失控的 Obsidian 知识库','收集箱、领域、资料三层就够用。重点是每周固定清空收集箱。','阿岚的笔记','02/11','知识管理','0% 0%'],
+  ['AI 剪辑工作流：从 3 小时到 40 分钟的实测记录','先做粗剪字幕转写，再让模型按语义切分场景，最后统一调色。','野原剪辑室','02/09','视频创作','50% 0%'],
+  ['把重复工作写成自动化脚本后，我每天多出两小时','从最烦的三件事开始：日报汇总、素材重命名、跨平台发布。','效率杂货铺','02/07','工作流','100% 0%'],
+  ['手机也能拍出干净画面的四个小动作','擦镜头、找单一光源、锁定曝光、退后一步用长焦。','光比研究所','02/05','视频创作','0% 100%'],
+  ['笔记不是收藏夹：我的二次加工模板','每条笔记末尾固定写三句：这条解决了什么、我还缺什么、下次可以怎么用。','慢一点的整理术','02/02','知识管理','50% 100%'],
+  ['一个人做内容，怎么排一周的节奏','周一选题、周二到周三分批拍摄、周四集中剪、周五做分发。','独立创作者日志','01/30','工作流','100% 100%'],
+];
+const bookmark = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg>';
+const home = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg>';
+const feed = document.querySelector('.feed');
+const heading = document.querySelector('h2');
+const tabs = document.querySelector('.tabs');
+const search = document.querySelector('input');
+const saved = new Set();
+const queries = [''];
+let active = '';
+function render() {
+  tabs.replaceChildren(...queries.map(query => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'tab';
+    tab.setAttribute('aria-pressed', String(query === active));
+    if (query === '') tab.innerHTML = home;
+    const label = document.createElement('span');
+    label.className = 'tab-label';
+    label.textContent = query || '首页';
+    tab.append(label);
+    tab.onclick = () => { active = query; search.value = query; render(); tabs.querySelector('[aria-pressed=true]').focus(); };
+    return tab;
+  }));
+  heading.textContent = active ? `「${active}」的搜索结果` : '首页推荐';
+  const matching = notes.filter(note => note.slice(0, 5).join(' ').toLowerCase().includes(active.toLowerCase()));
+  document.querySelector('#count').textContent = `${matching.length} 条示例笔记`;
+  document.querySelector('.empty').hidden = matching.length !== 0;
+  feed.replaceChildren(...matching.map(([title, summary, author, date, topic, image]) => {
+    const item = document.createElement('article');
+    item.innerHTML = `<div class="cover" style="--image:${image}" aria-hidden="true"></div><div><h3>${title}</h3><p class="summary">${summary}</p><p class="meta"><span class="topic">${topic}</span><span>${author}</span><span>${date}</span></p></div><button type="button" class="save" aria-label="收藏《${title}》" aria-pressed="${saved.has(title)}">${bookmark}</button>`;
+    const save = item.querySelector('.save');
+    save.onclick = () => {
+      if (saved.has(title)) saved.delete(title);
+      else saved.add(title);
+      save.setAttribute('aria-pressed', String(saved.has(title)));
+    };
+    return item;
+  }));
+}
+document.querySelector('form').addEventListener('submit', event => {
+  event.preventDefault();
+  active = search.value.trim();
+  if (!queries.includes(active)) queries.push(active);
+  render();
+  tabs.querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
+if (matchMedia('(max-width:650px)').matches) document.querySelector('#sources').open = false;
+render();
+</script>
+</html>

@@ -7,7 +7,7 @@
 ### 所有权边界
 
 - `Frontend/`（Web 和 Electron）和 `Cloud/`（云端后端）各自维护源码、测试、脚本、包清单、锁文件及分配的 TODO 和主题记录。
-- 现有页面通过 `Frontend/src/api/client.ts` 发起 HTTP 请求，业务类型归入对应 API。Renderer 通过 HTTP 访问本机后端的业务能力，当前 Host 等待重建。
+- 现有页面通过 `Frontend/src/api/` 发起 HTTP 请求。`api.ts` 集中定义 Axios 实例和完整接口路径，业务文件直接调用实例的 `get`、`post` 等方法，业务类型归入对应 API。Renderer 通过 HTTP 访问本机后端的业务能力。
 - 根目录包脚本、CI、`README.md`、`AGENTS.md`、`docs/Bugs.md`、`docs/PRD.md`、`docs/README.md`、本工作约定、系统设计、代码地图、`.gitignore`、共享计划结构及跨端交接条目属于共享控制面。指定唯一写入者并串行提交。
 - 跨端需求先分别写入所属计划；只有需要稳定数据交换时才新增共享契约 Step。共享契约必须明确版本、运行时校验、错误、取消和兼容语义，前端不得依赖后端私有 Store、Cordis Context 或内部事件实现。
 
@@ -160,6 +160,7 @@
 - 普通文件用小写单词（如 `stream.ts`、`validation.ts`、`process.ts`）；React 组件文件用单词 PascalCase（如 `Chat.tsx`、`Shell.tsx`）。
 - 后端模块在目录根部用 `index.ts` 承载主要服务或编排实现。进程启动用 `main.ts`，HTTP 路由注册用 `routes.ts`。独立子模块也可使用 `index.ts`。普通子功能可沿用 `content.ts` + `content/` 组织，前端组件可用 `Chat.tsx` + `chat/`。
 - 按职责、依赖和状态所有权分目录；单文件模块不强制建目录，不为目录对称添加空层或只做转发的 index.ts。
+- 前端自动化测试统一放在 `Frontend/test/` 并由 Vitest 运行，单元测试写在 `unit/`，真实浏览器场景写在 `browser/`，文件统一使用 `.spec.ts` 或 `.spec.tsx`。运行入口见[代码地图](CodeMap.md)。
 - 文件改名默认保持导出符号及运行协议不变；同步更新静态／动态导入、测试发现、脚本入口、构建配置与当前架构文档，并验证旧路径无运行引用。
 - `.spec.ts`、`.module.css`、`.d.ts` 和工具约定配置名保留；该偏好不要求重命名依赖、第三方代码、锁文件或历史产物。
 - Web 和 Electron 共用 React 页面及 API 客户端。Electron 主进程管理窗口，页面通过 HTTP 调用业务能力。

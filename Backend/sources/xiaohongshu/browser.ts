@@ -1,19 +1,23 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { chromium, type BrowserContext, type Page } from "playwright";
-import type { SourceStatus } from "../contract.js";
+import { chromium, type BrowserContext, type Page, type Route } from "playwright";
+import { SourceError, type SourceStatus } from "../contract.js";
 
 const root = join(homedir(), ".navo", "sources", "xiaohongshu");
 export const profileDir = process.env.NAVO_XHS_PROFILE?.trim() || join(root, "profile");
 
 const proxyServer = process.env.NAVO_XHS_PROXY?.trim() || "direct://";
+const pageIdleMs = 30_000;
 
 const dataDir = dirname(profileDir);
 export const sessionFile = join(dataDir, "session.json");
 export const loginImage = join(dataDir, "login.png");
 
 let contextPromise: Promise<BrowserContext> | undefined;
+let collectionPage: Page | undefined;
+let pageIdleTimer: NodeJS.Timeout | undefined;
+let pageClosing: Promise<void> | undefined;
 
 export async function launchProfile(headless: boolean): Promise<BrowserContext> {
   await mkdir(profileDir, { recursive: true });
@@ -30,20 +34,67 @@ export function isHeadless(): boolean {
   return process.env.NAVO_XHS_HEADLESS?.trim().toLowerCase() !== "false";
 }
 
-export async function getPage(): Promise<Page> {
+export async function getPage({ skipMedia = false } = {}): Promise<Page> {
+  cancelPageIdleTimer();
+  await pageClosing;
+  if (await readSessionStatus() !== "authorized") throw new SourceError("source_login_required");
   const context = await getContext();
   const page = context.pages().find((candidate) => !candidate.isClosed()) ?? await context.newPage();
+  collectionPage = page;
+  await page.unroute("**/*", skipMediaRequest);
+  if (skipMedia) await page.route("**/*", skipMediaRequest);
   page.setDefaultTimeout(18_000);
   page.setDefaultNavigationTimeout(18_000);
   return page;
 }
 
+export function schedulePageSleep(): void {
+  cancelPageIdleTimer();
+  const page = collectionPage;
+  if (!page || page.isClosed() || pageClosing) return;
+
+  pageIdleTimer = setTimeout(() => {
+    pageIdleTimer = undefined;
+    pageClosing = page.close()
+      .catch((error: unknown) => {
+        if (!page.isClosed()) {
+          console.error("[xiaohongshu] idle page close failed", error instanceof Error ? error.name : typeof error);
+        }
+      })
+      .finally(() => {
+        if (page.isClosed() && collectionPage === page) collectionPage = undefined;
+        pageClosing = undefined;
+      });
+  }, pageIdleMs).unref();
+}
+
+function cancelPageIdleTimer(): void {
+  clearTimeout(pageIdleTimer);
+  pageIdleTimer = undefined;
+}
+
+function skipMediaRequest(route: Route): Promise<void> {
+  const resourceType = route.request().resourceType();
+  if (resourceType === "image" || resourceType === "media") {
+    return route.abort("blockedbyclient");
+  }
+  return route.fallback();
+}
+
 export async function closeBrowser(): Promise<void> {
+  cancelPageIdleTimer();
+  await pageClosing;
   const launched = contextPromise;
-  contextPromise = undefined;
   if (!launched) return;
   const context = await launched.catch(() => undefined);
-  await context?.close().catch(() => undefined);
+  await context?.close();
+  if (contextPromise === launched) contextPromise = undefined;
+}
+
+export async function clearSiteData(): Promise<void> {
+  await closeBrowser();
+  await rm(loginImage, { force: true });
+  await rm(profileDir, { recursive: true, force: true });
 }
 
 export async function readSessionStatus(): Promise<SourceStatus> {
@@ -57,25 +108,46 @@ export async function readSessionStatus(): Promise<SourceStatus> {
   }
 }
 
-export async function writeSession(status: "authorized" | "expired"): Promise<void> {
+export async function writeSession(status: SourceStatus, accountName?: string): Promise<void> {
   await mkdir(dataDir, { recursive: true });
+  const existing = status === "not-connected" ? undefined : await readSessionAccount();
+  const name = accountName ?? existing;
   await writeFile(sessionFile, JSON.stringify({
     status,
+    ...(name ? { accountName: name } : {}),
     checkedAt: new Date().toISOString(),
   }, null, 2));
+}
+
+export async function readSessionAccount(): Promise<string | undefined> {
+  try {
+    const value = JSON.parse(await readFile(sessionFile, "utf8")) as { accountName?: unknown };
+    return typeof value.accountName === "string" && value.accountName.trim()
+      ? value.accountName.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function clearSession(): Promise<void> {
+  await writeSession("not-connected");
 }
 
 export async function markExpired(): Promise<void> {
   if (await readSessionStatus() === "authorized") await writeSession("expired");
 }
 
-async function getContext(): Promise<BrowserContext> {
+export async function getContext(headless = isHeadless()): Promise<BrowserContext> {
   if (!contextPromise) {
-    const launched = launchProfile(isHeadless());
+    const launched = launchProfile(headless);
     contextPromise = launched;
     launched.then((context) => {
       context.on("close", () => {
-        if (contextPromise === launched) contextPromise = undefined;
+        if (contextPromise !== launched) return;
+        contextPromise = undefined;
+        collectionPage = undefined;
+        cancelPageIdleTimer();
       });
     }, () => {
       if (contextPromise === launched) contextPromise = undefined;

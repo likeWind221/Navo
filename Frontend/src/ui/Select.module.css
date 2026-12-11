@@ -45,7 +45,6 @@
   cursor: not-allowed;
 }
 
-/* 下拉面板在 Windows 上跟随系统配色，深色下不会被刷成白底 */
 .select option {
   background: var(--bg-raised);
   color: var(--fg);

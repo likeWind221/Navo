@@ -1,0 +1,158 @@
+<style>
+  #navo-color-directions .sample {
+    --canvas: #f4f6f9;
+    --surface: #ffffff;
+    --ink: #192333;
+    --muted: #536176;
+    --edge: #dce3ed;
+    --accent: #2453d4;
+    --tint: #e8eeff;
+    --radius: 14px;
+    color-scheme: light;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 500 14px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  #navo-color-directions .green {
+    --canvas: #f2f6f3;
+    --surface: #ffffff;
+    --ink: #172a24;
+    --muted: #4f655c;
+    --edge: #d8e4dd;
+    --accent: #14634e;
+    --tint: #e0f0e8;
+    --radius: 18px;
+  }
+  #navo-color-directions .dark {
+    --canvas: #111820;
+    --surface: #1b2632;
+    --ink: #f1f6fb;
+    --muted: #aab9c8;
+    --edge: #334353;
+    --accent: #70dfd1;
+    --tint: #203d42;
+    --radius: 10px;
+    color-scheme: dark;
+  }
+  #navo-color-directions .bar, #navo-color-directions .query,
+  #navo-color-directions .meta, #navo-color-directions .tabs {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #navo-color-directions .bar {
+    padding: 14px 18px;
+    min-height: 28px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--edge);
+    font-weight: 700;
+  }
+  #navo-color-directions .mark { color: var(--accent); display: inline-flex; }
+  #navo-color-directions .body { padding: clamp(14px, 4vw, 34px); min-height: 290px; }
+  #navo-color-directions .body h3 { margin: 0 0 12px; font: 700 21px/1.3 system-ui, sans-serif; }
+  #navo-color-directions .query { margin-bottom: 15px; max-width: 500px; }
+  #navo-color-directions .field {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--edge);
+    border-radius: 9px;
+    padding: 8px 12px;
+    color: var(--muted);
+    background: var(--surface);
+  }
+  #navo-color-directions .action {
+    padding: 8px 13px;
+    border-radius: 9px;
+    background: var(--accent);
+    color: white;
+  }
+  #navo-color-directions .dark .action { color: var(--canvas); }
+  #navo-color-directions .tabs { margin-bottom: 14px; color: var(--muted); }
+  #navo-color-directions .selected {
+    background: var(--tint);
+    color: var(--accent);
+    border-radius: 7px;
+    padding: 4px 10px;
+  }
+  #navo-color-directions .feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 660px; }
+  #navo-color-directions .entry { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  #navo-color-directions .cover {
+    display: grid;
+    align-items: center;
+    min-height: 82px;
+    position: relative;
+    padding: 12px 40px 12px 14px;
+    background: var(--tint);
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 700;
+  }
+  #navo-color-directions .alternate { background: color-mix(in srgb, var(--tint) 55%, var(--canvas)); }
+  #navo-color-directions .save {
+    display: inline-flex;
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    padding: 6px;
+    border-radius: 50%;
+    background: rgb(18 25 36 / 62%);
+    color: white;
+  }
+  #navo-color-directions .entry-title { margin: 10px 12px 8px; font-weight: 700; }
+  #navo-color-directions .meta { padding: 0 12px 12px; color: var(--muted); font-size: 12px; gap: 5px; }
+  #navo-color-directions .avatar { background: var(--tint); color: var(--accent); border-radius: 50%; width: 21px; text-align: center; line-height: 21px; }
+  #navo-color-directions .like { margin-left: auto; white-space: nowrap; }
+  #navo-color-directions .green .selected { border-radius: 99px; }
+  @media (max-width: 520px) {
+    #navo-color-directions .feed { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+<div id="navo-color-directions" class="viz-carousel" aria-label="Navo Discover 配色方案"
+     data-previous-label="上一套" data-next-label="下一套">
+  <section class="sample blue" data-variant="雾蓝白" aria-label="雾蓝白预览"></section>
+  <section class="sample green" data-variant="灰绿白" aria-label="灰绿白预览" hidden></section>
+  <section class="sample dark" data-variant="深石墨" aria-label="深石墨预览" hidden></section>
+</div>
+<template id="navo-color-layout">
+  <header class="bar"><span class="mark"><i data-lucide="leaf" aria-hidden="true"></i></span>Navo Discover</header>
+  <div class="body">
+    <h3>发现</h3>
+    <div class="query"><span class="field">搜索小红书笔记</span><span class="action">搜索</span></div>
+    <div class="tabs"><span class="selected">首页推荐</span></div>
+    <div class="feed">
+      <article class="entry">
+        <div class="cover">网安现在要不要继续学习……<span class="save"><i data-lucide="bookmark" aria-hidden="true"></i></span></div>
+        <div class="entry-title">打校赛 CTF 吓哭了</div>
+        <div class="meta"><span class="avatar" aria-hidden="true">木</span><span>木已枝 · 11/28</span><span class="like" aria-label="点赞 128">♡ 128</span></div>
+      </article>
+      <article class="entry">
+        <div class="cover alternate">Agent 工具调用怎么调试<span class="save"><i data-lucide="bookmark" aria-hidden="true"></i></span></div>
+        <div class="entry-title">记录一次工具调用排查</div>
+        <div class="meta"><span class="avatar" aria-hidden="true">林</span><span>林间 · 12/06</span><span class="like" aria-label="点赞 64">♡ 64</span></div>
+      </article>
+    </div>
+  </div>
+</template>
+<script>
+  const navoColors = document.getElementById("navo-color-directions");
+  const navoLayout = document.getElementById("navo-color-layout");
+  for (const sample of navoColors.querySelectorAll(".sample")) {
+    sample.append(navoLayout.content.cloneNode(true));
+    if (globalThis.Tweak) {
+      const initial = getComputedStyle(sample);
+      const state = {
+        radius: parseInt(initial.getPropertyValue("--radius"), 10),
+        accent: initial.getPropertyValue("--accent").trim(),
+      };
+      const tweak = new Tweak({ container: sample, onChange() {
+        sample.style.setProperty("--radius", state.radius + "px");
+        sample.style.setProperty("--accent", state.accent);
+      } });
+      tweak.addColorPicker(state, "accent", { label: "主色", reference: "--accent" });
+      tweak.addSlider(state, "radius", { label: "卡片圆角", min: 4, max: 24, unit: "px" });
+    }
+  }
+</script>

@@ -4,6 +4,12 @@
 
 ## 当前状态
 
+- [ ] BUG-056（P2，Web Discover）点击侧栏展开或收起后，提示气泡仍停留。已在共享组件实现激活后收起，本机前端回归通过，待当前提交 CI 复验。见 [提示气泡排查](Notes/BugInvestigations.md#bugfix-bug-056-tooltip-dismissal)。
+
+- [ ] BUG-055（P1，Web 与本机后端）小红书侧栏点击退出后仍显示已连接，Web 无重新扫码入口。已确认根因并修复，浏览器回归、隔离 Host 和模拟扫码通过。待实际 App 扫码与当前 head CI 复验后关闭。见 [现象、关闭条件与验证](Notes/BugInvestigations.md#bugfix-bug-055-source-logout)。
+
+- [ ] BUG-054 Discover 顶栏偶发显示两行 Navo Discover 字标。已改为单张字标图像，本机浏览器和前端回归通过，待原浏览器环境和当前 head CI 复验。见 [字标重复排查](Notes/BugInvestigations.md#bugfix-bug-054-discover-wordmark)。
+- [ ] BUG-053 小红书首页推荐有笔记但封面无法显示。已修复图片请求的 Referer 策略，真实 Web 复验和前端回归通过，待当前 head CI。见 [封面请求排查](Notes/BugInvestigations.md#bugfix-bug-053-discover-cover)。
 - [ ] BUG-052：小红书 `/website-login/error`（安全限制、`error_code=300012`）被当成登录页，会把会话误标为 `expired` 并返回 409；已改判风控返回 503，单测通过。出现安全限制时，浏览器跟随系统代理使用了境外机房出口。默认直连后验证首页正常，真实风控页的 503 和会话保留仍待复验。见 [201](Notes/BugInvestigations.md#bugfix-bug-052-risk-page)。
 - [x] BUG-051：小红书检索结果 `publishedAt` 恒缺失。搜索卡片无完整时间时，使用笔记 ID 前 8 位推导。本机单测、真实检索 40/40 条与 [PR #138 的代码检查](https://github.com/likeWind221/Navo/actions/runs/48323131945)已通过。见 [200](Notes/BugInvestigations.md#bugfix-bug-051-publish-time)。
 - [ ] BUG-050：本机 Web 显示「后端未连接」。已修复浏览器请求调用，隔离 Host 的浏览器复验通过，待当前 head CI 与合并。见[本机 Web 工作区连接](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch)。
@@ -95,6 +101,9 @@
 
 | ID | 优先级 / 所属端 | 现象与影响 | 证据与归因状态 | 关闭条件 | 笔记 |
 |---|---|---|---|---|---|
+| BUG-056 | P2 / Web Discover | 点击侧栏切换后，提示气泡仍停留在顶栏 | 本机 Chrome 已复现。按钮激活后鼠标仍悬停，旧组件继续显示更新后的提示 | 两个切换方向与内容源按钮激活后均收起提示，重新悬停或用键盘聚焦时可再次显示。当前提交 CI 通过 | [提示气泡排查](Notes/BugInvestigations.md#bugfix-bug-056-tooltip-dismissal) |
+| BUG-054 | P2 / Web Discover | 顶栏字标出现两行 | 用户截图，原组件仅渲染一份品牌文本 | 原浏览器环境复验仅显示一行，前端回归及当前 head CI 通过 | [字标重复排查](Notes/BugInvestigations.md#bugfix-bug-054-discover-wordmark) |
+| BUG-053 | P2 / Web Discover | 首页推荐卡片显示破图 | 本机推荐接口返回 200，带本机页面 Referer 的图片请求返回 403，省略 Referer 后同一批 3 张图片均正常解码 | 本机首页和笔记预览用真实推荐封面复验，前端回归及当前 head CI 通过 | [封面请求排查](Notes/BugInvestigations.md#bugfix-bug-053-discover-cover) |
 | BUG-052 | P2 / 后端来源连接器 | 详情页跳转到 `/website-login/error` 时被当作登录失效，返回 409 并把 `session.json` 改成 `expired`，用户重新登录也无法解决 | 实测跳转 URL 含 `error_code=300012`，页面标题「安全限制」；旧分类只按 `/website-login` 前缀判断 | 该路径归类为风控并返回 503、不改写会话状态；路径分类有单元测试，真实风控页复验与当前 head CI 通过 | [201：本机已修复](Notes/BugInvestigations.md#bugfix-bug-052-risk-page) |
 | BUG-051 | P2 / 后端来源连接器 | 小红书检索条目 `publishedAt` 恒空，客户端无法按时间排序或展示发布时间 | 搜索接口 `note_card` 只有角标短文本；笔记 ID 前 8 位可推导秒级时间戳，抽样 3 条中有 2 条与详情页 `note.time` 完全相等 | 真实检索 40/40 条带 `publishedAt`，推导规则单测、本机验证与 PR CI 通过 | [200：已验证](Notes/BugInvestigations.md#bugfix-bug-051-publish-time) |
 | BUG-050 | P1 / Web 工作区 | 项目列表显示后端未连接，普通会话请求也会受影响 | 同源接口返回 200 时浏览器仍复现。修复原生 fetch 的调用上下文后，两项浏览器复验通过 | 浏览器读取项目列表并收到普通会话回复，定向回归和当前 head CI 通过并合并 | [本机已修复](Notes/BugInvestigations.md#bugfix-bug-050-web-workspace-fetch) |

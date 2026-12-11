@@ -34,7 +34,6 @@
   opacity: 0.42;
 }
 
-/* 加载中仍然要看清文字与进度，只锁交互不压暗 */
 .button[data-loading] {
   opacity: 1;
   cursor: progress;
@@ -51,7 +50,6 @@
   pointer-events: none;
 }
 
-/* 尺寸 ------------------------------------------------------------- */
 .button[data-size="xs"] { --button-icon: 13px; height: 26px; gap: 6px; padding-inline: 10px; border-radius: var(--radius-full); font-size: var(--text-xs); }
 .button[data-size="sm"] { --button-icon: 15px; height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--text-sm); }
 .button[data-size="md"] { height: var(--control-md); padding-inline: var(--space-4); }
@@ -60,7 +58,6 @@
 .button[data-size="icon"] { width: var(--control-md); height: var(--control-md); padding: 0; }
 .button[data-size="icon-lg"] { --button-icon: 20px; width: var(--control-lg); height: var(--control-lg); padding: 0; border-radius: var(--radius-md); }
 
-/* 变体 ------------------------------------------------------------- */
 .button[data-variant="primary"] {
   background: var(--bg-solid);
   color: var(--fg-on-solid);
@@ -102,6 +99,19 @@
   color: var(--fg);
 }
 
+.button[data-variant="glass"] {
+  border-color: var(--button-glass-border, var(--line-faint));
+  border-radius: var(--radius-full);
+  background: var(--button-glass-bg, var(--bg-muted));
+  color: var(--button-glass-fg, var(--fg-muted));
+  backdrop-filter: blur(6px);
+}
+
+.button[data-variant="glass"]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--button-glass-hover, var(--bg-hover));
+  color: var(--button-glass-fg, var(--fg));
+}
+
 .button[data-variant="danger"] {
   background: var(--danger-soft);
   border-color: var(--danger-line);
@@ -127,7 +137,6 @@
   text-decoration-color: currentColor;
 }
 
-/* 加载态：占位不改变按钮宽度，避免布局抖动 */
 .spinner {
   width: var(--button-icon);
   height: var(--button-icon);

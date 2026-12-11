@@ -41,6 +41,8 @@ export interface Sources {
     token: string | undefined,
     signal: AbortSignal,
   ): Promise<DetailResult>;
+  login(sourceId: string, signal: AbortSignal): Promise<SourceDescriptor>;
+  logout(sourceId: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -54,7 +56,7 @@ interface Queue {
 }
 
 interface Waiter {
-  resolve(release: () => void): void;
+  resolve(release: () => boolean): void;
   reject(reason: unknown): void;
   readonly signal: AbortSignal;
   readonly onAbort: () => void;
@@ -72,6 +74,7 @@ export function createSources(
 
   const timeoutMs = options.timeoutMs ?? 20_000;
   const queues = new Map<string, Queue>();
+  const shutdown = new AbortController();
   let closed = false;
 
   async function run<T>(
@@ -79,33 +82,35 @@ export function createSources(
     requestSignal: AbortSignal,
     label: string,
     work: (source: Source, signal: AbortSignal) => Promise<T>,
+    operationTimeoutMs = timeoutMs,
   ): Promise<T> {
     const source = registry.get(sourceId);
     if (!source) throw new Error(`Unknown source: ${sourceId}`);
     if (closed) throw new SourceError("source_unavailable");
 
-    const release = await acquire(queues, sourceId, requestSignal);
+    const operationSignal = AbortSignal.any([requestSignal, shutdown.signal]);
+    const release = await acquire(queues, sourceId, operationSignal);
     try {
-      requestSignal.throwIfAborted();
-      const timeout = AbortSignal.timeout(timeoutMs);
-      const signal = AbortSignal.any([requestSignal, timeout]);
+      operationSignal.throwIfAborted();
+      const timeout = AbortSignal.timeout(operationTimeoutMs);
+      const signal = AbortSignal.any([operationSignal, timeout]);
       let value: T;
 
       try {
         value = await work(source, signal);
       } catch (error) {
         if (timeout.aborted) throw new SourceError("source_timeout");
-        if (requestSignal.aborted) throw requestSignal.reason;
+        if (operationSignal.aborted) throw operationSignal.reason;
         if (error instanceof SourceError) throw error;
         console.error(`[sources] ${sourceId} ${label} failed`, error instanceof Error ? error.name : typeof error);
         throw new SourceError("source_unavailable", { cause: error });
       }
 
       if (timeout.aborted) throw new SourceError("source_timeout");
-      requestSignal.throwIfAborted();
+      operationSignal.throwIfAborted();
       return value;
     } finally {
-      release();
+      if (release() && !closed) source.onIdle?.();
     }
   }
 
@@ -141,9 +146,25 @@ export function createSources(
       }));
     },
 
+    async login(sourceId, signal) {
+      return run(sourceId, signal, "login", async (source, loginSignal) => {
+        if (!source.login) throw new SourceError("source_unavailable");
+        await source.login(loginSignal);
+        return source.describe();
+      }, 330_000);
+    },
+
+    async logout(sourceId) {
+      await run(sourceId, shutdown.signal, "logout", async (source) => {
+        if (!source.logout) throw new SourceError("source_unavailable");
+        await source.logout();
+      });
+    },
+
     async close() {
       if (closed) return;
       closed = true;
+      shutdown.abort(new SourceError("source_unavailable"));
       const results = await Promise.allSettled(
         connectors.map((source) => source.close?.()),
       );
@@ -173,7 +194,7 @@ async function acquire(
   queues: Map<string, Queue>,
   sourceId: string,
   signal: AbortSignal,
-): Promise<() => void> {
+): Promise<() => boolean> {
   if (signal.aborted) throw signal.reason;
 
   const queue = queues.get(sourceId) ?? { running: false, waiters: [] };
@@ -200,13 +221,14 @@ async function acquire(
   });
 }
 
-function release(queues: Map<string, Queue>, sourceId: string, queue: Queue): void {
+function release(queues: Map<string, Queue>, sourceId: string, queue: Queue): boolean {
   const next = queue.waiters.shift();
   if (next) {
     next.signal.removeEventListener("abort", next.onAbort);
     next.resolve(() => release(queues, sourceId, queue));
-    return;
+    return false;
   }
   queue.running = false;
   queues.delete(sourceId);
+  return true;
 }

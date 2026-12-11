@@ -11,6 +11,7 @@ export interface SourceDescriptor {
   readonly name: string;
   readonly capabilities: readonly SourceCapability[];
   readonly status: SourceStatus;
+  readonly accountName?: string;
 }
 
 export interface SourceEntry {
@@ -18,9 +19,10 @@ export interface SourceEntry {
   readonly title: string;
   readonly type: "note" | "video" | "unknown";
   readonly url: string;
-  readonly author?: { readonly id?: string; readonly name: string };
+  readonly author?: { readonly id?: string; readonly name: string; readonly avatarUrl?: string };
   readonly cover?: string;
   readonly publishedAt?: string;
+  readonly stats?: SourceStats;
 }
 
 export interface SourceStats {
@@ -40,7 +42,6 @@ export interface SourceDetail extends SourceEntry {
   readonly description?: string;
   readonly images?: readonly string[];
   readonly tags?: readonly string[];
-  readonly stats?: SourceStats;
   readonly ipLocation?: string;
   readonly comments?: readonly SourceComment[];
 }
@@ -51,6 +52,9 @@ export interface Source {
   feed(signal: AbortSignal): Promise<readonly SourceEntry[]>;
   search(keyword: string, signal: AbortSignal): Promise<readonly SourceEntry[]>;
   detail(id: string, token: string | undefined, signal: AbortSignal): Promise<SourceDetail>;
+  login?(signal: AbortSignal): Promise<void>;
+  logout?(): Promise<void>;
+  onIdle?(): void;
   close?(): Promise<void>;
 }
 

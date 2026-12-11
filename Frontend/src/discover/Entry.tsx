@@ -1,13 +1,22 @@
 import { useId } from "react";
 import type { CSSProperties } from "react";
-import { ArrowUpRight, Copy, X } from "lucide-react";
+import { ArrowUpRight, Bookmark, Copy, Heart, X } from "lucide-react";
 import { Badge, Button, Card, DialogClose, DialogContent, DialogTrigger, Dialog, Tooltip, cx, useToast } from "@/ui";
 import { copyText } from "../clipboard";
 import { externalHref } from "../link";
 import type { FeedEntryV1, FeedSourceV1 } from "../api/feed.js";
 import styles from "./style.module.css";
 
+const compactLikes = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 });
+
 function Cover({ entry, className }: { entry: FeedEntryV1; className?: string | undefined }): React.JSX.Element | null {
+  if (entry.coverUrl) return <img
+    className={cx(className, styles.remoteCover)}
+    referrerPolicy="no-referrer"
+    src={entry.coverUrl}
+    alt=""
+    loading="lazy"
+  />;
   if (entry.exampleCover === undefined) return null;
   const backgroundPosition = `${(entry.exampleCover % 3) * 50}% ${Math.floor(entry.exampleCover / 3) * 100}%`;
   return <div
@@ -17,12 +26,25 @@ function Cover({ entry, className }: { entry: FeedEntryV1; className?: string | 
   />;
 }
 
-function EntryMeta({ entry, className }: { entry: FeedEntryV1; className?: string | undefined }): React.JSX.Element {
+function EntryMeta({ entry, className }: { entry: FeedEntryV1; className?: string | undefined }): React.JSX.Element | null {
+  if (!entry.author && !entry.date) return null;
   return <div className={cx(styles.meta, className)}>
-    <span className={styles.avatar} aria-hidden="true">{entry.author.slice(0, 1)}</span>
-    <span className={styles.author}>{entry.author}</span>
-    <span className={styles.metaDot} aria-hidden="true" />
-    <time dateTime={entry.date}>{entry.date.slice(5).replace("-", "/")}</time>
+    {entry.author && <>
+      <span className={styles.avatar} aria-hidden="true">
+        {Array.from(entry.author)[0]}
+        {entry.authorAvatarUrl && <img
+          key={entry.authorAvatarUrl}
+          src={entry.authorAvatarUrl}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={event => { event.currentTarget.hidden = true; }}
+        />}
+      </span>
+      <span className={styles.author}>{entry.author}</span>
+    </>}
+    {entry.author && entry.date && <span className={styles.metaDot} aria-hidden="true" />}
+    {entry.date && <time dateTime={entry.date}>{entry.date.slice(5).replace("-", "/")}</time>}
   </div>;
 }
 
@@ -35,7 +57,7 @@ export function EntryCard({ entry, source, index }: {
   const titleId = useId();
   const summaryId = useId();
   const { toast } = useToast();
-  const hasCover = entry.exampleCover !== undefined;
+  const hasCover = entry.exampleCover !== undefined || Boolean(entry.coverUrl);
   const stagger = { "--i": Math.min(index, 10) } as CSSProperties;
 
   async function copyOriginal(): Promise<void> {
@@ -49,23 +71,48 @@ export function EntryCard({ entry, source, index }: {
   }
 
   return <Dialog>
-    <Card as="article" interactive className={styles.card} style={stagger}>
+    <Card as="article" interactive className={styles.card} style={stagger} data-cover={hasCover}>
+      <Button
+        variant="glass"
+        size="icon"
+        className={styles.bookmark}
+        icon={<Bookmark aria-hidden="true" />}
+        aria-label="收藏动效预览"
+        onClick={event => {
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          event.currentTarget.querySelector("svg")?.animate(
+            [
+              { transform: "scale(0.85)", fill: "transparent" },
+              { transform: "scale(1.2)", fill: "currentColor", offset: 0.45 },
+              { transform: "scale(1)", fill: "transparent" },
+            ],
+            { duration: 320, easing: "ease-out" },
+          );
+        }}
+      />
       {hasCover && <div className={styles.coverFrame}>
         <Cover entry={entry} className={styles.cover} />
         <span className={styles.coverVeil} aria-hidden="true" />
-        <Badge variant="glass" className={styles.topic}>{entry.topic}</Badge>
+        {entry.topic && <Badge variant="glass" className={styles.topic}>{entry.topic}</Badge>}
       </div>}
       <div className={styles.cardBody}>
-        {!hasCover && <Badge variant="secondary" className={styles.topic}>{entry.topic}</Badge>}
+        {!hasCover && entry.topic && <Badge variant="secondary" className={styles.topic}>{entry.topic}</Badge>}
         <h3 className={styles.cardTitle}>
           <DialogTrigger className={styles.trigger}>{entry.title}</DialogTrigger>
         </h3>
-        <p className={styles.summary}>{entry.summary}</p>
-        <EntryMeta entry={entry} />
+        {entry.summary && <p className={styles.summary}>{entry.summary}</p>}
+        {(entry.author || entry.date || entry.likes !== undefined) && <div className={styles.cardFooter}>
+          <EntryMeta entry={entry} />
+          {entry.likes !== undefined && <span className={styles.likes}>
+            <Heart aria-hidden="true" />
+            <span aria-hidden="true">{compactLikes.format(entry.likes)}</span>
+            <span className={styles.srOnly}>{entry.likes.toLocaleString("zh-CN")} 次点赞</span>
+          </span>}
+        </div>}
       </div>
     </Card>
 
-    <DialogContent className={styles.dialog} labelledBy={titleId} describedBy={summaryId}>
+    <DialogContent className={styles.dialog} labelledBy={titleId} describedBy={entry.summary ? summaryId : undefined}>
       <div className={styles.dialogBar}>
         <span className={styles.dialogSource}>
           <span className={styles.dialogMark} aria-hidden="true" />{source.name}{source.mode === "example" ? " · 示例笔记" : ""}
@@ -81,10 +128,10 @@ export function EntryCard({ entry, source, index }: {
       </div>}
 
       <div className={styles.dialogBody}>
-        <Badge variant="secondary">{entry.topic}</Badge>
+        {entry.topic && <Badge variant="secondary">{entry.topic}</Badge>}
         <h2 id={titleId} className={styles.dialogTitle}>{entry.title}</h2>
         <EntryMeta entry={entry} className={styles.dialogMeta} />
-        <p id={summaryId} className={styles.dialogSummary}>{entry.summary}</p>
+        {entry.summary && <p id={summaryId} className={styles.dialogSummary}>{entry.summary}</p>}
       </div>
 
       {original !== null && <div className={styles.dialogFooter}>

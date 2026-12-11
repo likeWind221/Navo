@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { HttpError, requestFailure } from "../api/client.js";
+import { HttpError, requestFailure } from "../api/api.js";
 import { FeedResponseError, requestFeed, type FeedRequest, type FeedSnapshotV1 } from "../api/feed.js";
 
-type FeedState =
+export type FeedState =
   | { readonly type: "loading" }
   | { readonly type: "ready"; readonly snapshot: FeedSnapshotV1 }
-  | { readonly type: "failed"; readonly message: string; readonly retryable: boolean };
+  | { readonly type: "failed"; readonly message: string; readonly retryable: boolean; readonly loginRequired?: boolean };
 
-const loading = { type: "loading" } as const;
+export const loading = { type: "loading" } as const;
 
 export function useFeed(request: FeedRequest | null): FeedState {
   const [completed, setCompleted] = useState<{ request: FeedRequest; state: FeedState }>();
@@ -25,7 +25,7 @@ export function useFeed(request: FeedRequest | null): FeedState {
   return completed?.request === request ? completed.state : loading;
 }
 
-async function loadFeed(request: FeedRequest, signal: AbortSignal): Promise<FeedState> {
+export async function loadFeed(request: FeedRequest, signal: AbortSignal): Promise<FeedState> {
   try {
     return { type: "ready", snapshot: await requestFeed(request, signal) };
   } catch (error) {
@@ -35,6 +35,11 @@ async function loadFeed(request: FeedRequest, signal: AbortSignal): Promise<Feed
     const failure = requestFailure(error);
     const message = error instanceof HttpError && failure.code !== "source-unavailable" && failure.code !== "authorization-required"
       ? "无法读取 Discover 内容。" : failure.message;
-    return { type: "failed", message, retryable: failure.details?.retryable !== false };
+    return {
+      type: "failed",
+      message,
+      retryable: failure.details?.retryable !== false,
+      ...(failure.code === "authorization-required" ? { loginRequired: true } : {}),
+    };
   }
 }

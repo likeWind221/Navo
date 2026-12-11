@@ -8,7 +8,6 @@ export type ToastTone = "default" | "success" | "danger";
 
 export interface ToastOptions {
   readonly tone?: ToastTone;
-  /** 毫秒；默认 3200 */
   readonly duration?: number;
 }
 
@@ -24,14 +23,11 @@ interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** 全局轻提示：底部居中、自动消失，不抢焦点，也不改变页面布局。 */
 export function ToastProvider({ children }: { readonly children: ReactNode }): React.JSX.Element {
   const [items, setItems] = useState<readonly ToastItem[]>([]);
   const sequence = useRef(0);
   const viewport = useRef<HTMLDivElement>(null);
 
-  // 弹层用 showModal 会进入 top layer，普通 z-index 的提示会被压在遮罩下。
-  // 把提示区做成 manual popover（同样在 top layer，但晚于 dialog 打开），才能永远可见。
   useEffect(() => {
     const element = viewport.current;
     if (element === null) return;

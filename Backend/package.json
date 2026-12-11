@@ -11,7 +11,7 @@
     "dev": "mastra dev --dir mastra",
     "build": "mastra build --dir mastra",
     "start": "mastra start",
-    "login": "tsx scripts/login.ts",
+    "login": "tsx sources/xiaohongshu/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

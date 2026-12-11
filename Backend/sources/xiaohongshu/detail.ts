@@ -33,7 +33,7 @@ export async function detailXiaohongshu(
         if (detail) {
           const comments = await readComments(page, detail).catch(() => []);
           await checkBlocked(page);
-          return finish(comments.length > 0 ? { ...detail, comments } : detail);
+          return finish(page, comments.length > 0 ? { ...detail, comments } : detail);
         }
       }
 
@@ -107,7 +107,7 @@ async function readCommentItems(page: Page): Promise<SourceComment[]> {
   });
 }
 
-async function finish(detail: SourceDetail): Promise<SourceDetail> {
-  await confirmAuthorized();
+async function finish(page: Page, detail: SourceDetail): Promise<SourceDetail> {
+  await confirmAuthorized(page);
   return detail;
 }

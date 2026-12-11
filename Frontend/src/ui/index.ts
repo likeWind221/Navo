@@ -1,6 +1,3 @@
-/* 组件层统一入口：页面只从 "@/ui" 取控件，不再直接写 <button>/<input> 的样式变体。
-   图标统一用 lucide-react，组件层不再自带图标集。 */
-
 export { cx } from "./cx";
 
 export { Button } from "./Button";
