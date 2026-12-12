@@ -16,7 +16,10 @@ export default defineConfig({
   renderer: {
     root: resolve("."),
     server: {
-      proxy: { "/navo/v1/chat": process.env.NAVO_HOST_URL || "http://127.0.0.1:4111" },
+      proxy: {
+        "/navo/v1/chat": process.env.NAVO_HOST_URL || "http://127.0.0.1:4111",
+        "/navo/v1/settings/model": process.env.NAVO_HOST_URL || "http://127.0.0.1:4111",
+      },
     },
     build: {
       rollupOptions: {

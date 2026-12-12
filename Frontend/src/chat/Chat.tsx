@@ -1,18 +1,17 @@
 import { useEffect, useRef } from "react";
-import { ArrowUp, Square } from "lucide-react";
-import { Button, IconButton } from "@/ui";
-import { chatMessageLimit } from "../api/chat";
+import { Button } from "@/ui";
+import { Composer, type ChatSource } from "./Composer";
 import type { useChat } from "./state";
 import styles from "./style.module.css";
 
-export function Chat({ hidden, showNewChat, chat }: {
+export function Chat({ hidden, chat, sources }: {
   readonly hidden: boolean;
-  readonly showNewChat: boolean;
   readonly chat: ReturnType<typeof useChat>;
+  readonly sources: readonly ChatSource[];
 }): React.JSX.Element {
   const transcript = useRef<HTMLDivElement>(null);
   const previousStart = useRef<{ threadId: string | undefined; messageId: string | undefined }>(undefined);
-  const { threadId, messages, draft, sending, reading, nextHistoryPage, notice } = chat;
+  const { threadId, messages, draft, sending, reading, nextHistoryPage, notice, sendFailure } = chat;
 
   useEffect(() => {
     const previous = previousStart.current;
@@ -24,13 +23,7 @@ export function Chat({ hidden, showNewChat, chat }: {
     }
   }, [hidden, messages, threadId]);
 
-  return <main className={styles.chat} hidden={hidden} aria-labelledby="agent-chat-title">
-    <header className={styles.header}>
-      <h1 id="agent-chat-title">Agent 聊天</h1>
-      {showNewChat && (threadId !== undefined || messages.length > 0) && (
-        <Button variant="outline" size="sm" disabled={sending} onClick={chat.newChat}>新对话</Button>
-      )}
-    </header>
+  return <main className={styles.chat} hidden={hidden} aria-label="Agent 聊天">
     <div ref={transcript} className={styles.transcript} aria-label="对话消息" tabIndex={messages.length ? 0 : undefined}>
       {messages.length === 0 && !reading && notice === null ? <div className={styles.empty}>
         <h2>今天想找什么？</h2>
@@ -49,30 +42,20 @@ export function Chat({ hidden, showNewChat, chat }: {
         >{message.text}</p>)}
         {sending && <p className={styles.status} role="status">Agent 正在回复…</p>}
         {notice === "cancelled" && <p className={styles.status} role="status">已停止生成。</p>}
-        {notice === "send-failed" && <p className={styles.error} role="alert">回复失败，请检查本机 Host 和模型配置后重试。</p>}
+        {notice === "send-failed" && <p className={styles.error} role="alert">
+          {sendFailure?.message ?? "回复失败，请重试。"}
+        </p>}
       </div>}
     </div>
-    <form className={styles.composer} onSubmit={event => {
-      event.preventDefault();
-      void chat.send();
-    }}>
-      <textarea
-        className={styles.input}
-        aria-label="消息"
-        placeholder="输入消息…"
-        rows={2}
-        maxLength={chatMessageLimit}
-        value={draft}
-        onChange={event => chat.setDraft(event.target.value)}
-        onKeyDown={event => {
-          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          event.currentTarget.form?.requestSubmit();
-        }}
-      />
-      {sending
-        ? <IconButton variant="primary" size="icon" label="停止生成" className={styles.action} icon={<Square aria-hidden="true" />} onClick={chat.stop} />
-        : <IconButton variant="primary" size="icon" label="发送消息" className={styles.action} icon={<ArrowUp aria-hidden="true" />} type="submit" disabled={!draft.trim() || reading || nextHistoryPage === 0} />}
-    </form>
+    <Composer
+      draft={draft}
+      onDraftChange={chat.setDraft}
+      sending={sending}
+      reading={reading}
+      exhausted={nextHistoryPage === 0}
+      sources={sources}
+      onSend={choice => void chat.send(choice)}
+      onStop={chat.stop}
+    />
   </main>;
 }

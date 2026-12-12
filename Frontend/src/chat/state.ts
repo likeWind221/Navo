@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { createChatThread, readChatMessages, streamChatTurn, type ChatMessage } from "../api/chat";
+import { createChatThread, readChatMessages, streamChatTurn, type ChatMessage, type ChatModelChoice } from "../api/chat";
+import { requestFailure, type ApiFailure } from "../api/api";
 
 export function useChat() {
   const [threadId, setThreadId] = useState<string>();
@@ -9,6 +10,7 @@ export function useChat() {
   const [reading, setReading] = useState(false);
   const [nextHistoryPage, setNextHistoryPage] = useState<number | null>(null);
   const [notice, setNotice] = useState<"send-failed" | "history-failed" | "cancelled" | null>(null);
+  const [sendFailure, setSendFailure] = useState<ApiFailure | null>(null);
   const [listRevision, setListRevision] = useState(0);
   const sendRequest = useRef<AbortController | null>(null);
   const readRequest = useRef<AbortController | null>(null);
@@ -64,7 +66,7 @@ export function useChat() {
     void read(threadId, nextHistoryPage);
   }
 
-  async function send(): Promise<void> {
+  async function send(choice: ChatModelChoice): Promise<void> {
     const prompt = draft.trim();
     if (!prompt || sendRequest.current || readRequest.current || nextHistoryPage === 0) return;
 
@@ -76,19 +78,28 @@ export function useChat() {
     setDraft("");
     setSending(true);
     setNotice(null);
+    setSendFailure(null);
     setMessages(previous => [...previous, { id, role: "user", text: prompt }, { id: replyId, role: "assistant", text: "" }]);
     let target = threadId;
     try {
       target ??= await createChatThread(prompt, signal);
       setThreadId(target);
-      const result = await streamChatTurn(target, id, prompt, signal, text => {
+      const result = await streamChatTurn(target, id, prompt, choice, signal, text => {
         setMessages(previous => previous.map(message => message.id === replyId
           ? { ...message, text: message.text + text }
           : message));
       });
       if (result === "cancelled") setNotice("cancelled");
-    } catch {
+    } catch (error) {
       setNotice(signal.aborted ? "cancelled" : "send-failed");
+      if (!signal.aborted) {
+        const failure = requestFailure(error);
+        setSendFailure(failure);
+        if (failure.code === "model-not-configured") {
+          setDraft(prompt);
+          setMessages(previous => previous.filter(message => message.id !== id && message.id !== replyId));
+        }
+      }
     } finally {
       if (target !== undefined) setListRevision(previous => previous + 1);
       sendRequest.current = null;
@@ -97,7 +108,7 @@ export function useChat() {
   }
 
   return {
-    threadId, messages, draft, sending, reading, nextHistoryPage, notice, listRevision,
+    threadId, messages, draft, sending, reading, nextHistoryPage, notice, sendFailure, listRevision,
     setDraft, loadHistory, selectThread, send,
     newChat: () => { if (!sendRequest.current) resetThread(); },
     stop: () => sendRequest.current?.abort(),

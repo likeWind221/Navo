@@ -7,10 +7,10 @@ import sourceLogo from "../assets/xiaohongshu.png";
 import youtubeLogo from "../assets/youtube.svg";
 import styles from "./style.module.css";
 
-const upcoming = [
-  { name: "抖音", logo: douyinLogo },
-  { name: "YouTube", logo: youtubeLogo },
-  { name: "Google 学术", logo: googleScholarLogo },
+export const upcomingSources = [
+  { id: "douyin", name: "抖音", logo: douyinLogo },
+  { id: "youtube", name: "YouTube", logo: youtubeLogo },
+  { id: "google-scholar", name: "Google 学术", logo: googleScholarLogo },
 ] as const;
 
 function StatusBubble({ online }: { readonly online: boolean }): React.JSX.Element {
@@ -59,8 +59,8 @@ export function Sources({ name, example, connected, account, loggingOut, logoutE
           </DialogContent>
         </Dialog>}
       </div>
-      {upcoming.map(({ name, logo }) => (
-        <div key={name} className={`${styles.source} ${styles.sourcePending}`} aria-disabled="true">
+      {upcomingSources.map(({ id, name, logo }) => (
+        <div key={id} className={`${styles.source} ${styles.sourcePending}`} aria-disabled="true">
           <span className={styles.markWrap}>
             <img className={styles.sourceMark} src={logo} alt="" />
             <StatusBubble online={false} />
