@@ -4,7 +4,7 @@ import { artifactPath, test } from "./fixture.js";
 
 test("聊天显示模型配置失败并保留草稿，流式失败时保留部分回复", async ({ web: { page, url } }) => {
   let configured = false;
-  await page.route("**/navo/v1/chat/threads", route => route.request().method() === "POST"
+  await page.route(url => url.pathname === "/navo/v1/chat/threads", route => route.request().method() === "POST"
     ? route.fulfill({ status: 201, json: { id: "test-thread" } })
     : route.fulfill({ json: { threads: [], hasMore: false } }));
   await page.route("**/navo/v1/chat/threads/*/turns/*", route => configured

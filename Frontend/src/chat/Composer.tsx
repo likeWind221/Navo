@@ -77,10 +77,10 @@ export function Composer({
   const searchId = useId();
   const { catalog, failed, retry } = useCatalog();
   const [local, setLocal] = useState(readChoice);
-  const editedCatalog = useRef<typeof catalog>(null);
+  const [editedCatalog, setEditedCatalog] = useState<typeof catalog>(null);
   const [unsaved, setUnsaved] = useState(false);
   const saving = useRef(Promise.resolve());
-  const preferred = editedCatalog.current === catalog ? local : catalog?.choice ?? local;
+  const preferred = editedCatalog === catalog ? local : catalog?.choice ?? local;
   const [modelOpen, setModelOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -156,7 +156,7 @@ export function Composer({
   const canSend = !!choice && draft.trim() !== "" && !reading && !exhausted;
 
   function select(next: ModelChoice): void {
-    editedCatalog.current = catalog;
+    setEditedCatalog(catalog);
     setLocal(next);
     setUnsaved(false);
     const request = saving.current.then(() => saveModelChoice(next));
