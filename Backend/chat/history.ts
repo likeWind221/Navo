@@ -6,6 +6,7 @@ type StoredContent = { parts?: unknown[]; content?: string; metadata?: Record<st
 
 const partSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({ type: z.literal("reasoning"), text: z.string().min(1) }),
   z.object({ type: z.literal("summary"), text: z.string() }),
   z.object({ type: z.literal("tool-call"), id: z.string(), name: z.string(), args: z.unknown() }),
   z.object({ type: z.literal("tool-result"), id: z.string(), name: z.string(), result: z.unknown() }),
@@ -59,7 +60,7 @@ function visibleParts(content: StoredContent, assistant: boolean) {
       continue;
     }
     const part = partSchema.safeParse(raw);
-    if (part.success && (assistant || part.data.type === "text")) {
+    if (part.success && part.data.type !== "reasoning" && (assistant || part.data.type === "text")) {
       parts.push(...results.splice(0), part.data);
       continue;
     }
