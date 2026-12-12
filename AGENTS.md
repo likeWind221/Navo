@@ -14,7 +14,9 @@
 | 开发记录、设计依据与归档 | [文档索引](docs/README.md) |
 | 旧长程 Agent 设计 | [设计归档](ARCHIVE.md) |
 
-Navo Discover 是本地优先的个性化内容发现与知识管理助手。首版从小红书验证主动查询和本地 Feed，抖音为下一优先来源。Research Workspace 和通用 Agent 框架的资料见 [历史索引](docs/README.md#research-workspace-与-agent-框架历史)。
+**产品方向**：Navo 以 Discover 信息流为首页，让用户这一次挑选好帖的经验，在下一次搜索和日常推荐中继续有用。Agent 在后台理解意图、调整搜索方向、筛选并整合结果。先用小红书验证，再向抖音等来源扩展。每次开工先读 [产品定位与两张流程图](docs/PRD.md#产品定位)，判断改动能帮用户少翻哪些无效内容、发现哪些新信息，或让筛选标准更准确。
+
+Research Workspace 和通用 Agent 框架的资料见 [历史索引](docs/README.md#research-workspace-与-agent-框架历史)。
 
 远端仓库为 [likeWind221/Navo](https://github.com/likeWind221/Navo)，开发基线和 PR 目标均为 `dev`。
 
