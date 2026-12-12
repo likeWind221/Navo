@@ -29,7 +29,7 @@ Discover 页面保留顶栏、移动端抽屉与 Feed 各状态的装配。工�
 | `POST /navo/v1/chat/threads` | [chat](../Backend/chat/routes.ts) | 新建会话。 |
 | `GET /navo/v1/chat/threads` | [chat](../Backend/chat/routes.ts) | 分页列出会话。 |
 | `GET /navo/v1/chat/threads/:threadId/messages` | [chat](../Backend/chat/routes.ts) | 读取会话历史。 |
-| `POST /navo/v1/chat/threads/:threadId/turns/:turnId` | [chat](../Backend/chat/routes.ts) | 发送消息并流式返回。 |
+| `POST /navo/v1/chat/threads/:threadId/turns/:turnId` | [chat](../Backend/chat/routes.ts) | 流式返回状态、DeepSeek 思考内容、工具调用及正文。见[多轮回传测试](../Backend/tests/reasoning.spec.ts)。 |
 | `POST /navo/v1/chat/threads/:threadId/turns/:turnId/cancel` | [chat](../Backend/chat/routes.ts) | 取消正在执行的一轮。 |
 | `GET /navo/v1/sources` | [sources](../Backend/sources/routes.ts) | 列出来源、能力和最近已知状态。 |
 | `GET /navo/v1/feed` | [sources](../Backend/sources/routes.ts) | 读取来源首页推荐列表，条目可包含作者头像和点赞数。 |

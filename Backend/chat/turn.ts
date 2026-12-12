@@ -96,6 +96,10 @@ async function* runTurn(
         case "reasoning-start":
           yield event("status", { status: "thinking" });
           continue;
+        case "reasoning-delta":
+          if (selection?.model.provider !== "deepseek.chat" || !chunk.payload.text) continue;
+          part = { type: "reasoning", text: chunk.payload.text };
+          break;
         case "reasoning-end":
           yield event("status", { status: "processing" });
           continue;
@@ -119,7 +123,7 @@ async function* runTurn(
       const { type, ...data } = part;
       yield event(type, data);
       const last = parts.at(-1);
-      if (part.type === "text" && last?.type === "text") last.text += part.text;
+      if ("text" in part && last?.type === part.type) last.text += part.text;
       else parts.push(part);
     }
     const reason = await output.finishReason;
@@ -129,7 +133,7 @@ async function* runTurn(
       } catch {
         yield event("end", signal.aborted ? { status: "cancelled" } : {
           status: "failed", error: "history_failed", code: "chat-history-failed",
-          message: "回复已生成，未能保存完整的工具调用顺序。",
+          message: "回复已生成，未能保存完整的对话内容。",
         });
         return;
       }
