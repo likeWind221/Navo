@@ -12,6 +12,7 @@
   "include": [
     "chat/**/*.ts",
     "mastra/**/*.ts",
+    "models/**/*.ts",
     "sources/**/*.ts",
     "tests/**/*.ts"
   ]

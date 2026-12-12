@@ -16,6 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/deepseek": "2.0.84",
     "@mastra/core": "1.87.0",
     "@mastra/libsql": "1.33.0",
     "@mastra/memory": "1.42.0",
