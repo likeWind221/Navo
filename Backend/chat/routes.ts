@@ -4,6 +4,7 @@ import { modelChoice } from "../models/index.js";
 import { z } from "zod";
 import { fromLocalPage } from "../mastra/origin.js";
 import { chatTurns, type SelectModel } from "./turn.js";
+import { visibleMessages } from "./history.js";
 
 const resource = "navo-local";
 
@@ -67,12 +68,13 @@ async function listMessages(c: ContextWithMastra) {
   const memory = await getMemory(c.get("mastra").getAgentById("assistant"));
   const threadId = c.req.param("threadId");
   if (!threadId || !await ownsThread(memory, threadId)) return c.json({ error: "thread_not_found" }, 404);
-  return c.json(await memory.recall({
+  const history = await memory.recall({
     threadId,
     resourceId: resource,
     page: page.data,
     perPage: 50,
-  }));
+  });
+  return c.json({ ...history, messages: visibleMessages(history.messages) });
 }
 
 async function sendMessage(c: ContextWithMastra, turns: ReturnType<typeof chatTurns>) {
