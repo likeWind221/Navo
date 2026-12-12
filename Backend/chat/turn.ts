@@ -1,6 +1,7 @@
 import type { Agent } from "@mastra/core/agent";
 import { InvalidChoice, modelFailure, ModelNotConfigured, type modelSettings } from "../models/index.js";
 import { ModelKeyStorageError } from "../models/secrets.js";
+import { saveTranscript, type ChatPart } from "./history.js";
 
 export type SelectModel = ReturnType<typeof modelSettings>["selection"];
 
@@ -88,25 +89,51 @@ async function* runTurn(
       ...(selection && { ...selection, maxRetries: 0 }),
     });
 
+    const parts: ChatPart[] = [];
     for await (const chunk of output.fullStream) {
+      let part: ChatPart;
       switch (chunk.type) {
+        case "reasoning-start":
+          yield event("status", { status: "thinking" });
+          continue;
+        case "reasoning-end":
+          yield event("status", { status: "processing" });
+          continue;
         case "text-delta":
-          yield event("text", { text: chunk.payload.text });
+          part = { type: "text", text: chunk.payload.text };
           break;
         case "tool-call":
-          yield event("tool-call", { id: chunk.payload.toolCallId, name: chunk.payload.toolName, args: chunk.payload.args });
+          part = { type: "tool-call", id: chunk.payload.toolCallId, name: chunk.payload.toolName, args: chunk.payload.args };
           break;
         case "tool-result":
-          yield event("tool-result", { id: chunk.payload.toolCallId, name: chunk.payload.toolName, result: chunk.payload.result });
+          part = { type: "tool-result", id: chunk.payload.toolCallId, name: chunk.payload.toolName, result: chunk.payload.result };
           break;
         case "error":
           throw chunk.payload.error;
         case "abort":
           yield event("end", { status: "cancelled" });
           return;
+        default:
+          continue;
       }
+      const { type, ...data } = part;
+      yield event(type, data);
+      const last = parts.at(-1);
+      if (part.type === "text" && last?.type === "text") last.text += part.text;
+      else parts.push(part);
     }
     const reason = await output.finishReason;
+    if (!signal.aborted && reason === "stop") {
+      try {
+        await saveTranscript(agent, output.messageList, parts);
+      } catch {
+        yield event("end", signal.aborted ? { status: "cancelled" } : {
+          status: "failed", error: "history_failed", code: "chat-history-failed",
+          message: "回复已生成，未能保存完整的工具调用顺序。",
+        });
+        return;
+      }
+    }
     if (signal.aborted) yield event("end", { status: "cancelled" });
     else if (reason === "stop") yield event("end", { status: "completed" });
     else yield event("end", {
