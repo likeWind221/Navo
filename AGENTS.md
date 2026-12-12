@@ -4,6 +4,7 @@
 
 | 要查什么 | 入口 |
 | --- | --- |
+| 项目介绍、环境要求、安装与启动方式 | [项目 README](README.md) |
 | 产品目标、发现闭环与首版范围 | [Navo Discover PRD](docs/PRD.md) |
 | 当前系统结构、数据流与边界 | [系统设计](docs/SystemDesign.md) |
 | 源码入口、调用链与验证位置 | [代码地图](docs/CodeMap.md) |
@@ -27,6 +28,7 @@ Navo Discover 是本地优先的个性化内容发现与知识管理助手。首
 
 | 任务 | 必读规则 |
 | --- | --- |
+| 安装依赖、启动或重启服务 | [项目 README](README.md) |
 | 开始或实现 Step | [Step 执行流程](docs/WorkingAgreements.md#step-执行流程必须遵守) · [分支与合并](docs/WorkingAgreements.md#step-分支与合并必须遵守) |
 | 规划或拆分 Step | [计划撰写原则](docs/WorkingAgreements.md#计划撰写原则必须遵守) |
 | 排查或修复 Bug | [Bug 跟踪与修复留痕](docs/WorkingAgreements.md#bug-跟踪与修复留痕必须遵守) |
