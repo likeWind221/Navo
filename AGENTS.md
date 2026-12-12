@@ -37,6 +37,7 @@ Navo Discover 是本地优先的个性化内容发现与知识管理助手。首
 | 拉取外部资料 | [网络访问](docs/WorkingAgreements.md#网络访问必须遵守) |
 
 - 用户说「开始 / 进入某 Step」时，先说明范围、文件职责、从输入到输出的流程图和范围边界，在完整的最终回复中等待确认。用户直接要求「完成 / 实现某 Step」即授权该步。
+- 小范围代码改动只运行与改动对应的单元测试和对应流程的 Playwright 用例；全量 `test` / `test:browser` 仅在跨模块改动、发布前验收或用户明确要求时执行。Step 和 Bug 交付仍按[详细工作约定](docs/WorkingAgreements.md)执行规定验收。
 - Step、Bug 修复和独立文档任务从最新 `dev` 建任务分支，完成对应的本机验证后，走目标为 `dev` 的 PR，经当前 head 的必需 CI 与 squash 合并。Step 收口勾选 TODO 并链接交付简报，Bug 收口同步跟踪表与主题笔记。
 - 项目文档集中在 `docs/`，按主题命名。Plan 只维护 TODO，主题笔记和交付简报分别归入 `docs/Notes/` 与 `docs/Done/`。
 

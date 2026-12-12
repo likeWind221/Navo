@@ -2,12 +2,23 @@
 
 [文档入口](../README.md) · [当前待办](../Plan.md)
 
+- [Discover 本机 DeepSeek 接入](#discover-本机-deepseek-接入)
 - [ChatGPT 订阅模型接入可行性调研](#devlog-chatgpt-provider-research)
 - [公共模型协议层与 ChatGPT 订阅接入方案](#devlog-model-protocol-design)
 - [M1.1 公共 Chat Completions 协议基础](#devlog-m1-1-protocols)
 - [M1.2 Responses 连续对话与工具往返](#devlog-m1-2-responses)
 - [M1.3 本机订阅授权与账号模型查询](#devlog-m1-3-chatgpt-auth)
 - [M1.4 Navo 使用订阅模型完成工作](#devlog-m1-4-openai)
+
+## Discover 本机 DeepSeek 接入
+
+2026-12-11。当前 Mastra Host 通过 `/navo/v1/settings/model` 提供 GET、PUT、DELETE，通过 `/navo/v1/settings/model/test` 提供 POST。PUT 和测试请求使用 `provider`、`model` 和可选的 `apiKey`。省略 Key 时使用本机已保存的 Key。状态响应返回 `hasApiKey`、厂商、模型与官方 API 地址。测试用当前表单配置发一次短推理，限时 15 秒，关闭弹窗会取消前端请求。保存与测试是独立操作。错误以 `code` 和 `message` 返回。
+
+模型配置默认存放在用户目录的 `.navo/mastra/model.json`，可通过 `NAVO_MODEL_CONFIG` 指定其他路径。Host 在加密后创建临时文件并原子替换配置，JSON 内仅保存密文和模型信息。Windows 默认使用当前用户的 DPAPI；在其他平台或显式提供主密钥时使用 AES-256-GCM，Host 需通过 `NAVO_MODEL_MASTER_KEY` 接收 64 个十六进制字符的主密钥。已有明文配置会在首次读取时被加密并替换，迁移失败会保留原文件并报告错误。前端只读取配置状态，已保存的 Key 用固定圆点占位，留空保存会保留原凭据。旧浏览器设置中指向官方地址的 Key 仍可预填，保存或清除成功后删除旧浏览器记录。
+
+`Backend/models/provider/deepseek.ts` 使用 DeepSeek 官方地址，首版提供 `deepseek-flash` 和 `deepseek-v4-pro`，以非思考模式接入现有 `normalize` 工具。聊天在每轮开始时取模型配置并固定到该轮，继续复用 Mastra 的历史记录、流式输出和取消。当前浏览器和 Electron 开发入口通过同源代理访问 Host。真实供应商调用及 Electron 实机验收见 [Plan](../Plan.md)。
+
+本机验证通过后端 35 项测试、前端 38 项单测和 14 项浏览器测试，两端类型检查和构建通过。隔离 Mastra Host 保持真实 HTTP、SQLite 会话与 SSE，出口使用模拟 DeepSeek 响应。Web 验证测试连接、保存、同一会话从 Flash 切到 Pro、清除和缺配置提示。Electron 44.2.0 开发窗口验证设置读取、保存和流式回复。供应商真实推理和打包版 Electron 的 Host 连接仍待验收。
 
 <a name="devlog-chatgpt-provider-research"></a>
 

@@ -4,6 +4,8 @@
 
 ## 当前状态
 
+- [ ] BUG-057（P1，Web 本地联调）首页白屏，聊天不可用。已确认 Vite 返回的 Discover 缺少 sources 参数，重启恢复。待确认旧模块产生条件并验证连续热更新及刷新均正常后关闭。见 [白屏排查](Notes/BugInvestigations.md#bugfix-bug-057-composer)。
+
 - [ ] BUG-056（P2，Web Discover）点击侧栏展开或收起后，提示气泡仍停留。已在共享组件实现激活后收起，本机前端回归通过，待当前提交 CI 复验。见 [提示气泡排查](Notes/BugInvestigations.md#bugfix-bug-056-tooltip-dismissal)。
 
 - [ ] BUG-055（P1，Web 与本机后端）小红书侧栏点击退出后仍显示已连接，Web 无重新扫码入口。已确认根因并修复，浏览器回归、隔离 Host 和模拟扫码通过。待实际 App 扫码与当前 head CI 复验后关闭。见 [现象、关闭条件与验证](Notes/BugInvestigations.md#bugfix-bug-055-source-logout)。
