@@ -6,6 +6,7 @@
 | --- | --- |
 | 项目介绍、环境要求、安装与启动方式 | [项目 README](README.md) |
 | 产品目标、发现闭环与首版范围 | [Navo Discover PRD](docs/PRD.md) |
+| 并行分支开工必读 | [公共数据契约](docs/specs/DiscoverContracts.md) · [离线示例](docs/specs/DiscoverExamples.md) |
 | 当前系统结构、数据流与边界 | [系统设计](docs/SystemDesign.md) |
 | 源码入口、调用链与验证位置 | [代码地图](docs/CodeMap.md) |
 | Discover 重构与 F1 待办 | [开发待办](docs/Plan.md) |

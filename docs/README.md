@@ -3,6 +3,7 @@
 ## 核心文档
 
 - [PRD](PRD.md) · 产品依据、定位和版本范围。
+- [公共数据契约](specs/DiscoverContracts.md) · [离线示例](specs/DiscoverExamples.md) · 内容、搜索、行为与账号同步。
 - [系统设计](SystemDesign.md) · 当前系统、目标架构和数据流。
 - [代码地图](CodeMap.md) · 当前代码入口和验证位置。
 - [开发待办](Plan.md) · Discover 重构与 F1 Feed 的顺序、依赖和验收。
