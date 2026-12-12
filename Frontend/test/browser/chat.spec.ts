@@ -2,6 +2,29 @@ import { expect as expectPage } from "@playwright/test";
 import { expect } from "vitest";
 import { artifactPath, test } from "./fixture.js";
 
+test("聊天显示模型配置失败并保留草稿，流式失败时保留部分回复", async ({ web: { page, url } }) => {
+  let configured = false;
+  await page.route(url => url.pathname === "/navo/v1/chat/threads", route => route.request().method() === "POST"
+    ? route.fulfill({ status: 201, json: { id: "test-thread" } })
+    : route.fulfill({ json: { threads: [], hasMore: false } }));
+  await page.route("**/navo/v1/chat/threads/*/turns/*", route => configured
+    ? route.fulfill({
+      contentType: "text/event-stream",
+      body: 'event: text\ndata: {"text":"部分回复"}\n\nevent: end\ndata: {"status":"failed","code":"model-rate-limited","message":"模型请求过于频繁。"}\n\n',
+    })
+    : route.fulfill({ status: 409, json: { code: "model-not-configured", message: "请先配置模型。" } }));
+  await page.goto(url);
+  const composer = page.getByRole("textbox", { name: "消息" });
+  await composer.fill("推荐搜索关键词");
+  await composer.press("Enter");
+  await expectPage(page.getByRole("alert")).toHaveText("请先配置模型。");
+  await expectPage(composer).toHaveValue("推荐搜索关键词");
+  configured = true;
+  await composer.press("Enter");
+  await expectPage(page.getByRole("alert")).toHaveText("模型请求过于频繁。");
+  await expectPage(page.getByText("部分回复", { exact: true })).toBeVisible();
+});
+
 test("Chat 和内容源共用侧栏展开状态，历史会话可打开并继续追问", async ({ web: { page, url } }) => {
   let threadCreations = 0;
   const prompts: string[] = [];
@@ -33,6 +56,7 @@ test("Chat 和内容源共用侧栏展开状态，历史会话可打开并继续
     }
     expect(path).toMatch(/\/(saved-thread|test-thread)\/turns\/[a-f\d-]{36}$/u);
     expect(request.method()).toBe("POST");
+    expect(request.postDataJSON().choice).toEqual({ provider: "deepseek", model: "deepseek-v4-pro", thinking: "high" });
     prompts.push(request.postDataJSON().message as string);
     await route.fulfill({
       contentType: "text/event-stream",

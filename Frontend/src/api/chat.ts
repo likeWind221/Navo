@@ -1,4 +1,4 @@
-import { api, paths } from "./api";
+import { api, HttpError, parseFailure, paths } from "./api";
 import { readEvents } from "./stream";
 
 export const chatMessageLimit = 16_000;
@@ -52,22 +52,32 @@ export async function createChatThread(prompt: string, signal: AbortSignal): Pro
   return data.id;
 }
 
+export interface ChatModelChoice {
+  readonly provider: string;
+  readonly model: string;
+  readonly thinking: string;
+}
+
 export async function streamChatTurn(
   threadId: string,
   turnId: string,
   message: string,
+  choice: ChatModelChoice,
   signal: AbortSignal,
   onText: (text: string) => void,
 ): Promise<"completed" | "cancelled"> {
   const response = await api.post<ReadableStream<Uint8Array<ArrayBuffer>> | null>(
     paths.chat.turn(threadId, turnId),
-    { message },
+    { message, choice },
     { responseType: "stream", signal },
   );
   for await (const { event, data } of readEvents<{ text?: unknown; status?: unknown }>(response, signal)) {
     if (event === "text" && typeof data?.text === "string") onText(data.text);
     if (event === "end") {
       if (data?.status === "completed" || data?.status === "cancelled") return data.status;
+      if (data?.status === "failed") {
+        throw new HttpError(0, parseFailure(data, "模型未完成回复，请重试。"));
+      }
       break;
     }
   }

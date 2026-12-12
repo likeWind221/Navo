@@ -1,8 +1,17 @@
-import { expect as expectPage } from "@playwright/test";
+import { expect as expectPage, type Page } from "@playwright/test";
 import { expect } from "vitest";
 import { browserTest } from "./fixture.js";
 
 const test = browserTest("integration");
+
+async function openSources(page: Page): Promise<void> {
+  const sidebar = page.getByRole("complementary", { name: "侧边栏" });
+  const toggle = page.getByRole("banner").getByRole("button", { name: /侧边栏/u });
+  const collapsed = await toggle.getAttribute("aria-expanded") === "false";
+  if (collapsed) await toggle.click();
+  await sidebar.getByRole("button", { name: "内容源", exact: true }).click();
+  if (collapsed) await toggle.click();
+}
 
 test("卡片对齐作者头像和点赞数，收藏动效不会打开笔记预览", async ({ web: { page, url } }) => {
   const avatar = new URL("test-avatar.svg", url).href;
@@ -24,6 +33,7 @@ test("卡片对齐作者头像和点赞数，收藏动效不会打开笔记预�
   } }));
 
   await page.goto(url);
+  await openSources(page);
   const first = page.getByRole("article").first();
   const second = page.getByRole("article").nth(1);
   const avatarImage = first.locator('img[src$="test-avatar.svg"]');
@@ -101,6 +111,7 @@ test("确认退出后清除登录状态和旧结果，重新扫码连接后才�
   });
 
   await page.goto(url);
+  await openSources(page);
   const titles = page.getByRole("tabpanel").locator("article h3");
   await expectPage(titles).toHaveText(["首页 1"]);
   const search = page.getByRole("searchbox");
@@ -129,6 +140,7 @@ test("确认退出后清除登录状态和旧结果，重新扫码连接后才�
   expect(await page.evaluate(() => sessionStorage.getItem("navo:xhs:home-v1"))).toBeNull();
 
   await page.reload();
+  await openSources(page);
   const login = page.getByRole("button", { name: "扫码登录" });
   await expectPage(login).toBeVisible();
   expect(feedCalls).toBe(1);
@@ -166,6 +178,7 @@ test("小红书标签页保留每批结果，刷新只请求当前标签", async
   });
 
   await page.goto(url);
+  await openSources(page);
   const tabs = page.getByRole("main").getByRole("tablist", { name: "小红书内容" });
   const titles = page.getByRole("tabpanel").locator("article h3");
   const search = page.getByRole("searchbox", { name: "搜索小红书笔记" });
@@ -258,6 +271,7 @@ for (const width of [1440, 390]) {
     } }));
 
     await page.goto(url);
+    await openSources(page);
     const main = page.getByRole("main");
     await expectPage(main.locator("article")).toHaveCount(30);
     await page.evaluate(() => window.scrollTo(0, 1000));
@@ -326,11 +340,13 @@ test("开发时重载不重新请求首页，手动刷新才重取", async ({ we
   });
 
   await page.goto(url);
+  await openSources(page);
   const titles = page.getByRole("tabpanel").locator("article h3");
   await expectPage(titles).toHaveText(["首页 1"]);
   expect(homeReads).toBe(1);
 
   await page.reload();
+  await openSources(page);
   await expectPage(titles).toHaveText(["首页 1"]);
   expect(homeReads).toBe(1);
 
@@ -350,6 +366,7 @@ test("点击内容源按钮和条目不会重复请求首页", async ({ web: { p
   });
 
   await page.goto(url);
+  await openSources(page);
   const titles = page.getByRole("tabpanel").locator("article h3");
   await expectPage(titles).toHaveText(["首页 1"]);
   expect(homeReads).toBe(1);

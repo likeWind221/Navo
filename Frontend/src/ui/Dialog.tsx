@@ -25,12 +25,28 @@ function tokenDuration(element: Element, token: string): number {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-export function Dialog({ children }: { readonly children: ReactNode }): React.JSX.Element {
-  const [phase, setPhase] = useState<Phase>("closed");
-  const show = useCallback(() => setPhase("open"), []);
-  const hide = useCallback(() => setPhase(current => current === "open" ? "closing" : current), []);
+export function Dialog({ children, open, onOpenChange }: {
+  readonly children: ReactNode;
+  readonly open?: boolean | undefined;
+  readonly onOpenChange?: ((open: boolean) => void) | undefined;
+}): React.JSX.Element {
+  const [phase, setPhase] = useState<Phase>(open ? "open" : "closed");
+  const [controlledOpen, setControlledOpen] = useState(open);
+  if (open !== undefined && open !== controlledOpen) {
+    setControlledOpen(open);
+    setPhase(open ? "open" : "closing");
+  }
+  const show = useCallback(() => {
+    setPhase("open");
+    onOpenChange?.(true);
+  }, [onOpenChange]);
+  const hide = useCallback(() => {
+    setPhase(current => current === "open" ? "closing" : current);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
   const settle = useCallback(() => setPhase("closed"), []);
   const state = useMemo(() => ({ phase, show, hide, settle }), [phase, show, hide, settle]);
+
   return <DialogContext.Provider value={state}>{children}</DialogContext.Provider>;
 }
 

@@ -24,7 +24,6 @@ test("Discover 提示气泡在激活按钮时收起，重新悬停或聚焦后�
   const sourceBubble = sidebar.locator('[data-side="right"]').getByText("内容源", { exact: true });
   await page.mouse.move(300, 100);
   await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
   await expectPage(sidebar.getByRole("button", { name: "Chat" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expectPage(sourceIcon).toBeFocused();
@@ -32,7 +31,6 @@ test("Discover 提示气泡在激活按钮时收起，重新悬停或聚焦后�
   await page.keyboard.press("Enter");
   await expectPage(sourceBubble).toBeHidden();
   await expectPage(sourceIcon).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expectPage(sidebarToggle).toBeFocused();
@@ -65,6 +63,9 @@ test("Discover supports search, preview, cache, retry and mobile navigation", as
   const sidebarToggle = topbar.getByRole("button", { name: /侧边栏/u });
   const sourceIcon = rail.getByRole("button", { name: "内容源" });
   const search = page.getByRole("searchbox", { name: "搜索小红书笔记" });
+  await sourceIcon.click();
+  await page.mouse.move(300, 100);
+  await page.waitForTimeout(200);
 
   await expectPage(sidebarToggle).toHaveAttribute("aria-expanded", "true");
   const sidebarId = await rail.getAttribute("id");

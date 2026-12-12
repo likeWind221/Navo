@@ -4,6 +4,8 @@
 
 当前缺陷状态和逐项关闭条件见 [Bug 跟踪](../Bugs.md)。
 
+- [BUG-057 联调首页白屏](#bugfix-bug-057-composer)
+
 - [BUG-056 侧栏切换后提示气泡仍停留](#bugfix-bug-056-tooltip-dismissal)
 - [BUG-055 小红书退出与重新扫码](#bugfix-bug-055-source-logout)
 - [BUG-054 Discover 顶栏字标出现两行](#bugfix-bug-054-discover-wordmark)
@@ -2767,3 +2769,16 @@ Web 传输的默认实现通过 `globalThis.fetch(input, init)` 发起请求，�
 - 验证范围：本地 Chrome 使用示例数据和拦截接口，11 个浏览器用例通过。新增回归覆盖侧栏展开与收起、点击后原地隐藏、重新悬停以及用键盘激活内容源后保留焦点。前端类型检查、改动文件 Lint、38 个单元测试和 Electron 前端构建通过。
 - 后续：改动保留在从当前 `dev` 基线分出的 F1 联调工作树，待提交后运行 CI。
 - 关闭条件见 [Bug 跟踪](../Bugs.md)。
+
+<a id="bugfix-bug-057-composer"></a>
+## [BUG-057](../Bugs.md) 联调首页白屏
+
+- 现象与复现：2026-12-12，Windows，feat/deepseek-model-settings 工作树，打开 localhost:5173 白屏，Composer.tsx:151 读取 undefined.filter。
+- 已证实事实与根因假设：磁盘 Discover.tsx 已向 Chat 传入 chatSources，旧 Vite 进程返回的模块缺少该传参，Chat 将 undefined 转交 Composer。旧模块产生原因待查。
+- 修复内容：仅排查，未修复源码。在 Frontend 重启 pnpm dev:integration --strictPort 恢复服务。
+- 验证结果与边界：Playwright 访问 5173，确认返回模块含 sources: chatSources，消息框可见，内容源菜单可展开，无页面异常。拦截 feed、search、detail，未验证真实检索。
+- 后续：复发时保留 Vite 日志和模块响应，核对文件变更通知，验证热更新及刷新。
+
+### 2026-12-12 缓存追查
+
+旧服务直接返回的 Discover 模块引用 Sources.tsx?t=1797001531105，对应 12 月 11 日 23:05:31，与 Sources 写入时间一致。Discover 最后写入在 23:05:34。Vite 7.3.6 的 getCachedTransformResult 可直接返回内存结果，change 处理经 onFileChange 清理缓存。监听配置未排除 src。缺少旧进程事件日志，无法断定通知丢失或失效处理异常。仅排查，未修复。

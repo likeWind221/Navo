@@ -4,11 +4,12 @@ import { Button, Card, IconButton, Input, Select, Skeleton, Tooltip } from "@/ui
 import { feedKeywordLimit, type FeedRequest } from "../api/feed.js";
 import sourceLogo from "../assets/xiaohongshu.png";
 import { Chat } from "../chat/Chat";
+import type { ChatSource } from "../chat/Composer";
 import { History } from "../chat/History";
 import { useChat } from "../chat/state";
 import { EntryCard } from "./Entry";
 import { Sidebar } from "./Sidebar";
-import { Sources } from "./Sources";
+import { Sources, upcomingSources } from "./Sources";
 import { Tabs } from "./Tabs";
 import { TopBar } from "./TopBar";
 import { useFeed } from "./feed";
@@ -47,7 +48,7 @@ export function Discover(): React.JSX.Element {
   const [cache, setCache] = useState<{ cache: true } | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
   const [sidebarOpen, setSidebarOpen] = useState(() => !window.matchMedia(mobileSidebarQuery).matches);
-  const [chatSelected, setChatSelected] = useState(false);
+  const [chatSelected, setChatSelected] = useState(true);
   const chat = useChat();
   const search = useRef<HTMLInputElement>(null);
   const sidebarId = useId();
@@ -64,6 +65,10 @@ export function Discover(): React.JSX.Element {
   const failure = active.type === "failed" ? active : undefined;
   const source = snapshot?.source ?? (inactive.type === "ready" ? inactive.snapshot.source : undefined);
   const name = source?.name ?? "小红书";
+  const chatSources: readonly ChatSource[] = [
+    { id: "xiaohongshu", name, logo: sourceLogo, connected: integration ? connected : true },
+    ...upcomingSources.map(item => ({ ...item, connected: false })),
+  ];
   const isHome = sourceTabs.active.keyword === "";
   const refreshLabel = isHome ? "刷新首页" : "刷新搜索结果";
   const labels = integration && isHome ? feedLabels.recommendations : isCache ? feedLabels.cache : feedLabels.search;
@@ -177,7 +182,7 @@ export function Discover(): React.JSX.Element {
         />}
       </Sidebar>
 
-      <Chat hidden={!chatSelected} showNewChat={!sidebarOpen} chat={chat} />
+      <Chat hidden={!chatSelected} chat={chat} sources={chatSources} />
       <main className={styles.main} hidden={chatSelected}>
         <header className={styles.header}>
           <div className={`${styles.inner} ${styles.headerRow}`}>

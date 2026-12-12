@@ -1,6 +1,12 @@
 import axios from "axios";
 
 export const paths = {
+  model: {
+    catalog: "/navo/v1/settings/model/catalog",
+    choice: "/navo/v1/settings/model/choice",
+    settings: "/navo/v1/settings/model",
+    test: "/navo/v1/settings/model/test",
+  },
   chat: {
     threads: "/navo/v1/chat/threads",
     messages: (threadId: string) => `/navo/v1/chat/threads/${encodeURIComponent(threadId)}/messages`,

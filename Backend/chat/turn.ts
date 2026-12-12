@@ -1,17 +1,33 @@
 import type { Agent } from "@mastra/core/agent";
+import { InvalidChoice, modelFailure, ModelNotConfigured, type modelSettings } from "../models/index.js";
+import { ModelKeyStorageError } from "../models/secrets.js";
 
-export function chatTurns(resource: string) {
+export type SelectModel = ReturnType<typeof modelSettings>["selection"];
+
+export function chatTurns(resource: string, selectModel?: SelectModel) {
   const active = new Map<string, { turnId: string; controller: AbortController }>();
 
   return {
-    send(agent: Agent, threadId: string, turnId: string, message: string, requestSignal: AbortSignal) {
+    send(agent: Agent, threadId: string, turnId: string, message: string, requestSignal: AbortSignal, choice?: Parameters<SelectModel>[0]) {
       if (active.has(threadId)) return Response.json({ error: "thread_busy" }, { status: 409 });
+
+      let selection: ReturnType<SelectModel> | undefined;
+      try {
+        selection = selectModel?.(choice);
+      } catch (error) {
+        if (error instanceof InvalidChoice) return Response.json(modelFailure(error), { status: 400 });
+        if (error instanceof ModelNotConfigured) return Response.json(modelFailure(error), { status: 409 });
+        if (error instanceof ModelKeyStorageError) return Response.json(modelFailure(error), { status: 500 });
+        return Response.json({
+          code: "model-storage-failed", message: "无法读取本机模型配置。",
+        }, { status: 500 });
+      }
 
       const controller = new AbortController();
       const signal = AbortSignal.any([controller.signal, requestSignal]);
       active.set(threadId, { turnId, controller });
 
-      const events = runTurn(agent, { resource, threadId, turnId, message, signal });
+      const events = runTurn(agent, { resource, threadId, turnId, message, signal }, selection);
       const release = () => {
         if (active.get(threadId)?.controller === controller) active.delete(threadId);
       };
@@ -55,6 +71,7 @@ export function chatTurns(resource: string) {
 async function* runTurn(
   agent: Agent,
   input: { resource: string; threadId: string; turnId: string; message: string; signal: AbortSignal },
+  selection: ReturnType<SelectModel> | undefined,
 ) {
   const { resource, threadId, turnId, message, signal } = input;
   yield event("start", { threadId, turnId });
@@ -68,6 +85,7 @@ async function* runTurn(
       abortSignal: signal,
       memory: { resource, thread: threadId },
       maxSteps: 8,
+      ...(selection && { ...selection, maxRetries: 0 }),
     });
 
     for await (const chunk of output.fullStream) {
@@ -91,11 +109,14 @@ async function* runTurn(
     const reason = await output.finishReason;
     if (signal.aborted) yield event("end", { status: "cancelled" });
     else if (reason === "stop") yield event("end", { status: "completed" });
-    else yield event("end", { status: "failed", error: "incomplete_response", reason });
-  } catch {
+    else yield event("end", {
+      status: "failed", error: "incomplete_response", reason,
+      code: "model-incomplete-response", message: "模型未完成回复，可以重试。",
+    });
+  } catch (error) {
     yield event("end", signal.aborted
       ? { status: "cancelled" }
-      : { status: "failed", error: "agent_failed" });
+      : { status: "failed", error: "agent_failed", ...modelFailure(error) });
   }
 }
 

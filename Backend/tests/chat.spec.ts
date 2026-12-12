@@ -4,13 +4,30 @@ import { Mastra } from "@mastra/core";
 import { InMemoryStore } from "@mastra/core/storage";
 import { describe, expect, it } from "vitest";
 import { createAssistant } from "../mastra/agents/agent.js";
-import { chatTurns } from "../chat/turn.js";
+import { chatTurns, type SelectModel } from "../chat/turn.js";
+import { ModelNotConfigured } from "../models/index.js";
 
 const resource = "test-user";
 const phrase = "Name my project Green Bamboo.";
 const question = "What is my project called?";
 
 describe("chat sessions", () => {
+  it("selects the active model on each turn while keeping the same thread", async () => {
+    let selected: LanguageModelV3 | undefined;
+    const app = await session(model(async () => reply("Default")), () => {
+      if (!selected) throw new ModelNotConfigured();
+      return { model: selected, providerOptions: { deepseek: { thinking: { type: "disabled" } } } };
+    });
+    const threadId = (await app.memory.createThread({ resourceId: resource })).id;
+    const missing = app.send(threadId, question);
+    expect(missing.status).toBe(409);
+    expect(await missing.json()).toMatchObject({ code: "model-not-configured" });
+    selected = model(async () => reply("Flash"));
+    expect(await app.send(threadId, question).text()).toContain("Flash");
+    selected = model(async () => reply("Pro"));
+    expect(await app.send(threadId, question).text()).toContain("Pro");
+  });
+
   it("uses only the selected conversation history", async () => {
     const app = await session(model(async ({ prompt }) => reply(
       prompt.some(({ role, content }) => role === "user" && content.some((part) =>
@@ -68,7 +85,7 @@ describe("chat sessions", () => {
   });
 });
 
-async function session(languageModel: LanguageModelV3) {
+async function session(languageModel: LanguageModelV3, selectModel?: SelectModel) {
   const mastra = new Mastra({
     storage: new InMemoryStore(),
     agents: { assistant: createAssistant(languageModel) },
@@ -77,7 +94,7 @@ async function session(languageModel: LanguageModelV3) {
   const agent = mastra.getAgent("assistant");
   const memory = await agent.getMemory();
   if (!memory) throw new Error("Test requires memory.");
-  const turns = chatTurns(resource);
+  const turns = chatTurns(resource, selectModel);
 
   return {
     memory,

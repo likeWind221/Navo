@@ -1,12 +1,14 @@
 import { registerApiRoute, type ContextWithMastra } from "@mastra/core/server";
 import type { MastraMemory } from "@mastra/core/memory";
+import { modelChoice } from "../models/index.js";
 import { z } from "zod";
-import { chatTurns } from "./turn.js";
+import { fromLocalPage } from "../mastra/origin.js";
+import { chatTurns, type SelectModel } from "./turn.js";
 
 const resource = "navo-local";
 
-export function chatRoutes() {
-  const turns = chatTurns(resource);
+export function chatRoutes(selectModel: SelectModel) {
+  const turns = chatTurns(resource, selectModel);
 
   return [
     // 新建会话。
@@ -32,7 +34,10 @@ export function chatRoutes() {
 }
 
 const createBody = z.object({ title: z.string().trim().min(1).max(160).optional() }).strict();
-const sendBody = z.object({ message: z.string().min(1).max(16_000).refine((message) => message.trim().length > 0) }).strict();
+const sendBody = z.object({
+  choice: modelChoice.partial({ provider: true }).optional(),
+  message: z.string().min(1).max(16_000).refine((message) => message.trim().length > 0),
+}).strict();
 const pageIndex = z.coerce.number().int().nonnegative().max(100_000);
 const turnIdSchema = z.uuid();
 
@@ -71,6 +76,9 @@ async function listMessages(c: ContextWithMastra) {
 }
 
 async function sendMessage(c: ContextWithMastra, turns: ReturnType<typeof chatTurns>) {
+  if (!fromLocalPage(c.req.raw)) {
+    return c.json({ code: "forbidden-origin", message: "聊天仅供当前 Navo 页面使用。" }, 403);
+  }
   const input = sendBody.safeParse(await c.req.json().catch(() => null));
   const turnId = turnIdSchema.safeParse(c.req.param("turnId"));
   if (!input.success || !turnId.success) return c.json({ error: "invalid_turn" }, 400);
@@ -78,7 +86,7 @@ async function sendMessage(c: ContextWithMastra, turns: ReturnType<typeof chatTu
   const memory = await getMemory(agent);
   const threadId = c.req.param("threadId");
   if (!threadId || !await ownsThread(memory, threadId)) return c.json({ error: "thread_not_found" }, 404);
-  return turns.send(agent, threadId, turnId.data, input.data.message, c.req.raw.signal);
+  return turns.send(agent, threadId, turnId.data, input.data.message, c.req.raw.signal, input.data.choice);
 }
 
 function cancelTurn(c: ContextWithMastra, turns: ReturnType<typeof chatTurns>) {
