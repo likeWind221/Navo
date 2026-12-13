@@ -2,6 +2,58 @@ import { expect as expectPage } from "@playwright/test";
 import { expect } from "vitest";
 import { artifactPath, test } from "./fixture.js";
 
+test("流式回复与历史回放均可展开摘要和工具结果，窄屏可读", async ({ web: { page, url } }) => {
+  const parts = [
+    { type: "summary", text: "正在核对" },
+    { type: "summary", text: "候选房价。" },
+    { type: "tool-call", id: "c1", name: "search", args: { query: "杭州民宿" } },
+    { type: "tool-result", id: "c1", name: "search", result: { count: 2 } },
+    { type: "reasoning", text: "片段 A" },
+    { type: "reasoning", text: "片段 B" },
+    { type: "text", text: "## 杭州" },
+    { type: "text", text: "民宿\n\n|地点|价格|\n|---|---|\n|西湖|380|\n\n$x^2$\n\n    " + "abc".repeat(100) },
+  ];
+  await page.route("**/navo/v1/chat/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/threads")) return route.fulfill({ json: route.request().method() === "POST"
+      ? { id: "new" } : { threads: [{ id: "saved", title: "回放" }], hasMore: false } });
+    if (path.endsWith("/messages")) return route.fulfill({ json: {
+      messages: [{ id: "m1", role: "assistant", content: { parts } }], hasMore: false,
+    } });
+    const events = [{ type: "start" }, ...parts, { type: "end", status: "completed" }];
+    return route.fulfill({ contentType: "text/event-stream",
+      body: events.map(({ type, ...data }) => "event: " + type + "\ndata: " + JSON.stringify(data) + "\n\n").join("") });
+  });
+  await page.goto(url);
+  const composer = page.getByRole("textbox", { name: "消息" });
+  await composer.fill("帮我看看杭州民宿");
+  await composer.press("Enter");
+  for (const mode of ["stream", "history"]) {
+    if (mode === "history") {
+      await page.getByRole("button", { name: "Chat", exact: true }).click();
+      await page.getByRole("button", { name: "回放" }).click();
+      await page.getByRole("button", { name: "收起侧边栏" }).click();
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    await expectPage(page.getByRole("heading", { name: "杭州民宿" })).toBeVisible();
+    const summary = page.getByRole("button", { name: "思考摘要" });
+    await expectPage(summary).toHaveAttribute("aria-expanded", "false");
+    await summary.click();
+    await expectPage(page.getByText("正在核对候选房价。")).toBeVisible();
+    await page.locator("summary").filter({ hasText: "search" }).click();
+    await expectPage(page.locator("details pre").last()).toContainText('"count": 2');
+    const thought = page.getByRole("button", { name: mode === "history" ? "思考过程" : /思考.*秒/ });
+    await expectPage(thought).toHaveAttribute("aria-expanded", "false");
+    await thought.click();
+    await expectPage(page.getByText("片段 A片段 B")).toBeVisible();
+    await expectPage(page.getByRole("table")).toBeVisible();
+    await expectPage(page.locator(".katex")).toBeVisible();
+    const transcript = page.getByLabel("对话消息");
+    expect(await transcript.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await page.screenshot({ animations: "disabled", path: artifactPath("chat-" + mode + ".png") });
+  }
+});
+
 test("聊天显示模型配置失败并保留草稿，流式失败时保留部分回复", async ({ web: { page, url } }) => {
   let configured = false;
   await page.route(url => url.pathname === "/navo/v1/chat/threads", route => route.request().method() === "POST"

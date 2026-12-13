@@ -11,14 +11,14 @@ export interface ChatThread {
 export interface ChatMessage {
   readonly id: string;
   readonly role: "user" | "assistant";
-  readonly text: string;
+  readonly parts: readonly ChatPart[];
 }
 
 interface StoredMessage {
   readonly id: string;
   readonly role: string;
   readonly content: string | {
-    readonly parts?: readonly { type: string; text?: string }[];
+    readonly parts?: readonly unknown[];
     readonly content?: string;
   };
 }
@@ -38,9 +38,18 @@ export async function readChatMessages(threadId: string, page: number, signal: A
   });
   const messages = data.messages.flatMap(({ id, role, content }): ChatMessage[] => {
     if (role !== "user" && role !== "assistant") return [];
-    const text = typeof content === "string" ? content
-      : content.parts?.filter(part => part.type === "text").map(part => part.text ?? "").join("") || content.content;
-    return text ? [{ id, role, text }] : [];
+    const parts: ChatPart[] = [];
+    if (typeof content !== "string") {
+      for (const raw of content.parts ?? []) {
+        const part = parsePart((raw as { type?: unknown } | null)?.type, raw);
+        if (part && (role === "assistant" || part.type === "text")) appendPart(parts, part);
+      }
+    }
+    const fallback = typeof content === "string" ? content : content.content;
+    if (!parts.some(part => part.type === "text") && typeof fallback === "string" && fallback) {
+      parts.push({ type: "text", text: fallback });
+    }
+    return parts.length ? [{ id, role, parts }] : [];
   });
   return { messages, hasMore: data.hasMore };
 }
@@ -64,7 +73,8 @@ export async function streamChatTurn(
   message: string,
   choice: ChatModelChoice,
   signal: AbortSignal,
-  onText: (text: string) => void,
+  onPart: (part: ChatPart) => void,
+  onStatus: (status: "thinking" | "processing") => void,
 ): Promise<"completed" | "cancelled"> {
   const response = await api.post<ReadableStream<Uint8Array<ArrayBuffer>> | null>(
     paths.chat.turn(threadId, turnId),
@@ -72,7 +82,11 @@ export async function streamChatTurn(
     { responseType: "stream", signal },
   );
   for await (const { event, data } of readEvents<{ text?: unknown; status?: unknown }>(response, signal)) {
-    if (event === "text" && typeof data?.text === "string") onText(data.text);
+    if (event === "status" && (data?.status === "thinking" || data?.status === "processing")) {
+      onStatus(data.status);
+    }
+    const part = parsePart(event, data);
+    if (part) onPart(part);
     if (event === "end") {
       if (data?.status === "completed" || data?.status === "cancelled") return data.status;
       if (data?.status === "failed") {
@@ -82,4 +96,32 @@ export async function streamChatTurn(
     }
   }
   throw new Error("Chat turn did not complete");
+}
+
+export type ChatPart =
+  | { type: "summary" | "text" | "reasoning"; text: string; startedAt?: number; elapsed?: number }
+  | { type: "tool-call"; id: string; name: string; args: unknown }
+  | { type: "tool-result"; id: string; result: unknown };
+
+function parsePart(type: unknown, raw: unknown): ChatPart | undefined {
+  if (!raw || typeof raw !== "object") return;
+  const data = raw as Record<string, unknown>;
+  if ((type === "summary" || type === "reasoning" || type === "text") && typeof data.text === "string" && data.text) {
+    return { type, text: data.text };
+  }
+  if (typeof data.id !== "string" || !data.id) return;
+  if (type === "tool-call" && typeof data.name === "string") {
+    return { type, id: data.id, name: data.name, args: data.args };
+  }
+  if (type === "tool-result") return { type, id: data.id, result: data.result };
+  return undefined;
+}
+
+export function appendPart(parts: ChatPart[], part: ChatPart): void {
+  const last = parts.at(-1);
+  if ("text" in part && last?.type === part.type) {
+    parts[parts.length - 1] = { ...last, text: last.text + part.text };
+  } else {
+    parts.push(part);
+  }
 }

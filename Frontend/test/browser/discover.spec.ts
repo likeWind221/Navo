@@ -242,7 +242,7 @@ test("Discover supports search, preview, cache, retry and mobile navigation", as
     await document.fonts.ready;
     return {
       loaded: document.fonts.check('14px "OPPO Sans"'),
-      weights: [...document.fonts].map(face => `${face.weight}:${face.status}`).sort(),
+      weights: [...document.fonts].filter(face => !face.family.startsWith("KaTeX_")).map(face => `${face.weight}:${face.status}`).sort(),
       family: getComputedStyle(document.body).fontFamily,
     };
   });
