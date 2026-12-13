@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createChatThread, readChatMessages, streamChatTurn, type ChatMessage, type ChatModelChoice } from "../api/chat";
+import { appendPart, createChatThread, readChatMessages, streamChatTurn, type ChatMessage, type ChatModelChoice, type ChatPart } from "../api/chat";
 import { requestFailure, type ApiFailure } from "../api/api";
 
 export function useChat() {
@@ -7,6 +7,7 @@ export function useChat() {
   const [messages, setMessages] = useState<readonly ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<"thinking" | "processing">("processing");
   const [reading, setReading] = useState(false);
   const [nextHistoryPage, setNextHistoryPage] = useState<number | null>(null);
   const [notice, setNotice] = useState<"send-failed" | "history-failed" | "cancelled" | null>(null);
@@ -79,16 +80,27 @@ export function useChat() {
     setSending(true);
     setNotice(null);
     setSendFailure(null);
-    setMessages(previous => [...previous, { id, role: "user", text: prompt }, { id: replyId, role: "assistant", text: "" }]);
+    setMessages(previous => [...previous, { id, role: "user", parts: [{ type: "text", text: prompt }] }, { id: replyId, role: "assistant", parts: [] }]);
     let target = threadId;
+    function updateReply(part?: ChatPart) {
+      const now = performance.now();
+      setMessages(previous => previous.map(message => {
+        if (message.id !== replyId) return message;
+        const parts = [...message.parts];
+        const last = parts.at(-1);
+        if (last?.type === "reasoning" && last.startedAt !== undefined && part?.type !== "reasoning") {
+          parts[parts.length - 1] = { ...last, elapsed: now - last.startedAt };
+        }
+        if (part) appendPart(parts, part.type === "reasoning" ? { ...part, startedAt: now } : part);
+        return { ...message, parts };
+      }));
+    }
     try {
       target ??= await createChatThread(prompt, signal);
       setThreadId(target);
-      const result = await streamChatTurn(target, id, prompt, choice, signal, text => {
-        setMessages(previous => previous.map(message => message.id === replyId
-          ? { ...message, text: message.text + text }
-          : message));
-      });
+      const result = await streamChatTurn(target, id, prompt, choice, signal, part => {
+        if (!signal.aborted) updateReply(part);
+      }, setStatus);
       if (result === "cancelled") setNotice("cancelled");
     } catch (error) {
       setNotice(signal.aborted ? "cancelled" : "send-failed");
@@ -103,12 +115,14 @@ export function useChat() {
     } finally {
       if (target !== undefined) setListRevision(previous => previous + 1);
       sendRequest.current = null;
+      updateReply();
       setSending(false);
+      setStatus("processing");
     }
   }
 
   return {
-    threadId, messages, draft, sending, reading, nextHistoryPage, notice, sendFailure, listRevision,
+    threadId, messages, draft, sending, status, reading, nextHistoryPage, notice, sendFailure, listRevision,
     setDraft, loadHistory, selectThread, send,
     newChat: () => { if (!sendRequest.current) resetThread(); },
     stop: () => sendRequest.current?.abort(),

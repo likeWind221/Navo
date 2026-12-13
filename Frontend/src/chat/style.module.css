@@ -42,13 +42,14 @@
 
 .messages {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 720px;
   gap: var(--space-6);
   margin-inline: auto;
 }
 
-.prompt,
-.reply {
+.prompt {
+  margin: 0;
   line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -85,4 +86,75 @@
 .historyControl span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.reply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.process {
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
+}
+
+.process :is(button, summary) {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  padding: 4px 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.process :is(button, summary):hover { color: var(--fg); }
+.process svg { flex: none; transition: transform var(--dur-2) var(--ease-out); }
+.process[open] summary svg:last-child,
+.process button[aria-expanded="true"] svg:last-child { transform: rotate(90deg); }
+.process small { white-space: nowrap; font-size: var(--text-xs); }
+.reason {
+  margin: 6px 0 6px 7px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid var(--line);
+}
+
+.markdown > * { margin: 0; }
+.markdown > * + * { margin-block-start: .8em; }
+.markdown :is(h1,h2,h3,h4,h5,h6) { line-height: 1.45; font-weight: 600; font-size: 1.05em; }
+.markdown h1 { font-size: 1.35em; }
+.markdown h2 { font-size: 1.2em; }
+.markdown > * + :is(h1,h2,h3) { margin-block-start: 1.4em; }
+.markdown :is(ol,ul) { padding-inline-start: 1.5em; }
+.markdown ul { list-style: disc; }
+.markdown ol { list-style: decimal; }
+.markdown li + li { margin-block-start: .35em; }
+.markdown a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.markdown blockquote { border-left: 3px solid var(--line-control); padding-left: 1em; color: var(--fg-subtle); }
+.reply pre, .table, .markdown :global(.katex-display) { overflow-x: auto; max-width: 100%; }
+.reply pre, .markdown :not(pre) > code {
+  padding: .12em .36em;
+  border-radius: 5px;
+  background: var(--bg-inset);
+  font-size: .9em;
+}
+.reply pre { padding: 14px; border-radius: var(--radius-md); line-height: 1.6; max-height: 50vh; }
+.table table { width: 100%; border-collapse: collapse; }
+.table :is(th,td) { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.table th { background: var(--bg-inset); }
+.reply[aria-busy="true"] > .markdown:last-child > p:last-child::after {
+  content: "";
+  display: inline-block;
+  width: .45em;
+  height: .95em;
+  margin-inline-start: 3px;
+  background: currentColor;
+  vertical-align: middle;
 }
