@@ -107,7 +107,8 @@ it.each(["complete", "cancel", "disconnect", "second", "searchOnly"])("reopens o
     await storage.close();
     storage = chatStorage(file);
     await storage.init();
-    const reopened = (await assistant().getMemory())!;
+    const restoredAgent = assistant();
+    const reopened = (await restoredAgent.getMemory())!;
     const messages = visibleMessages((await reopened.recall({ threadId: id, resourceId })).messages);
     expect(messages.map(m => m.role)).toEqual(["user", "assistant"]);
     expect(messages[0].content.parts).toEqual([{ type: "text", text: "推荐" }]);
@@ -115,9 +116,10 @@ it.each(["complete", "cancel", "disconnect", "second", "searchOnly"])("reopens o
     const cards = parts.filter(p => p.type === "post");
     if (mode === "searchOnly") {
       expect(parts.map(p => p.type)).toEqual(["tool-call", "tool-result"]);
-      const { candidates } = await restoreCandidates(assistant(), id, resourceId, new AbortController().signal);
+      const { candidates } = await restoreCandidates(restoredAgent, id, resourceId, new AbortController().signal);
       expect(candidates.get("P10")?.id).toBe("10");
       expect(candidates.add(note)).toBe("P11");
+      await reopened.settled();
       return;
     }
     expect(cards.map(p => p.entry.id)).toEqual(mode === "complete" || mode === "second" ? ["3", "9"] : ["3"]);
