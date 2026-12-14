@@ -18,6 +18,8 @@ export interface FeedSourceV1 {
 }
 
 export interface FeedEntryV1 {
+  readonly sourceId?: string;
+  readonly type?: "note" | "video" | "unknown";
   readonly id: string;
   readonly title: string;
   readonly summary?: string;
@@ -74,22 +76,28 @@ async function requestSourceFeed(request: SourceFeedRequest, signal: AbortSignal
   }
   return {
     source: { id: sourceId, name: "小红书", mode: "connected", authorization: "authorized" },
-    entries: value.entries.map(mapSourceEntry),
+    entries: value.entries.map(raw => {
+      const entry = mapSourceEntry(raw, sourceId);
+      if (!entry) throw new FeedResponseError("Invalid source Feed entry.");
+      return entry;
+    }),
   };
 }
 
-function mapSourceEntry(value: unknown): FeedEntryV1 {
+export function mapSourceEntry(value: unknown, sourceId: string): (FeedEntryV1 & { sourceId: string }) | undefined {
   if (!isRecord(value) || typeof value.id !== "string" || value.id.length === 0
     || typeof value.title !== "string" || typeof value.url !== "string") {
-    throw new FeedResponseError("Invalid source Feed entry.");
+    return undefined;
   }
   const author = isRecord(value.author) ? value.author : undefined;
   const avatar = imageUrl(author?.avatarUrl);
   const cover = imageUrl(value.cover);
   const likes = isRecord(value.stats) && isLikeCount(value.stats.likes) ? value.stats.likes : undefined;
   return {
-    id: value.id,
+    sourceId, id: value.id,
+    ...(value.type === "video" || value.type === "note" || value.type === "unknown" ? { type: value.type } : {}),
     title: value.title,
+    ...(typeof value.summary === "string" && value.summary.trim() ? { summary: value.summary.trim() } : {}),
     originalUrl: value.url,
     ...(cover ? { coverUrl: cover } : {}),
     ...(typeof author?.name === "string" ? { author: author.name } : {}),

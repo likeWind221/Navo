@@ -1,3 +1,4 @@
+import { openDetailCache } from "../sources/cache.js";
 import { Mastra } from "@mastra/core";
 import { chatRoutes } from "../chat/routes.js";
 import { modelSettings } from "../models/index.js";
@@ -7,7 +8,7 @@ import { sourceRoutes } from "../sources/routes.js";
 import { createAssistant, configuredModel } from "./agents/agent.js";
 import { chatStorage } from "./storage.js";
 
-const sources = createSources();
+const sources = createSources(undefined, { cache: openDetailCache(), intervalMs: 3000, detailIntervalMs: 1500 });
 const models = modelSettings();
 
 export const mastra = new Mastra({
@@ -15,7 +16,7 @@ export const mastra = new Mastra({
   storage: chatStorage(),
   server: {
     host: "127.0.0.1",
-    apiRoutes: [...chatRoutes(models.selection), ...modelRoutes(models), ...sourceRoutes(sources)],
+    apiRoutes: [...chatRoutes(models.selection, sources), ...modelRoutes(models), ...sourceRoutes(sources)],
   },
 });
 

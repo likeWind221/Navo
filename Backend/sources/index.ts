@@ -1,5 +1,9 @@
+import { createDetailReads } from "./reads.js";
+import type { DetailCache } from "./cache.js";
+import { setTimeout as wait } from "node:timers/promises";
 import {
   SourceError,
+  type CommentPage,
   type Source,
   type SourceDescriptor,
   type SourceDetail,
@@ -34,19 +38,26 @@ export interface Sources {
   has(sourceId: string): boolean;
   list(): Promise<readonly SourceDescriptor[]>;
   feed(sourceId: string, signal: AbortSignal): Promise<FeedResult>;
+  searchAll(keyword: string, signal: AbortSignal): Promise<Entry[]>;
   search(sourceId: string, keyword: string, signal: AbortSignal): Promise<SearchResult>;
   detail(
     sourceId: string,
     id: string,
     token: string | undefined,
     signal: AbortSignal,
+    preview?: (result: DetailResult) => void,
+    refresh?: boolean,
   ): Promise<DetailResult>;
+  comments(sourceId: string, id: string, cursor: string, signal: AbortSignal): Promise<CommentPage>;
   login(sourceId: string, signal: AbortSignal): Promise<SourceDescriptor>;
   logout(sourceId: string): Promise<void>;
   close(): Promise<void>;
 }
 
 export interface SourcesOptions {
+  readonly intervalMs?: number;
+  readonly detailIntervalMs?: number;
+  readonly cache?: DetailCache;
   readonly timeoutMs?: number;
 }
 
@@ -72,7 +83,9 @@ export function createSources(
     registry.set(source.id, source);
   }
 
+  const subscribe = createDetailReads();
   const timeoutMs = options.timeoutMs ?? 20_000;
+  const lastRead = new Map<string, { label: string; finished: number }>();
   const queues = new Map<string, Queue>();
   const shutdown = new AbortController();
   let closed = false;
@@ -90,8 +103,19 @@ export function createSources(
 
     const operationSignal = AbortSignal.any([requestSignal, shutdown.signal]);
     const release = await acquire(queues, sourceId, operationSignal);
+    const reading = ["search", "detail", "feed", "comments"].includes(label);
+    let started = false;
     try {
       operationSignal.throwIfAborted();
+      if (reading) {
+        const previous = lastRead.get(sourceId);
+        const interval = previous?.label === "detail" && label === "detail"
+          ? options.detailIntervalMs ?? options.intervalMs : options.intervalMs;
+        const delay = previous ? previous.finished + (interval ?? 0) - Date.now() : 0;
+        if (delay > 0) await wait(delay, undefined, { signal: operationSignal });
+        operationSignal.throwIfAborted();
+        started = true;
+      }
       const timeout = AbortSignal.timeout(operationTimeoutMs);
       const signal = AbortSignal.any([operationSignal, timeout]);
       let value: T;
@@ -110,6 +134,7 @@ export function createSources(
       operationSignal.throwIfAborted();
       return value;
     } finally {
+      if (started) lastRead.set(sourceId, { label, finished: Date.now() });
       if (release() && !closed) source.onIdle?.();
     }
   }
@@ -129,6 +154,15 @@ export function createSources(
       }));
     },
 
+    async searchAll(keyword, signal) {
+      signal.throwIfAborted();
+      const available = (await this.list()).filter(item =>
+        item.status === "authorized" && item.capabilities.includes("search"));
+      if (!available.length) throw new SourceError("source_login_required");
+      const results = await Promise.all(available.map(item => this.search(item.id, keyword, signal)));
+      return results.flatMap(result => result.entries);
+    },
+
     async search(sourceId, keyword, requestSignal) {
       return run(sourceId, requestSignal, "search", async (source, signal) => ({
         sourceId,
@@ -138,12 +172,65 @@ export function createSources(
       }));
     },
 
-    async detail(sourceId, id, token, requestSignal) {
-      return run(sourceId, requestSignal, "detail", async (source, signal) => ({
-        sourceId,
-        fetchedAt: new Date().toISOString(),
-        entry: { ...await source.detail(id, token, signal), sourceId },
-      }));
+    async detail(sourceId, id, token, requestSignal, preview, refresh) {
+      requestSignal.throwIfAborted();
+      const cache = options.cache;
+      const descriptor = cache && !closed ? await registry.get(sourceId)?.describe() : undefined;
+      const account = descriptor?.status === "authorized" ? descriptor.accountName : undefined;
+      requestSignal.throwIfAborted();
+      if (descriptor && descriptor.status !== "authorized") throw new SourceError("source_login_required");
+      if (account && cache && !refresh) {
+        try {
+          const hit = cache.read(sourceId, account, id);
+          if (hit) return hit;
+        } catch { console.warn("[sources] detail cache read failed"); }
+      }
+      const load = (request: AbortSignal, publish?: (value: DetailResult) => void) =>
+        run(sourceId, request, "detail", async (source, signal) => {
+          if (account) {
+            const current = await source.describe();
+            if (current.status !== "authorized" || current.accountName !== account) {
+              throw new SourceError("source_login_required");
+            }
+          }
+          const fetchedAt = new Date().toISOString();
+          const entry = await source.detail(id, token, signal, publish && (partial => {
+            if (!signal.aborted && partial.id === id) publish({ sourceId, fetchedAt, entry: { ...partial, sourceId } });
+          }));
+          signal.throwIfAborted();
+          if (entry.id !== id) throw new SourceError("source_unavailable");
+          const result = { sourceId, fetchedAt, entry: { ...entry, sourceId } };
+          if (account && cache) {
+            try { cache.write(account, result); }
+            catch { console.warn("[sources] detail cache write failed"); }
+          }
+          return result;
+        });
+      if (!account) return load(requestSignal, preview);
+      return subscribe(JSON.stringify([sourceId, account, id]), requestSignal, preview, load);
+    },
+
+    async comments(sourceId, id, cursor, requestSignal) {
+      return run(sourceId, requestSignal, "comments", async (source, signal) => {
+        if (!source.comments) throw new SourceError("source_unavailable");
+        const page = await source.comments(id, cursor, signal);
+        signal.throwIfAborted();
+        if (options.cache) {
+          try {
+            const descriptor = await source.describe();
+            const account = descriptor.status === "authorized" && descriptor.accountName;
+            const hit = account && options.cache.read(sourceId, account, id);
+            if (account && hit && hit.entry.nextCursor === cursor) {
+              const comments = [...(hit.entry.comments ?? []), ...page.comments];
+              options.cache.write(account, { ...hit, entry: {
+                ...hit.entry, comments, nextCursor: page.nextCursor,
+                commentStatus: page.nextCursor ? "partial" : "ready",
+              } });
+            }
+          } catch { console.warn("[sources] comment cache update failed"); }
+        }
+        return page;
+      });
     },
 
     async login(sourceId, signal) {
@@ -158,12 +245,14 @@ export function createSources(
       await run(sourceId, shutdown.signal, "logout", async (source) => {
         if (!source.logout) throw new SourceError("source_unavailable");
         await source.logout();
+        options.cache?.clear(sourceId);
       });
     },
 
     async close() {
       if (closed) return;
       closed = true;
+      options.cache?.close();
       shutdown.abort(new SourceError("source_unavailable"));
       const results = await Promise.allSettled(
         connectors.map((source) => source.close?.()),

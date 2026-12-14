@@ -1,4 +1,5 @@
 import { api, HttpError, parseFailure, paths } from "./api";
+import { mapSourceEntry, type FeedEntryV1 } from "./feed";
 import { readEvents } from "./stream";
 
 export const chatMessageLimit = 16_000;
@@ -46,7 +47,7 @@ export async function readChatMessages(threadId: string, page: number, signal: A
       }
     }
     const fallback = typeof content === "string" ? content : content.content;
-    if (!parts.some(part => part.type === "text") && typeof fallback === "string" && fallback) {
+    if (!parts.some(part => part.type === "text" || part.type === "post") && typeof fallback === "string" && fallback) {
       parts.push({ type: "text", text: fallback });
     }
     return parts.length ? [{ id, role, parts }] : [];
@@ -60,6 +61,8 @@ export async function createChatThread(prompt: string, signal: AbortSignal): Pro
   if (typeof data?.id !== "string" || !data.id) throw new Error("Invalid chat thread");
   return data.id;
 }
+
+export type SourceScope = "auto" | "all" | "xiaohongshu" | "none";
 
 export interface ChatModelChoice {
   readonly provider: string;
@@ -75,10 +78,11 @@ export async function streamChatTurn(
   signal: AbortSignal,
   onPart: (part: ChatPart) => void,
   onStatus: (status: "thinking" | "processing") => void,
+  source?: SourceScope,
 ): Promise<"completed" | "cancelled"> {
   const response = await api.post<ReadableStream<Uint8Array<ArrayBuffer>> | null>(
     paths.chat.turn(threadId, turnId),
-    { message, choice },
+    { message, choice, source },
     { responseType: "stream", signal },
   );
   for await (const { event, data } of readEvents<{ text?: unknown; status?: unknown }>(response, signal)) {
@@ -99,6 +103,7 @@ export async function streamChatTurn(
 }
 
 export type ChatPart =
+  | { type: "post"; version: 1; capturedAt: string; entry: FeedEntryV1 & { sourceId: string } }
   | { type: "summary" | "text" | "reasoning"; text: string; startedAt?: number; elapsed?: number }
   | { type: "tool-call"; id: string; name: string; args: unknown }
   | { type: "tool-result"; id: string; result: unknown };
@@ -108,6 +113,16 @@ function parsePart(type: unknown, raw: unknown): ChatPart | undefined {
   const data = raw as Record<string, unknown>;
   if ((type === "summary" || type === "reasoning" || type === "text") && typeof data.text === "string" && data.text) {
     return { type, text: data.text };
+  }
+  if (type === "post" && data.version === 1 && typeof data.capturedAt === "string" && Number.isFinite(Date.parse(data.capturedAt))) {
+    const rawEntry = data.entry;
+    if (!rawEntry || typeof rawEntry !== "object" || !("sourceId" in rawEntry)
+      || typeof rawEntry.sourceId !== "string" || !rawEntry.sourceId.trim()) return;
+    const entry = mapSourceEntry(rawEntry, rawEntry.sourceId);
+    if (entry?.originalUrl && URL.canParse(entry.originalUrl) && /^https?:\/\//iu.test(entry.originalUrl)) {
+      return { type, version: 1, capturedAt: data.capturedAt, entry };
+    }
+    return;
   }
   if (typeof data.id !== "string" || !data.id) return;
   if (type === "tool-call" && typeof data.name === "string") {

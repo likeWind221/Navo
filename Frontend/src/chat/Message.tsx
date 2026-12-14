@@ -1,6 +1,8 @@
+import type { FeedEntryV1 } from "../api/feed";
 import { memo, useState } from "react";
 import { Brain, ChevronRight, Wrench } from "lucide-react";
 import type { ChatMessage, ChatPart } from "../api/chat";
+import { EntryCard } from "../discover/Entry";
 import { Markdown } from "./Markdown";
 import styles from "./style.module.css";
 
@@ -17,7 +19,11 @@ function Thought({ text, active, label }: { text: string; active: boolean; label
 
 type Result = Extract<ChatPart, { type: "tool-result" }>;
 
-export const Message = memo(function Message({ message, streaming }: { message: ChatMessage; streaming: boolean }) {
+export const Message = memo(function Message({ message, streaming, onOpen }: {
+  message: ChatMessage;
+  streaming: boolean;
+  onOpen: (entry: FeedEntryV1, trigger: HTMLButtonElement) => void;
+}) {
   const { role, parts } = message;
   if (role === "user") return <p className={styles.prompt}>
     {parts.map(part => part.type === "text" ? part.text : "")}
@@ -31,6 +37,11 @@ export const Message = memo(function Message({ message, streaming }: { message: 
   }
   return <div className={styles.reply} aria-busy={streaming}>
     {parts.map((part, index) => {
+      if (part.type === "post") {
+        const { sourceId } = part.entry;
+        return <EntryCard key={index} entry={part.entry} variant="compact" onOpen={trigger => onOpen(part.entry, trigger)}
+          source={{ name: sourceId === "xiaohongshu" ? "小红书" : sourceId, mode: "connected" }} />;
+      }
       if (part.type === "text") return <Markdown key={index} text={part.text} />;
       if ("text" in part) {
         const label = part.type === "summary" ? "思考摘要" : part.elapsed === undefined ? "思考过程"

@@ -51,7 +51,7 @@ it("streams DeepSeek deltas, reopens history and returns each reasoning block on
     const history = (await reopened.getMemory())!;
     const { messages } = await history.recall({ threadId: id, resourceId });
     const parts = visibleMessages(messages)[1].content.parts;
-    expect(parts.map(part => "text" in part ? part.text : part.id)).toEqual([
+    expect(parts.map(part => "text" in part ? part.text : part.type === "post" ? part.entry.id : part.id)).toEqual([
       "block-1", "c1", "c1", "block-2", "c2", "c2", "block-3", "answer",
     ]);
     expect(await send(reopened)).toContain('"status":"completed"');

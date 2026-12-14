@@ -32,7 +32,20 @@ export interface SourceStats {
   readonly shares?: number;
 }
 
+export interface CommentPage {
+  readonly comments: readonly SourceComment[];
+  readonly nextCursor?: string;
+}
+
 export interface SourceComment {
+  readonly replies?: readonly SourceComment[];
+  readonly replyCount?: number;
+  readonly id?: string;
+  readonly authorId?: string;
+  readonly avatarUrl?: string;
+  readonly isAuthor?: boolean;
+  readonly publishedAt?: string;
+  readonly ipLocation?: string;
   readonly author?: string;
   readonly content: string;
   readonly likes?: number;
@@ -40,6 +53,12 @@ export interface SourceComment {
 
 export interface SourceDetail extends SourceEntry {
   readonly description?: string;
+  readonly videoUrl?: string;
+  readonly nextCursor?: string;
+  readonly commentStatus?: "ready" | "partial" | "empty" | "unavailable";
+  readonly videoDuration?: number;
+  readonly videoWidth?: number;
+  readonly videoHeight?: number;
   readonly images?: readonly string[];
   readonly tags?: readonly string[];
   readonly ipLocation?: string;
@@ -51,7 +70,8 @@ export interface Source {
   describe(): Promise<SourceDescriptor>;
   feed(signal: AbortSignal): Promise<readonly SourceEntry[]>;
   search(keyword: string, signal: AbortSignal): Promise<readonly SourceEntry[]>;
-  detail(id: string, token: string | undefined, signal: AbortSignal): Promise<SourceDetail>;
+  detail(id: string, token: string | undefined, signal: AbortSignal, preview?: (note: SourceDetail) => void): Promise<SourceDetail>;
+  comments?(id: string, cursor: string, signal: AbortSignal): Promise<CommentPage>;
   login?(signal: AbortSignal): Promise<void>;
   logout?(): Promise<void>;
   onIdle?(): void;

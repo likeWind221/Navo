@@ -4,6 +4,12 @@
 
 ## 当前状态
 
+- [ ] BUG-060（P1，小红书详情）用户截图仅显示封面和原文入口，本机两条视频缓存均无播放地址。已修复遗漏 EF 分组和缺地址缓存复用，真实视频已播放。待复验 EF 分组连续播放和 CI。见 [视频播放](Notes/BugInvestigations.md#bugfix-bug-060-video)。
+
+- [ ] BUG-059（P2，Web 小红书）截图中评论头像全部回退首字，降低作者辨识度。已确认读取路径覆盖不足，实际来源待复验。验证有图显示、无图回退及真实页面后关闭。见 [评论头像](Notes/BugInvestigations.md#bugfix-bug-059-avatar)。
+
+- [ ] BUG-058（P3，Web Chat）截图显示单选小红书后按钮仍用图层图标，难以辨认平台。已确认按钮缺少单选分支。单选显示对应 Logo、全部和自动保持原图标并通过回归及 CI 后关闭。见 [来源图标](Notes/BugInvestigations.md#bugfix-bug-058-logo)。
+
 - [ ] BUG-057（P1，Web 本地联调）首页白屏，聊天不可用。已确认 Vite 返回的 Discover 缺少 sources 参数，重启恢复。待确认旧模块产生条件并验证连续热更新及刷新均正常后关闭。见 [白屏排查](Notes/BugInvestigations.md#bugfix-bug-057-composer)。
 
 - [ ] BUG-056（P2，Web Discover）点击侧栏展开或收起后，提示气泡仍停留。已在共享组件实现激活后收起，本机前端回归通过，待当前提交 CI 复验。见 [提示气泡排查](Notes/BugInvestigations.md#bugfix-bug-056-tooltip-dismissal)。

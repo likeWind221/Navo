@@ -18,6 +18,8 @@ const detailBody = z.object({
   token: z.string().trim().max(512).optional(),
 }).strict();
 
+const commentsBody = detailBody.omit({ token: true }).extend({ cursor: z.string().uuid() });
+
 const sessionBody = z.object({
   sourceId: z.string().trim().min(1),
 }).strict();
@@ -43,6 +45,21 @@ export function sourceRoutes(sources: Sources) {
     registerApiRoute("/navo/v1/detail", {
       method: "POST",
       handler: (c) => detail(c, sources),
+    }),
+    // 在当前笔记会话中按游标继续读取评论。
+    registerApiRoute("/navo/v1/comments", {
+      method: "POST",
+      handler: async c => {
+        const input = commentsBody.safeParse(await c.req.json().catch(() => null));
+        if (!input.success) return c.json({ error: "invalid_request" }, 400);
+        const { sourceId, id, cursor } = input.data;
+        if (!sources.has(sourceId)) return c.json({ error: "unknown_source" }, 404);
+        try {
+          return c.json(await sources.comments(sourceId, id, cursor, c.req.raw.signal));
+        } catch (error) {
+          return failure(c, error);
+        }
+      },
     }),
     // 打开指定内容源的扫码登录窗口并等待连接结果。
     registerApiRoute("/navo/v1/login", {
@@ -100,6 +117,31 @@ async function detail(c: ContextWithMastra, sources: Sources) {
     return c.json({ error: "unknown_source" }, 404);
   }
 
+  if (c.req.header("accept") === "application/x-ndjson") {
+    const { sourceId, id, token } = input.data;
+    const stop = new AbortController();
+    const signal = AbortSignal.any([stop.signal, c.req.raw.signal]);
+    const refresh = c.req.header("cache-control") === "no-cache";
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        function send(value: unknown) {
+          if (!signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(value) + "\n"));
+        }
+        try {
+          const result = await sources.detail(sourceId, id, token, signal,
+            partial => send({ ...partial, pendingComments: true }), refresh);
+          send(result);
+        } catch (error) {
+          send({ error: error instanceof SourceError ? error.code : "source_unavailable" });
+        } finally {
+          if (!signal.aborted) controller.close();
+        }
+      },
+      cancel() { stop.abort(); },
+    });
+    return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+  }
   try {
     return c.json(await sources.detail(
       input.data.sourceId,

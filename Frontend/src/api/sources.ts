@@ -24,6 +24,51 @@ export async function getSourceDetail(input: SourceDetailRequest, signal?: Abort
   return data;
 }
 
+// 先交付正文，再交付完整详情。兼容只返回一次 JSON 的 Host。
+export async function readPost(input: SourceDetailRequest, signal: AbortSignal, refresh: boolean,
+  onBody: (entry: SourceDetail["entry"]) => void): Promise<SourceDetail["entry"]> {
+  const { data, headers } = await api.post<ReadableStream<Uint8Array>>(paths.sources.detail, input, {
+    signal, responseType: "stream",
+    headers: { Accept: "application/x-ndjson", ...(refresh ? { "Cache-Control": "no-cache" } : {}) },
+  });
+  function parse(line: string) {
+    const value = JSON.parse(line) as SourceDetail & { pendingComments?: boolean; error?: string };
+    if (value.error) throw new Error(value.error);
+    if (value.sourceId !== input.sourceId || value.entry?.id !== input.id) throw new Error("详情不匹配");
+    return value;
+  }
+  if (!String(headers["content-type"]).includes("application/x-ndjson")) {
+    return parse(await new Response(data).text()).entry;
+  }
+  const reader = data.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const part = parse(line);
+        if (!part.pendingComments) return part.entry;
+        onBody(part.entry);
+      }
+      if (done) throw new Error("评论读取中断");
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+// 继续读取当前帖子已打开的评论会话。
+export async function getComments(sourceId: string, id: string, cursor: string, signal: AbortSignal): Promise<CommentPage> {
+  const { data } = await api.post<CommentPage>(paths.sources.comments, { sourceId, id, cursor }, { signal });
+  if (!Array.isArray(data.comments)) throw new Error("评论响应无效");
+  return data;
+}
+
 // 退出指定内容源的登录会话。
 export async function logoutSource(sourceId: string, signal?: AbortSignal): Promise<void> {
   const { data } = await api.post<{ sourceId: string }>(paths.sources.logout, { sourceId }, abortOptions(signal));
@@ -69,11 +114,36 @@ export interface SourceDetail {
   readonly fetchedAt: string;
   readonly entry: SourceEntry & {
     readonly description?: string;
+    readonly nextCursor?: string;
+    readonly commentStatus?: "ready" | "partial" | "empty" | "unavailable";
+    readonly videoDuration?: number;
+    readonly videoWidth?: number;
+    readonly videoHeight?: number;
+    readonly videoUrl?: string;
     readonly images?: readonly string[];
     readonly tags?: readonly string[];
     readonly ipLocation?: string;
-    readonly comments?: readonly { readonly author?: string; readonly content: string; readonly likes?: number }[];
+    readonly comments?: readonly SourceComment[];
   };
+}
+
+export interface CommentPage {
+  readonly comments: readonly SourceComment[];
+  readonly nextCursor?: string;
+}
+
+export interface SourceComment {
+  readonly replies?: readonly SourceComment[];
+  readonly replyCount?: number;
+  readonly id?: string;
+  readonly authorId?: string;
+  readonly avatarUrl?: string;
+  readonly isAuthor?: boolean;
+  readonly publishedAt?: string;
+  readonly ipLocation?: string;
+  readonly author?: string;
+  readonly content: string;
+  readonly likes?: number;
 }
 
 export interface SourceEntry {

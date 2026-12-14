@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   classifyBlockedPath,
+  mapComments,
   mapDetail,
   mapFeed,
   mapFeeds,
@@ -259,4 +260,53 @@ describe("xiaohongshu mapping", () => {
     expect(classifyBlockedPath("/WEBSITE-LOGIN/CAPTCHA")).toBeUndefined();
     expect(classifyBlockedPath("/search_result")).toBeUndefined();
   });
+});
+
+it("reads playable video tracks and ignores non-web URLs", () => {
+  const video = { media: { stream: { h264: [
+    { masterUrl: "blob:local" }, { master_url: "//media.example/movie.mp4", width: 720, height: 1280 },
+  ] } } };
+  expect(mapDetail({ type: "video", video }, "1")).toMatchObject({
+    videoUrl: "https://media.example/movie.mp4", videoWidth: 720, videoHeight: 1280,
+  });
+});
+
+it("keeps comment identity, publication time and zero likes", () => {
+  expect(mapComments([null, {}, {
+    id: "c", content: "正文", create_time: 1700000000000, ip_location: "浙江", like_count: "0",
+    user_info: { user_id: "a", nickname: "用户", image: "//img.example/a" },
+  }])).toEqual([{
+    id: "c", content: "正文", publishedAt: "2023-11-14T22:13:20.000Z", ipLocation: "浙江", likes: 0,
+    authorId: "a", author: "用户", avatarUrl: "https://img.example/a",
+  }]);
+});
+
+it("maps reply avatars and skips unusable avatar placeholders", () => {
+  expect(mapComments([{ content: "主评论", user_info: { image: "", avatar_url: "//img.example/a" },
+    sub_comments: [{ content: "回复", user_info: { avatar: "//img.example/b" } }],
+  }])).toEqual([{ content: "主评论", avatarUrl: "https://img.example/a",
+    replies: [{ content: "回复", avatarUrl: "https://img.example/b" }],
+  }]);
+});
+
+it("reads serialized mediaV2 and falls back to the MP4 backup URL", () => {
+  const mediaV2 = JSON.stringify({ stream: { h264: [{ masterUrl: "", backupUrls: ["https://example.com/movie.mp4"] }] } });
+  expect(mapDetail({ type: "video", video: { mediaV2 } }, "1")?.videoUrl).toBe("https://example.com/movie.mp4");
+});
+
+it("selects AVC by codec when stream group names change", () => {
+  const stream = {
+    EF6: [{ videoCodec: "hevc", masterUrl: "https://example.com/hevc" }],
+    EF4: [{ videoCodec: "avc1", masterUrl: "https://example.com/avc" }],
+  };
+  expect(mapDetail({ type: "video", video: { media: { stream } } }, "v")?.videoUrl).toBe("https://example.com/avc");
+});
+
+it("prefers the compatible EF4 stream even when EF5 comes first", () => {
+  const stream = {
+    EF5: [{ videoCodec: "EF5", masterUrl: "https://example.com/unsupported.mp4" }],
+    EF4: [{ videoCodec: "EF4", masterUrl: "https://example.com/compatible.mp4" }],
+  };
+  expect(mapDetail({ type: "video", video: { media: { stream } } }, "v")?.videoUrl)
+    .toBe("https://example.com/compatible.mp4");
 });

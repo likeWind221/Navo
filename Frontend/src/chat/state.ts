@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { appendPart, createChatThread, readChatMessages, streamChatTurn, type ChatMessage, type ChatModelChoice, type ChatPart } from "../api/chat";
+import { appendPart, createChatThread, readChatMessages, streamChatTurn, type ChatMessage, type SourceScope, type ChatModelChoice, type ChatPart } from "../api/chat";
 import { requestFailure, type ApiFailure } from "../api/api";
 
 export function useChat() {
@@ -67,7 +67,7 @@ export function useChat() {
     void read(threadId, nextHistoryPage);
   }
 
-  async function send(choice: ChatModelChoice): Promise<void> {
+  async function send(choice: ChatModelChoice, source: SourceScope): Promise<void> {
     const prompt = draft.trim();
     if (!prompt || sendRequest.current || readRequest.current || nextHistoryPage === 0) return;
 
@@ -100,7 +100,7 @@ export function useChat() {
       setThreadId(target);
       const result = await streamChatTurn(target, id, prompt, choice, signal, part => {
         if (!signal.aborted) updateReply(part);
-      }, setStatus);
+      }, setStatus, source);
       if (result === "cancelled") setNotice("cancelled");
     } catch (error) {
       setNotice(signal.aborted ? "cancelled" : "send-failed");

@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Database, RefreshCw, Search, X } from "lucide-react";
 import { Button, Card, IconButton, Input, Select, Skeleton, Tooltip } from "@/ui";
-import { feedKeywordLimit, type FeedRequest } from "../api/feed.js";
+import { feedKeywordLimit, type FeedEntryV1, type FeedRequest } from "../api/feed.js";
 import sourceLogo from "../assets/xiaohongshu.png";
 import { Chat } from "../chat/Chat";
 import type { ChatSource } from "../chat/Composer";
 import { History } from "../chat/History";
 import { useChat } from "../chat/state";
+import { Post } from "./Post";
 import { EntryCard } from "./Entry";
 import { Sidebar } from "./Sidebar";
 import { Sources, upcomingSources } from "./Sources";
@@ -48,6 +49,7 @@ export function Discover(): React.JSX.Element {
   const [cache, setCache] = useState<{ cache: true } | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
   const [sidebarOpen, setSidebarOpen] = useState(() => !window.matchMedia(mobileSidebarQuery).matches);
+  const [post, setPost] = useState<{ entry: FeedEntryV1; trigger: HTMLButtonElement; scrollY: number }>();
   const [chatSelected, setChatSelected] = useState(true);
   const chat = useChat();
   const search = useRef<HTMLInputElement>(null);
@@ -95,6 +97,7 @@ export function Discover(): React.JSX.Element {
 
   function changeSession(action: "login" | "logout"): void {
     void session.change(action, () => {
+      setPost(undefined);
       sourceTabs.reset();
       setInput("");
     });
@@ -105,6 +108,7 @@ export function Discover(): React.JSX.Element {
   }
 
   function openSource(): void {
+    setPost(undefined);
     closeMobileSidebar();
     if (integration) {
       selectTab("");
@@ -167,7 +171,7 @@ export function Discover(): React.JSX.Element {
         open={sidebarOpen}
         chatSelected={chatSelected}
         example={!integration}
-        onChat={() => setChatSelected(true)}
+        onChat={() => { setPost(undefined); setChatSelected(true); }}
         onSources={() => setChatSelected(false)}
       >
         {chatSelected ? <History open={sidebarOpen} chat={chat} onNavigate={closeMobileSidebar} /> : <Sources
@@ -183,7 +187,16 @@ export function Discover(): React.JSX.Element {
       </Sidebar>
 
       <Chat hidden={!chatSelected} chat={chat} sources={chatSources} />
-      <main className={styles.main} hidden={chatSelected}>
+      {post && <main className={styles.main}>
+        <Post entry={post.entry} onBack={() => {
+          setPost(undefined);
+          requestAnimationFrame(() => {
+            window.scrollTo(0, post.scrollY);
+            post.trigger.focus({ preventScroll: true });
+          });
+        }} />
+      </main>}
+      <main className={styles.main} hidden={chatSelected || !!post}>
         <header className={styles.header}>
           <div className={`${styles.inner} ${styles.headerRow}`}>
             {integration ? <h1 className={styles.srOnly}>{name}</h1> : <div className={styles.titleRow}>
@@ -317,6 +330,7 @@ export function Discover(): React.JSX.Element {
               {displayedEntries.map((entry, index) => <EntryCard
                 key={entry.id}
                 entry={entry}
+                onOpen={integration ? trigger => setPost({ entry, trigger, scrollY: window.scrollY }) : undefined}
                 source={snapshot.source}
                 index={index}
               />)}

@@ -1,10 +1,12 @@
 import type { Agent, MessageList } from "@mastra/core/agent";
+import { postSchema } from "./references.js";
 import { z } from "zod";
 
 export type ChatPart = z.infer<typeof partSchema>;
 type StoredContent = { parts?: unknown[]; content?: string; metadata?: Record<string, unknown> };
 
 const partSchema = z.discriminatedUnion("type", [
+  postSchema,
   z.object({ type: z.literal("text"), text: z.string() }),
   z.object({ type: z.literal("reasoning"), text: z.string().min(1) }),
   z.object({ type: z.literal("summary"), text: z.string() }),
@@ -19,17 +21,22 @@ const invocation = z.object({
   }),
 });
 
-export async function saveTranscript(agent: Agent, list: MessageList, parts: ChatPart[]) {
+export async function saveTranscript(agent: Agent, list: MessageList, parts: ChatPart[], checkpoint = false) {
   if (!parts.some(part => part.type !== "text")) return;
   const responses = list.get.response.db().filter(message => message.role === "assistant");
   if (responses.length !== 1) throw new Error("Expected one assistant response");
-  const { id, content } = responses[0];
+  const response = responses[0];
+  const { id, content } = response;
   const memory = await agent.getMemory();
   const store = await memory?.storage.getStore("memory");
   if (!store) throw new Error("Chat storage unavailable");
-  const updated = await store.updateMessages({
-    messages: [{ id, content: { ...content, metadata: { ...content.metadata, navoPartsV1: parts } } }],
-  });
+  const saved = { ...content, metadata: { ...content.metadata, navoPartsV1: structuredClone(parts) } };
+  if (checkpoint) {
+    const input = list.get.input.db().filter(message => message.role === "user");
+    await store.saveMessages({ messages: [...input, { ...response, content: saved }] });
+    return;
+  }
+  const updated = await store.updateMessages({ messages: [{ id, content: saved }] });
   if (!updated.length) throw new Error("Assistant message missing");
 }
 

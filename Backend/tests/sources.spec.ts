@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openDetailCache } from "../sources/cache.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -35,12 +39,40 @@ function fakeSource(overrides: Partial<Source> = {}): Source {
     }),
     feed: async () => [],
     search: async () => [],
-    detail: async () => detail,
+    detail: async id => ({ ...detail, id }),
     ...overrides,
   };
 }
 
 describe("sources", () => {
+  it("aggregates authorized search sources and keeps equal ids distinct", async () => {
+    const connector = (id: string, authorized: boolean) => fakeSource({
+      id,
+      describe: async () => ({ id, name: id, capabilities: ["search"], status: authorized ? "authorized" : "expired" }),
+      search: async () => [note],
+    });
+    const service = createSources([connector("a", true), connector("b", false), connector("c", true)]);
+    expect((await service.searchAll("test", signal)).map(entry => entry.sourceId)).toEqual(["a", "c"]);
+  });
+
+  it("spaces consecutive details 1.5 seconds apart after completion", async () => {
+    const service = createSources([fakeSource()], { intervalMs: 3000, detailIntervalMs: 1500 });
+    await service.detail("fake", "first", undefined, signal);
+    const start = Date.now();
+    await service.detail("fake", "second", undefined, signal);
+    const elapsed = Date.now() - start;
+    expect(elapsed).toBeGreaterThanOrEqual(1490);
+    expect(elapsed).toBeLessThan(2900);
+  });
+
+  it("cancels a queued detail during the read interval", async () => {
+    const read = vi.fn(async () => detail);
+    const service = createSources([fakeSource({ detail: read })], { intervalMs: 3000 });
+    await service.search("fake", "test", signal);
+    await expect(service.detail("fake", note.id, undefined, AbortSignal.timeout(20))).rejects.toThrow();
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("lists registered sources and adds sourceId to results", async () => {
     const service = createSources([fakeSource({ search: async () => [note] })]);
 
@@ -249,4 +281,101 @@ describe("sources", () => {
     expect(sourceErrorStatus("source_verification_required")).toBe(503);
     expect(sourceErrorStatus("source_timeout")).toBe(504);
   });
+});
+
+it("reuses stored details by account and source, refreshes and clears on logout", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "navo-details-"));
+  const read = vi.fn(async () => detail);
+  const source = fakeSource({
+    describe: async () => ({ id: "fake", name: "test", capabilities: ["detail"], status: "authorized", accountName: "A" }),
+    detail: read, logout: async () => {},
+  });
+  const first = createSources([source], { cache: openDetailCache(dir) });
+  await first.detail("fake", note.id, undefined, signal);
+  await first.close();
+  const cache = openDetailCache(dir);
+  const second = createSources([source], { cache });
+  try {
+    const video = { ...detail, sourceId: "fake", id: "movie", type: "video" as const };
+    cache.write("A", { sourceId: "fake", fetchedAt: new Date().toISOString(), entry: video });
+    expect(cache.read("fake", "A", "movie")).toBeUndefined();
+    expect(cache.read("fake", "B", note.id)).toBeUndefined();
+    expect(cache.read("other", "A", note.id)).toBeUndefined();
+    expect((await second.detail("fake", note.id, undefined, signal)).entry.description).toBe("正文");
+    expect(read).toHaveBeenCalledTimes(1);
+    await second.detail("fake", note.id, undefined, signal, undefined, true);
+    expect(read).toHaveBeenCalledTimes(2);
+    await second.logout("fake");
+    expect(cache.read("fake", "A", note.id)).toBeUndefined();
+  } finally {
+    await second.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("shares fetched bodies with readers until expiry, including unavailable comments", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "navo-shared-"));
+  let accountName = "A";
+  const read = vi.fn(async (id: string) => ({ ...detail, id, commentStatus: "unavailable" as const }));
+  const service = createSources([fakeSource({
+    describe: async () => ({ id: "fake", name: "test", capabilities: ["detail"], status: "authorized", accountName }),
+    detail: read,
+  })], { cache: openDetailCache(dir) });
+  const open = (id: string) => service.detail("fake", id, undefined, signal);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await open("a");
+    await open("b");
+    expect((await open("a")).entry.description).toBe(detail.description);
+    await open("b");
+    expect(read).toHaveBeenCalledTimes(2);
+    await open("c");
+    await open("c");
+    expect(read).toHaveBeenCalledTimes(3);
+    clock.mockReturnValue(now + 300_001);
+    await open("a");
+    expect(read).toHaveBeenCalledTimes(4);
+    accountName = "B";
+    await open("a");
+    expect(read).toHaveBeenCalledTimes(5);
+  } finally {
+    clock.mockRestore();
+    await service.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("replays the body to a late subscriber and cancels only after the last reader leaves", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "navo-subscribe-"));
+  const started = Promise.withResolvers<AbortSignal>();
+  const read = vi.fn<Source["detail"]>(async (_, __, operation, preview) => {
+    preview?.(detail);
+    started.resolve(operation);
+    await delay(10000, undefined, { signal: operation });
+    return detail;
+  });
+  const service = createSources([fakeSource({
+    describe: async () => ({ id: "fake", name: "test", capabilities: ["detail"], status: "authorized", accountName: "A" }),
+    detail: read,
+  })], { cache: openDetailCache(dir) });
+  const first = new AbortController();
+  const second = new AbortController();
+  try {
+    const fetch = service.detail("fake", note.id, undefined, first.signal);
+    const operation = await started.promise;
+    const body = Promise.withResolvers<string>();
+    const user = service.detail("fake", note.id, undefined, second.signal, value => body.resolve(value.entry.id));
+    expect(await body.promise).toBe(note.id);
+    first.abort();
+    await expect(fetch).rejects.toThrow();
+    expect(operation.aborted).toBe(false);
+    second.abort();
+    await expect(user).rejects.toThrow();
+    expect(operation.aborted).toBe(true);
+    expect(read).toHaveBeenCalledTimes(1);
+  } finally {
+    await service.close();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
