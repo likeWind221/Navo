@@ -42,7 +42,7 @@ test("只合并相邻同类增量，保留调用和交错返回的原顺序", ()
 
 test("历史推荐使用来源条目转换，忽略损坏或未知版本的卡片并保留原顺序", async () => {
   const post = {
-    type: "post", version: 1, capturedAt: "2026-12-13T13:00:00Z",
+    type: "post", version: 1, ref: "P7", capturedAt: "2026-12-13T13:00:00Z",
     entry: {
       id: "1", sourceId: "xiaohongshu", title: "实住", url: "https://example.org/1",
       author: { name: "小七" }, cover: "https://example.org/c", stats: { likes: 0 }, publishedAt: "2026-12-01",
@@ -60,7 +60,7 @@ test("历史推荐使用来源条目转换，忽略损坏或未知版本的卡�
   try {
     const { messages } = await readChatMessages("t", 0, new AbortController().signal);
     expect(messages).toHaveLength(2);
-    expect(messages[0]?.parts).toMatchObject([parts[0], { type: "post", entry: {
+    expect(messages[0]?.parts).toMatchObject([parts[0], { type: "post", ref: "P7", entry: {
       id: "1", sourceId: "xiaohongshu", title: "实住", author: "小七", likes: 0,
       originalUrl: post.entry.url, coverUrl: post.entry.cover, date: "2026-12-01",
     } }, parts.at(-1)]);

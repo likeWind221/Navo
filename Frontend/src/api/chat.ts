@@ -103,7 +103,7 @@ export async function streamChatTurn(
 }
 
 export type ChatPart =
-  | { type: "post"; version: 1; capturedAt: string; entry: FeedEntryV1 & { sourceId: string } }
+  | { type: "post"; version: 1; ref?: string; display?: "card" | "inline"; capturedAt: string; entry: FeedEntryV1 & { sourceId: string } }
   | { type: "summary" | "text" | "reasoning"; text: string; startedAt?: number; elapsed?: number }
   | { type: "tool-call"; id: string; name: string; args: unknown }
   | { type: "tool-result"; id: string; result: unknown };
@@ -120,7 +120,9 @@ function parsePart(type: unknown, raw: unknown): ChatPart | undefined {
       || typeof rawEntry.sourceId !== "string" || !rawEntry.sourceId.trim()) return;
     const entry = mapSourceEntry(rawEntry, rawEntry.sourceId);
     if (entry?.originalUrl && URL.canParse(entry.originalUrl) && /^https?:\/\//iu.test(entry.originalUrl)) {
-      return { type, version: 1, capturedAt: data.capturedAt, entry };
+      return { type, version: 1, capturedAt: data.capturedAt, entry,
+          ...(data.display === "inline" ? { display: "inline" as const } : {}),
+        ...(typeof data.ref === "string" && /^P[1-9]\d{0,14}$/u.test(data.ref) ? { ref: data.ref } : {}) };
     }
     return;
   }

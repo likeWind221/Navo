@@ -94,6 +94,8 @@ it("cancels during reasoning and accepts a subsequent reply without reasoning", 
   expect(wire).toContain('"text":"partial"');
   expect(wire.match(/event: end/g)).toHaveLength(1);
   expect(wire).toContain('"status":"cancelled"');
+  const saved = visibleMessages((await memory.recall({ threadId: id, resourceId })).messages);
+  expect(saved.at(-1)?.content.parts).toMatchObject([{ type: "reasoning", text: "partial" }]);
   pending = false;
   const next = await turns.send(agent, id, randomUUID(), "next", new AbortController().signal).text();
   expect(next).toContain('"status":"completed"');

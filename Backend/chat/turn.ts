@@ -1,10 +1,10 @@
 import type { Sources } from "../sources/index.js";
 import { references } from "./references.js";
-import { Candidates, sourceTools, type ChatSource } from "../mastra/tools/sources.js";
+import { sourceTools, type ChatSource } from "../mastra/tools/sources.js";
 import type { Agent } from "@mastra/core/agent";
 import { InvalidChoice, modelFailure, ModelNotConfigured, type modelSettings } from "../models/index.js";
 import { ModelKeyStorageError } from "../models/secrets.js";
-import { saveTranscript, type ChatPart } from "./history.js";
+import { restoreCandidates, saveTranscript, type ChatPart } from "./history.js";
 
 export type SelectModel = ReturnType<typeof modelSettings>["selection"];
 
@@ -83,8 +83,15 @@ async function* runTurn(
   yield event("start", { threadId, turnId });
   try {
     signal.throwIfAborted();
-    const candidates = new Candidates();
-    const read = sources && source !== "none" ? references(candidates) : undefined;
+    let history;
+    try {
+      history = await restoreCandidates(agent, threadId, resource, signal);
+    } catch {
+      yield event("end", historyFailure(signal));
+      return;
+    }
+    const { candidates, orders } = history;
+    const read = references(candidates);
     const output = await agent.stream({
       id: `${threadId}:${turnId}`,
       role: "user",
@@ -93,67 +100,80 @@ async function* runTurn(
       abortSignal: signal,
       memory: { resource, thread: threadId },
       maxSteps: 8,
+      ...(orders.length && { system: "最近有卡片的回复按时间从早到晚，每组按展示顺序列出当前有效编号，优先于旧消息中的临时编号：" + JSON.stringify(orders) }),
       ...(sources && source !== "none" && { toolsets: { discovery: sourceTools(sources, source, signal, candidates) } }),
       ...(selection && { ...selection, maxRetries: 0 }),
     });
 
     const parts: ChatPart[] = [];
-    for await (const chunk of output.fullStream) {
-      let batch: ChatPart[] = [];
-      switch (chunk.type) {
-        case "reasoning-start":
-          yield event("status", { status: "thinking" });
-          continue;
-        case "reasoning-delta":
-          if (selection?.model.provider !== "deepseek.chat" || !chunk.payload.text) continue;
-          batch = [{ type: "reasoning", text: chunk.payload.text }];
-          break;
-        case "reasoning-end":
-          yield event("status", { status: "processing" });
-          continue;
-        case "text-end":
-          batch = read?.("", true) ?? [];
-          break;
-        case "text-delta":
-          batch = read ? read(chunk.payload.text) : [{ type: "text", text: chunk.payload.text }];
-          break;
-        case "tool-call":
-          batch = [{ type: "tool-call", id: chunk.payload.toolCallId, name: chunk.payload.toolName, args: chunk.payload.args }];
-          break;
-        case "tool-result":
-          batch = [{ type: "tool-result", id: chunk.payload.toolCallId, name: chunk.payload.toolName, result: chunk.payload.result }];
-          break;
-        case "error":
-          throw chunk.payload.error;
-        case "abort":
-          yield event("end", { status: "cancelled" });
-          return;
-      }
-      for (const part of batch) {
-        signal.throwIfAborted();
-        const last = parts.at(-1);
-        if ("text" in part && last?.type === part.type) last.text += part.text;
-        else parts.push(part);
-        if (part.type === "post") {
-          try {
-            await saveTranscript(agent, output.messageList, parts, true);
-          } catch {
-            yield event("end", historyFailure(signal));
-            return;
-          }
+    let pendingId: string | undefined;
+    let dirty = false;
+    let reason: string | undefined;
+    try {
+      for await (const chunk of output.fullStream) {
+        let batch: ChatPart[] = [];
+        switch (chunk.type) {
+          case "reasoning-start":
+            yield event("status", { status: "thinking" });
+            continue;
+          case "reasoning-delta":
+            if (selection?.model.provider !== "deepseek.chat" || !chunk.payload.text) continue;
+            batch = [{ type: "reasoning", text: chunk.payload.text }];
+            break;
+          case "reasoning-end":
+            yield event("status", { status: "processing" });
+            continue;
+          case "text-end":
+            batch = read("", true);
+            break;
+          case "text-delta":
+            batch = read(chunk.payload.text);
+            break;
+          case "tool-call":
+            batch = [{ type: "tool-call", id: chunk.payload.toolCallId, name: chunk.payload.toolName, args: chunk.payload.args }];
+            break;
+          case "tool-result":
+            batch = [{ type: "tool-result", id: chunk.payload.toolCallId, name: chunk.payload.toolName, result: chunk.payload.result }];
+            break;
+          case "error":
+            throw chunk.payload.error;
+          case "abort":
+            signal.throwIfAborted();
+            throw new Error("Aborted stream");
         }
-        const { type, ...data } = part;
-        yield event(type, data);
+        for (const part of batch) {
+          signal.throwIfAborted();
+          const last = parts.at(-1);
+          if ("text" in part && last?.type === part.type) last.text += part.text;
+          else parts.push(part);
+          dirty = true;
+          if (part.type === "post" || part.type === "tool-result") {
+            try {
+              pendingId = await saveTranscript(agent, output.messageList, parts, candidates, true, pendingId);
+              dirty = false;
+            } catch {
+              dirty = false;
+              yield event("end", historyFailure(signal));
+              return;
+            }
+          }
+          const { type, ...data } = part;
+          yield event(type, data);
+        }
       }
-    }
-    const reason = await output.finishReason;
-    if (!signal.aborted && reason === "stop") {
-      try {
-        await saveTranscript(agent, output.messageList, parts);
-      } catch {
-        yield event("end", historyFailure(signal));
-        return;
+      reason = await output.finishReason;
+      if (!signal.aborted && reason === "stop") {
+        try {
+          await saveTranscript(agent, output.messageList, parts, candidates, false, pendingId);
+          dirty = false;
+        } catch {
+          dirty = false;
+          yield event("end", historyFailure(signal));
+          return;
+        }
       }
+    } finally {
+      if (dirty) await saveTranscript(agent, output.messageList, parts, candidates, true, pendingId);
     }
     if (signal.aborted) yield event("end", { status: "cancelled" });
     else if (reason === "stop") yield event("end", { status: "completed" });
@@ -171,7 +191,7 @@ async function* runTurn(
 function historyFailure(signal: AbortSignal) {
   return signal.aborted ? { status: "cancelled" } : {
     status: "failed", error: "history_failed", code: "chat-history-failed",
-    message: "未能保存完整的对话内容。",
+    message: "无法读写完整的会话记录。",
   };
 }
 

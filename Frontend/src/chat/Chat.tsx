@@ -72,7 +72,7 @@ export function Chat({ hidden, chat, sources }: {
             </Button>
           )}
           {notice === "history-failed" && <p className={styles.error} role="alert">读取会话消息失败。</p>}
-          {messages.map(message => <Message key={message.id} message={message} onOpen={openPost}
+          {messages.map((message, index) => <Message previous={messages[index - 2]} key={message.id} message={message} onOpen={openPost}
             streaming={sending && message === messages.at(-1)} />)}
           {sending && messages.at(-1)?.parts.length === 0 && <p role="status" className={styles.status}>
             {chat.status === "thinking" ? "思考中…" : "处理中…"}

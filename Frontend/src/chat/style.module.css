@@ -126,6 +126,27 @@
   border-inline-start: 2px solid var(--line);
 }
 
+.reference {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-inline: .15em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-control);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(16em, 100% - .3em);
+  vertical-align: middle;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.reference img { flex: none; border-radius: 50%; }
+.reference span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reference:is(:hover, :focus-visible) span { text-decoration: underline; text-underline-offset: 3px; }
+
 .markdown > * { margin: 0; }
 .markdown > * + * { margin-block-start: .8em; }
 .markdown :is(h1,h2,h3,h4,h5,h6) { line-height: 1.45; font-weight: 600; font-size: 1.05em; }
