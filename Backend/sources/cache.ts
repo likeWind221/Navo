@@ -26,7 +26,12 @@ export function openDetailCache(directory = join(homedir(), ".navo", "cache")): 
       if (!row) return;
       const result = JSON.parse(String(row.payload)) as DetailResult;
       if (result.entry?.type === "video" && !result.entry.videoUrl) return;
-      if (result.sourceId === source && result.entry?.id === id) return result;
+      if (result.sourceId !== source || result.entry?.id !== id) return;
+      const { nextCursor, ...entry } = result.entry as DetailResult["entry"] & { nextCursor?: string };
+      if (nextCursor || (entry.comments?.length ?? 0) > 10) {
+        return { ...result, entry: { ...entry, comments: entry.comments?.slice(0, 10), commentStatus: "partial" } };
+      }
+      return result;
     },
     write(account, result) {
       const { entry, sourceId } = result;

@@ -4,7 +4,6 @@ import { Schedule } from "./schedule.js";
 import { Access, type AccessEvent } from "./access.js";
 import {
   SourceError,
-  type CommentPage,
   type Source,
   type SourceDescriptor,
   type SourceDetail,
@@ -49,7 +48,6 @@ export interface Sources {
     preview?: (result: DetailResult) => void,
     refresh?: boolean,
   ): Promise<DetailResult>;
-  comments(sourceId: string, id: string, cursor: string, signal: AbortSignal): Promise<CommentPage>;
   login(sourceId: string, signal: AbortSignal): Promise<SourceDescriptor>;
   logout(sourceId: string): Promise<void>;
   close(): Promise<void>;
@@ -117,7 +115,7 @@ export function createSources(
     const operationSignal = AbortSignal.any([requestSignal, shutdown.signal]);
     const startedAt = Date.now();
     const release = await acquire(queues, sourceId, operationSignal);
-    const reading = ["search", "detail", "feed", "comments"].includes(label);
+    const reading = ["search", "detail", "feed"].includes(label);
     const stats = new Access();
     let outcome: AccessEvent["outcome"] = "ok";
     let started: number | undefined;
@@ -234,29 +232,6 @@ export function createSources(
       if (!account && options.cache) return load(requestSignal, preview);
       return subscribe(key(sourceId, JSON.stringify([account, id])), requestSignal, preview, load,
         () => report({ sourceId, label: "detail", outcome: "joined" }));
-    },
-
-    async comments(sourceId, id, cursor, requestSignal) {
-      return run(sourceId, requestSignal, "comments", async (source, signal) => {
-        if (!source.comments) throw new SourceError("source_unavailable");
-        const page = await source.comments(id, cursor, signal);
-        signal.throwIfAborted();
-        if (options.cache) {
-          try {
-            const descriptor = await source.describe();
-            const account = descriptor.status === "authorized" && descriptor.accountName;
-            const hit = account && options.cache.read(sourceId, account, id);
-            if (account && hit && hit.entry.nextCursor === cursor) {
-              const comments = [...(hit.entry.comments ?? []), ...page.comments];
-              options.cache.write(account, { ...hit, entry: {
-                ...hit.entry, comments, nextCursor: page.nextCursor,
-                commentStatus: page.nextCursor ? "partial" : "ready",
-              } });
-            }
-          } catch { console.warn("[sources] comment cache update failed"); }
-        }
-        return page;
-      });
     },
 
     async login(sourceId, signal) {

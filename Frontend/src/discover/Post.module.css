@@ -247,13 +247,13 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.comment button, .comments .more {
+.comment button {
   color: var(--fg-subtle);
   font-size: 13px;
   margin-top: 6px;
   padding: 5px 0;
 }
-.comments .more { margin: 16px auto; padding: 8px 16px; background: var(--bg-chrome); }
+.comments .more { display: inline-flex; align-items: center; gap: 2px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .comment .comment { border: none; padding-bottom: 0; gap: 8px; }
 .comment .comment .avatar { width: 24px; height: 24px; font-size: 11px; }
 .comment .avatar img { background: var(--bg-inset); }

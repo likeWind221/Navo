@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { EventEmitter } from "node:events";
 import { expect, it, vi } from "vitest";
-import { detailXiaohongshu, moreComments, readCommentItems } from "../sources/xiaohongshu/detail.js";
+import { detailXiaohongshu, readCommentItems } from "../sources/xiaohongshu/detail.js";
 
 const browser = vi.hoisted(() => ({ getPage: vi.fn() }));
 vi.mock("../sources/xiaohongshu/browser.js", () => browser);
@@ -37,12 +37,7 @@ it.each([
   const result = await detailXiaohongshu("abc", undefined, new AbortController().signal, preview);
   expect(preview).toHaveBeenCalledWith(expect.objectContaining({ title: "笔记" }));
   expect(preview.mock.calls[0][0]).not.toHaveProperty("comments");
-  if (count === 12) {
-    const next = await moreComments("abc", result.nextCursor!, new AbortController().signal);
-    expect(next.comments).toHaveLength(2);
-    expect(next.nextCursor).toBeUndefined();
-    await expect(moreComments("abc", result.nextCursor!, new AbortController().signal)).rejects.toThrow();
-  }
+  expect(result).not.toHaveProperty("nextCursor");
   expect(result.commentStatus).toBe(status);
   expect(result.comments?.length ?? 0).toBe(Math.max(0, Math.min(count, 10)));
   if (count > 0) expect(result.comments?.[0]?.isAuthor).toBe(true);
@@ -71,27 +66,25 @@ it("extracts nested comments and avatar-item images in a local browser", async (
   }
 });
 
-it("advances once on the same page, skips duplicates and refuses stale cursors", async () => {
+it("deduplicates the first page without requesting more comments", async () => {
   const response = (items: string[], more: boolean) => ({
     url: () => "https://example.xiaohongshu.com/api/sns/web/v2/comment/page?note_id=abc",
     json: async () => ({ data: { has_more: more, comments: items.map(id => ({ id, content: id })) } }),
   });
   const page = Object.assign(new EventEmitter(), {
     url: () => "https://www.xiaohongshu.com/explore/abc",
-    goto: vi.fn(async () => { page.emit("response", response(["a"], true)); }),
+    goto: vi.fn(async () => { page.emit("response", response(["a", "a"], true)); }),
     evaluate: vi.fn(async () => ({ title: "正文" })),
     waitForResponse: vi.fn(async () => response(["a", "b"], false)),
   });
   browser.getPage.mockResolvedValue(page);
   const signal = new AbortController().signal;
   const initial = await detailXiaohongshu("abc", undefined, signal);
-  await expect(moreComments("other", initial.nextCursor!, signal)).rejects.toThrow();
-  const next = await moreComments("abc", initial.nextCursor!, signal);
-  expect(next.comments.map(item => item.id)).toEqual(["b"]);
-  expect(next.nextCursor).toBeUndefined();
+  expect(initial.commentStatus).toBe("partial");
+  expect(initial.comments?.map(item => item.id)).toEqual(["a"]);
   expect(page.goto).toHaveBeenCalledTimes(1);
-  expect(page.waitForResponse).toHaveBeenCalledTimes(1);
-  expect(page.evaluate).toHaveBeenCalledTimes(2);
+  expect(page.waitForResponse).not.toHaveBeenCalled();
+  expect(page.evaluate).toHaveBeenCalledTimes(1);
 });
 
 it("delivers text first and picks up a late player URL without navigating again", async () => {

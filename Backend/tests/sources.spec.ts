@@ -346,6 +346,13 @@ it("reuses stored details by account and source, refreshes and clears on logout"
     expect(cache.read("fake", "A", "movie")).toBeUndefined();
     expect(cache.read("fake", "B", note.id)).toBeUndefined();
     expect(cache.read("other", "A", note.id)).toBeUndefined();
+    const legacy = { ...detail, sourceId: "fake", id: "legacy", nextCursor: "old",
+      comments: Array.from({ length: 12 }, (_, i) => ({ content: String(i) })) };
+    cache.write("A", { sourceId: "fake", fetchedAt: new Date().toISOString(), entry: legacy });
+    const restored = cache.read("fake", "A", "legacy")?.entry;
+    expect(restored?.comments).toHaveLength(10);
+    expect(restored?.commentStatus).toBe("partial");
+    expect(restored).not.toHaveProperty("nextCursor");
     expect((await second.detail("fake", note.id, undefined, signal)).entry.description).toBe("正文");
     expect(read).toHaveBeenCalledTimes(1);
     await second.detail("fake", note.id, undefined, signal, undefined, true);
