@@ -75,7 +75,7 @@ export function Composer({
   const sourceMenuId = useId();
   const modelMenuId = useId();
   const searchId = useId();
-  const { catalog, failed, retry } = useCatalog();
+  const { catalog, failed, retry, ready } = useCatalog();
   const [local, setLocal] = useState(readChoice);
   const [editedCatalog, setEditedCatalog] = useState<typeof catalog>(null);
   const [unsaved, setUnsaved] = useState(false);
@@ -141,8 +141,8 @@ export function Composer({
     : selectedSources.length ? selectedSources.map(source => source.name).join("、")
     : "不指定来源";
   const providers = catalog?.providers.filter(item => item.models.length) ?? [];
-  const provider = providers.find(item => item.id === preferred.provider)
-    ?? providers.find(item => item.id === catalog?.current.provider) ?? providers[0];
+  const provider = providers.find(item => item.id === catalog?.current.provider)
+    ?? providers.find(item => item.id === preferred.provider) ?? providers[0];
   const models = provider?.models ?? [];
   const currentModel = models.find(item => item.id === preferred.model)
     ?? models.find(item => item.id === catalog?.current.model) ?? models[0];
@@ -154,7 +154,7 @@ export function Composer({
   const filteredModels = keyword === ""
     ? models
     : models.filter(model => `${model.name} ${model.description}`.toLowerCase().includes(keyword));
-  const canSend = !!choice && draft.trim() !== "" && !reading && !exhausted;
+  const canSend = ready && !!choice && draft.trim() !== "" && !reading && !exhausted;
 
   function select(next: ModelChoice): void {
     setEditedCatalog(catalog);
@@ -217,7 +217,8 @@ export function Composer({
     <textarea
       className={styles.input}
       aria-label="消息"
-      placeholder="输入消息…"
+      disabled={!ready}
+      placeholder={ready ? "输入消息…" : failed ? "模型加载失败" : catalog ? "请先配置模型" : "正在加载模型…"}
       rows={2}
       maxLength={chatMessageLimit}
       value={draft}
@@ -246,13 +247,14 @@ export function Composer({
           size="icon-sm"
           className={styles.add}
           icon={<Plus aria-hidden="true" />}
-          disabled={sending}
+          disabled={sending || !ready}
           onClick={() => fileInput.current?.click()}
         />
 
         <div ref={sourceArea} className={styles.picker}>
           <button
             ref={sourceTrigger}
+            disabled={!ready}
             type="button"
             className={styles.tool}
             data-open={sourceOpen || undefined}
@@ -322,13 +324,14 @@ export function Composer({
       </div>
 
       <div className={styles.actions}>
-        {!provider || !currentModel || !choice
+        {failed || !provider || !currentModel || !choice
           ? <button type="button" className={styles.modelTrigger} disabled={!failed} onClick={retry}>
             {failed ? "重试加载模型" : "加载模型…"}
           </button>
           : <div ref={modelArea} className={styles.picker}>
           <button
             ref={modelTrigger}
+            disabled={!ready}
             type="button"
             className={styles.modelTrigger}
             data-open={modelOpen || undefined}
@@ -361,6 +364,7 @@ export function Composer({
               key={item.id}
               type="button"
               className={styles.provider}
+              disabled={item.id !== catalog?.current.provider}
               aria-pressed={item.id === provider.id}
               aria-label={item.id === provider.id ? `${item.name}，已选择` : item.name}
               onClick={() => {

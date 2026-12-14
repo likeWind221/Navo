@@ -1,0 +1,85 @@
+.guide {
+  display: flex;
+  flex-direction: column;
+  height: min(640px, calc(100dvh - var(--space-7) - 2px));
+  padding: clamp(16px, 4vw, 28px);
+  box-sizing: border-box;
+}
+
+.guide header, .guide footer, .row, .progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.guide header, .guide p, .row span {
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  margin: 0;
+}
+
+.guide header { justify-content: space-between; }
+.guide h2 { margin: var(--space-5) 0 var(--space-4); font-size: var(--text-2xl); }
+.guide header button, .row {
+  background: transparent;
+  color: inherit;
+  border: none;
+  cursor: pointer;
+}
+
+.guide header button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+
+.guide header button:hover, .row:hover { background: var(--bg-inset); }
+.progress { margin-top: var(--space-3); }
+.progress i { flex: 1; background: var(--line); height: 3px; border-radius: 3px; }
+.progress i[data-active="true"] { background: var(--fg); }
+.window { overflow: clip; flex: 1; min-height: 0; touch-action: pan-y pinch-zoom; }
+.track { display: flex; height: 100%; transition: transform 280ms var(--ease-out); }
+.track > section {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 4px;
+}
+
+.intro {
+  min-height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  max-width: 21rem;
+  margin: auto;
+}
+
+.row {
+  width: 100%;
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  padding: var(--space-4) var(--space-2);
+  font: inherit;
+}
+
+.row span { margin-left: auto; }
+.guide footer { margin-top: var(--space-4); justify-content: flex-end; }
+.guide footer button:first-child:nth-last-child(3) { margin-right: auto; }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .track { transition: none; }
+}
+
+.guest {
+  margin-right: auto;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}

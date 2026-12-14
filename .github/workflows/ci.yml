@@ -71,6 +71,14 @@ jobs:
       - name: Install Chromium for Frontend browser tests
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm -C Frontend exec playwright install chromium
+      - uses: actions/setup-python@v5
+        if: steps.changes.outputs.docs_only != 'true'
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v7
+        if: steps.changes.outputs.docs_only != 'true'
+        with:
+          enable-cache: false
       - name: Run Frontend and Cloud checks
         if: steps.changes.outputs.docs_only != 'true'
         run: |

@@ -43,5 +43,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 export function useCatalog() {
   const value = useContext(CatalogContext);
   if (!value) throw new Error("Missing CatalogProvider");
-  return value;
+  const { catalog, failed } = value;
+  const ready = !failed && !!catalog?.current.hasApiKey &&
+    catalog.providers.some(provider => provider.id === catalog.current.provider && provider.models.length > 0);
+  return { ...value, ready };
 }

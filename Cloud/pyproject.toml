@@ -1,0 +1,22 @@
+[project]
+name = "navo-cloud"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+ "fastapi",
+ "uvicorn",
+ "supertokens-python",
+ "sqlalchemy[asyncio]>=2",
+ "alembic",
+ "psycopg[binary]",
+ "pydantic-settings",
+ "limits",
+ "httpx>=0.29.0",
+ "pillow>=13.0.0",
+]
+
+[dependency-groups]
+dev = ["pytest","httpx","ruff","mypy"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -1,17 +1,11 @@
 {
   "name": "navo-cloud",
   "private": true,
-  "type": "module",
   "packageManager": "pnpm@10.33.0",
-  "engines": {
-    "node": ">=24.0.0"
-  },
   "scripts": {
-    "test": "node --test tests/index.spec.mjs",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc"
-  },
-  "devDependencies": {
-    "typescript": "7.0.2"
+    "dev": "uv run --locked python dev.py",
+    "typecheck": "uv run --locked mypy app",
+    "test": "uv run --locked pytest -q",
+    "build": "uv run --locked python -m compileall -q app migrations"
   }
 }

@@ -1,6 +1,8 @@
 import type { Sources } from "../sources/index.js";
 import { references } from "./references.js";
 import { sourceTools, type ChatSource } from "../mastra/tools/sources.js";
+import { availableTools, type ToolSpec } from "../mastra/tools/available.js";
+import { hostIdentity } from "../mastra/identity.js";
 import type { Agent } from "@mastra/core/agent";
 import { InvalidChoice, modelFailure, ModelNotConfigured, type modelSettings } from "../models/index.js";
 import { ModelKeyStorageError } from "../models/secrets.js";
@@ -8,7 +10,7 @@ import { restoreCandidates, saveTranscript, type ChatPart } from "./history.js";
 
 export type SelectModel = ReturnType<typeof modelSettings>["selection"];
 
-export function chatTurns(resource: string, selectModel?: SelectModel, sources?: Sources) {
+export function chatTurns(resource: string, selectModel?: SelectModel, sources?: Sources, definitions?: readonly ToolSpec[]) {
   const active = new Map<string, { turnId: string; controller: AbortController }>();
 
   return {
@@ -28,10 +30,10 @@ export function chatTurns(resource: string, selectModel?: SelectModel, sources?:
       }
 
       const controller = new AbortController();
-      const signal = AbortSignal.any([controller.signal, requestSignal]);
+      const signal = AbortSignal.any([controller.signal, requestSignal, hostIdentity.current().signal]);
       active.set(threadId, { turnId, controller });
 
-      const events = runTurn(agent, { resource, threadId, turnId, message, signal }, selection, sources, source);
+      const events = runTurn(agent, { resource, threadId, turnId, message, signal }, selection, sources, source, definitions);
       const release = () => {
         if (active.get(threadId)?.controller === controller) active.delete(threadId);
       };
@@ -78,6 +80,7 @@ async function* runTurn(
   selection: ReturnType<SelectModel> | undefined,
   sources: Sources | undefined,
   source: ChatSource,
+  definitions?: readonly ToolSpec[],
 ) {
   const { resource, threadId, turnId, message, signal } = input;
   yield event("start", { threadId, turnId });
@@ -92,16 +95,23 @@ async function* runTurn(
     }
     const { candidates, orders } = history;
     const read = references(candidates);
+    const available = await availableTools(signal, sources, definitions);
+    signal.throwIfAborted();
+    const discovery = sources && source !== "none" &&
+      (await sources.list().catch(() => [])).some(item => item.status === "authorized" &&
+        (source === "auto" || source === "all" || item.id === source))
+      ? sourceTools(sources, source, signal, candidates) : undefined;
+    signal.throwIfAborted();
     const output = await agent.stream({
       id: `${threadId}:${turnId}`,
       role: "user",
       parts: [{ type: "text", text: message }],
     }, {
       abortSignal: signal,
+      toolsets: { navo: available, ...(discovery && { discovery }) },
       memory: { resource, thread: threadId },
       maxSteps: 8,
       ...(orders.length && { system: "最近有卡片的回复按时间从早到晚，每组按展示顺序列出当前有效编号，优先于旧消息中的临时编号：" + JSON.stringify(orders) }),
-      ...(sources && source !== "none" && { toolsets: { discovery: sourceTools(sources, source, signal, candidates) } }),
       ...(selection && { ...selection, maxRetries: 0 }),
     });
 
@@ -111,6 +121,7 @@ async function* runTurn(
     let reason: string | undefined;
     try {
       for await (const chunk of output.fullStream) {
+        signal.throwIfAborted();
         let batch: ChatPart[] = [];
         switch (chunk.type) {
           case "reasoning-start":

@@ -15,7 +15,7 @@ export const test = browserTest();
 
 export function browserTest(
   mode: "development" | "integration" = "development",
-  options: { readonly allowRealSources?: boolean } = {},
+  options: { readonly allowRealSources?: boolean; readonly firstVisit?: boolean } = {},
 ) {
   return base.extend<{ web: { page: Page; url: string } }>({
     async web({ task }, runTest) {
@@ -35,7 +35,12 @@ export function browserTest(
         const channel = process.env.NAVO_QA_BROWSER_CHANNEL;
         const browser = await chromium.launch(channel ? { channel } : {});
         try {
-          const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+          const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+          await page.route("**/navo/v1/identity", route => route.fulfill({ json: { status: "guest" } }));
+          await page.route("**/navo/v1/me", route => route.fulfill({ status: 401, json: {} }));
+          await page.route("**/auth/**", route => route.fulfill({ status: 401, json: {} }));
+          await page.route("**/navo/v1/account/**", route => route.abort());
+          if (!options.firstVisit) await page.addInitScript(() => localStorage.setItem("navo:guide:v1", "seen"));
           await page.route("**/navo/v1/settings/model/choice", route => route.fulfill({ json: route.request().postDataJSON() }));
           await page.route("**/navo/v1/settings/model/catalog", route => route.fulfill({ json: {
             current: { provider: "deepseek", model: "deepseek-v4-pro", baseUrl: "https://api.deepseek.com", hasApiKey: true },

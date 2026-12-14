@@ -8,7 +8,12 @@ import type { ChatSource } from "../chat/Composer";
 import { History } from "../chat/History";
 import { useChat } from "../chat/state";
 import { Post } from "./Post";
+import { useSyncExternalStore } from "react";
+import { chatAccess, listenHost } from "../api/hostIdentity";
+import { useAccountSession } from "./Auth";
 import { EntryCard } from "./Entry";
+import { Guide, firstVisit, rememberVisit } from "./Guide";
+import { Settings } from "./Settings";
 import { Sidebar } from "./Sidebar";
 import { Sources, upcomingSources } from "./Sources";
 import { Tabs } from "./Tabs";
@@ -43,6 +48,7 @@ const feedLabels = {
 };
 
 export function Discover(): React.JSX.Element {
+  useAccountSession();
   const [view, setView] = useState<View>("results");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState<FeedRequest>({ keyword: "" });
@@ -51,7 +57,12 @@ export function Discover(): React.JSX.Element {
   const [sidebarOpen, setSidebarOpen] = useState(() => !window.matchMedia(mobileSidebarQuery).matches);
   const [post, setPost] = useState<{ entry: FeedEntryV1; trigger: HTMLButtonElement; scrollY: number }>();
   const [chatSelected, setChatSelected] = useState(true);
-  const chat = useChat();
+  const access = useSyncExternalStore(listenHost, chatAccess);
+  const chat = useChat(access);
+  const [panel, setPanel] = useState<"guide" | "settings" | null>(() => firstVisit() ? "guide" : null);
+  function openSettings() {
+    setPanel("settings");
+  }
   const search = useRef<HTMLInputElement>(null);
   const sidebarId = useId();
   const tabsId = useId();
@@ -159,6 +170,19 @@ export function Discover(): React.JSX.Element {
   }
 
   return <div className={styles.shell} data-integration={integration || undefined}>
+    {panel === "guide" && <Guide
+      example={!integration}
+      session={session}
+      onLogin={() => changeSession("login")}
+      onClose={() => {
+        rememberVisit();
+        setPanel(null);
+      }}
+    />}
+    <Settings open={panel === "settings"}
+      onGuide={() => setPanel("guide")}
+      onOpenChange={open => { if (!open) setPanel(null); }}
+    />
     <TopBar
       sidebarId={sidebarId}
       sidebarOpen={sidebarOpen}
@@ -171,10 +195,11 @@ export function Discover(): React.JSX.Element {
         open={sidebarOpen}
         chatSelected={chatSelected}
         example={!integration}
+        onSettings={openSettings}
         onChat={() => { setPost(undefined); setChatSelected(true); }}
         onSources={() => setChatSelected(false)}
       >
-        {chatSelected ? <History open={sidebarOpen} chat={chat} onNavigate={closeMobileSidebar} /> : <Sources
+        {chatSelected ? <History key={access} open={sidebarOpen} chat={chat} onNavigate={closeMobileSidebar} /> : <Sources
           name={name}
           example={!integration}
           connected={connected}
@@ -186,7 +211,7 @@ export function Discover(): React.JSX.Element {
         />}
       </Sidebar>
 
-      <Chat hidden={!chatSelected} chat={chat} sources={chatSources} />
+      <Chat key={access} onSettings={openSettings} hidden={!chatSelected} chat={chat} sources={chatSources} />
       {post && <main className={styles.main}>
         <Post entry={post.entry} onBack={() => {
           setPost(undefined);
@@ -285,9 +310,13 @@ export function Discover(): React.JSX.Element {
 
         {integration && !connected ? <div className={styles.inner}>
           <div className={styles.empty}>
+            {session.source && <img width="48" height="48" src={sourceLogo} alt="" />}
             <div className={styles.emptyTitle}>{session.source?.status === "expired" ? "小红书登录已过期"
               : session.source ? "小红书未连接"
               : session.error ? "无法读取小红书连接状态" : "正在检查小红书连接…"}</div>
+            {session.source && <p className={styles.emptyDescription}>
+              使用小红书 App 扫码，连接后即可浏览推荐、搜索帖子。无需登录 Navo。
+            </p>}
             {session.error && <p className={styles.alert} role="alert">{session.error}</p>}
             {session.source ? <div className={styles.emptyActions}>
               <Button

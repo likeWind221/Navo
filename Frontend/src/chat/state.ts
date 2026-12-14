@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { appendPart, createChatThread, readChatMessages, streamChatTurn, type ChatMessage, type SourceScope, type ChatModelChoice, type ChatPart } from "../api/chat";
 import { requestFailure, type ApiFailure } from "../api/api";
 
-export function useChat() {
+export function useChat(access = "") {
   const [threadId, setThreadId] = useState<string>();
   const [messages, setMessages] = useState<readonly ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -16,10 +16,26 @@ export function useChat() {
   const sendRequest = useRef<AbortController | null>(null);
   const readRequest = useRef<AbortController | null>(null);
 
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     sendRequest.current?.abort();
     readRequest.current?.abort();
-  }, []);
+    sendRequest.current = null;
+    readRequest.current = null;
+  }, [access]);
+
+  const [space, setSpace] = useState(access);
+  if (space !== access) {
+    setSpace(access);
+    setThreadId(undefined);
+    setMessages([]);
+    setDraft("");
+    setNotice(null);
+    setNextHistoryPage(null);
+    setReading(false);
+    setSending(false);
+    setStatus("processing");
+    setSendFailure(null);
+  }
 
   function resetThread(id?: string): void {
     readRequest.current?.abort();
@@ -97,12 +113,14 @@ export function useChat() {
     }
     try {
       target ??= await createChatThread(prompt, signal);
+      signal.throwIfAborted();
       setThreadId(target);
       const result = await streamChatTurn(target, id, prompt, choice, signal, part => {
         if (!signal.aborted) updateReply(part);
       }, setStatus, source);
       if (result === "cancelled") setNotice("cancelled");
     } catch (error) {
+      if (sendRequest.current !== controller) return;
       setNotice(signal.aborted ? "cancelled" : "send-failed");
       if (!signal.aborted) {
         const failure = requestFailure(error);
@@ -113,11 +131,13 @@ export function useChat() {
         }
       }
     } finally {
-      if (target !== undefined) setListRevision(previous => previous + 1);
-      sendRequest.current = null;
-      updateReply();
-      setSending(false);
-      setStatus("processing");
+      if (sendRequest.current === controller) {
+        if (target !== undefined) setListRevision(previous => previous + 1);
+        sendRequest.current = null;
+        updateReply();
+        setSending(false);
+        setStatus("processing");
+      }
     }
   }
 

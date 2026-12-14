@@ -1,6 +1,7 @@
 import axios from "axios";
 
 export const paths = {
+  identity: "/navo/v1/identity",
   model: {
     catalog: "/navo/v1/settings/model/catalog",
     choice: "/navo/v1/settings/model/choice",
@@ -29,6 +30,7 @@ export const paths = {
 
 export const api = axios.create({
   adapter: "fetch",
+  withCredentials: false,
   responseType: "json",
   fetchOptions: { redirect: "error" },
   transitional: { silentJSONParsing: false },

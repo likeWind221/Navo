@@ -98,6 +98,10 @@ export type UserState = {
 
 ## 4. 访客归属与同步
 
+Web 和 Electron 通过 Cloud 的 GET /navo/v1/me 恢复账号。业务接口从已验证会话解析 userId，客户端传入的目标账号只用于核对。401 最多续期重试一次，403 不重试。Host 通过 Cloud 的 POST /navo/v1/account/link 和本机 POST /navo/v1/identity 完成短期关联。关联不会转移访客记录，旧 navo-local 会话仍归访客。详见[账号接口](../../Cloud/README.md)。
+
+下方 GuestChoice 与 SyncChange 是 WT-4 联调目标，当前版本未开放访客导入。
+
 WT-8 提供已验证的身份、登录提示与设置入口，WT-4 管理本机归属、待传队列和同步。来源平台登录不会触发 Navo 账号同步。
 
 ```ts

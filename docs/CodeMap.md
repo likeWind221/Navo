@@ -18,7 +18,7 @@
 | 本机对话 | [会话 HTTP 路由](../Backend/chat/routes.ts) → [单轮运行与取消](../Backend/chat/turn.ts) · [会话别名和详情补全](../Backend/mastra/tools/sources.ts) · [引用解析与快照](../Backend/chat/references.ts) · [推荐事件与中断恢复](Done/ChatRecommendations.md) · [有序记录与跨轮别名恢复](../Backend/chat/history.ts) · [流式及历史示例](Done/ChatTranscript.md) · [本地历史存储](../Backend/mastra/storage.ts) · [离线测试](../Backend/tests/chat.spec.ts) |
 | Agent 聊天界面 | [共享侧栏](../Frontend/src/discover/Sidebar.tsx) → [会话列表](../Frontend/src/chat/History.tsx) / [输入与回复](../Frontend/src/chat/Chat.tsx) → [当前会话状态](../Frontend/src/chat/state.ts) · [对话客户端](../Frontend/src/api/chat.ts)。Web 和 Electron 开发模式通过代理连接本机 Host。 |
 | 本机来源检索 | [来源路由](../Backend/sources/routes.ts) → [注册、队列与超时](../Backend/sources/index.ts) → [小红书连接器](../Backend/sources/xiaohongshu/index.ts) → [推荐页](../Backend/sources/xiaohongshu/feed.ts) · [搜索页](../Backend/sources/xiaohongshu/search.ts) · [详情页](../Backend/sources/xiaohongshu/detail.ts) · [拦截与会话](../Backend/sources/xiaohongshu/guard.ts) · [卡片兜底](../Backend/sources/xiaohongshu/cards.ts) · [字段映射](../Backend/sources/xiaohongshu/map.ts) · [登录命令入口](../Backend/sources/xiaohongshu/cli.ts) |
-| 云端骨架 | [Cloud 入口](../Cloud/src/index.ts) |
+| 账号与会话 | [客户端请求](../Frontend/src/api/accountPaths.ts) → [Cloud 入口](../Cloud/app/main.py) → [账号归属](../Cloud/app/identity.py)。[Host 身份入口](../Backend/mastra/identityRoutes.ts)负责本机关联。 |
 | 本机验证 | 三个模块各自提供 `typecheck`、`test`、`build`，Frontend 另有 `lint`。[后端离线测试](../Backend/tests/agent.spec.ts) 覆盖 Mastra 的工具执行、流式输出、失败与取消。当前 [CI](../.github/workflows/ci.yml) 覆盖 Frontend 和 Cloud。 |
 | 旧本机后端 | 已从当前工作树移除，源码版本、项目循环与恢复设计见[归档](../ARCHIVE.md)。 |
 

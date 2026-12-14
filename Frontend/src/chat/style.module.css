@@ -179,3 +179,19 @@
   background: currentColor;
   vertical-align: middle;
 }
+
+.setup {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  text-align: center;
+}
+
+.setup p {
+  margin: 0;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+.input:disabled { cursor: not-allowed; }
