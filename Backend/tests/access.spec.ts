@@ -9,7 +9,7 @@ vi.mock("../sources/xiaohongshu/browser.js", () => ({
   clearSession: vi.fn(), clearSiteData: vi.fn(), schedulePageSleep: vi.fn(),
 }));
 vi.mock("../sources/xiaohongshu/search.js", () => ({ searchXiaohongshu: vi.fn() }));
-vi.mock("../sources/xiaohongshu/detail.js", () => ({ detailXiaohongshu: vi.fn(), moreComments: vi.fn() }));
+vi.mock("../sources/xiaohongshu/detail.js", () => ({ detailXiaohongshu: vi.fn() }));
 
 it("uses search and fetch access parameters only for the same connected account", async () => {
   const source = createXiaohongshuSource();

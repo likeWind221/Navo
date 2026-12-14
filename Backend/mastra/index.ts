@@ -10,7 +10,13 @@ import { sourceRoutes } from "../sources/routes.js";
 import { createAssistant, configuredModel } from "./agents/agent.js";
 import { chatStorage } from "./storage.js";
 
-const sources = createSources(undefined, { cache: openDetailCache(), intervalMs: 3000, detailIntervalMs: 1500 });
+const sources = createSources(undefined, {
+  cache: openDetailCache(),
+  intervalMs: 3000,
+  detailIntervalMs: 1500,
+  jitterMs: 300,
+  report: event => console.info("[sources]", event),
+});
 const models = modelSettings();
 const stopIdentity = hostIdentity.start();
 

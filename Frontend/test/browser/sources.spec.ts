@@ -76,7 +76,7 @@ test("卡片对齐作者头像和点赞数，收藏不打开详情，单击封�
       id: "1", title: "笔记标题", description: "笔记正文", images: [cover, avatar],
       stats: { comments: 35, likes: 42, collections: 7, shares: 1 }, commentStatus: "partial",
       comments: Array.from({ length: 20 }, (_, i) => ({
-        isAuthor: i === 19, avatarUrl: avatar, ipLocation: "浙江",
+        isAuthor: i === 9, avatarUrl: avatar, ipLocation: "浙江",
         content: "评论内容 " + i, author: "读者 " + i, likes: i, publishedAt: new Date(2026, 0, 21 - i).toISOString(),
       })),
     } } });
@@ -89,9 +89,9 @@ test("卡片对齐作者头像和点赞数，收藏不打开详情，单击封�
   release();
   await expectPage(preview.getByText("笔记正文")).toBeVisible();
   const comments = page.getByRole("region", { name: "评论" });
-  await expectPage(comments.getByText(/^评论内容/).first()).toHaveText("评论内容 19");
+  await expectPage(comments.getByText(/^评论内容/).first()).toHaveText("评论内容 9");
   await expectPage(comments.getByText("作者", { exact: true })).toBeVisible();
-  await expectPage(comments.getByText("仅展示首屏 20 条评论")).toBeAttached();
+  await expectPage(comments.getByText(/^评论内容/)).toHaveCount(10);
   await expectPage(preview.getByTitle("收藏")).toHaveText("7");
   const footer = page.locator('footer[aria-label="笔记互动数据"]');
   const media = page.getByRole("region", { name: "笔记图片" });
@@ -529,7 +529,7 @@ test("详情可播放本地测试视频", async ({ web: { page, url } }) => {
   await expectPage.poll(() => video.evaluate((element: HTMLVideoElement) => element.getVideoPlaybackQuality().totalVideoFrames)).toBeGreaterThan(0);
 });
 
-test("分阶段读取正文和头像，展开长评与楼中楼，分页去重", async ({ web: { page, url } }) => {
+test("分阶段读取正文和头像，展开长评与楼中楼，更多评论引导打开原帖", async ({ web: { page, url } }) => {
   const entry = { id: "thread", title: "评论示例", url: "https://www.xiaohongshu.com/explore/thread" };
   const avatarUrl = new URL("photo.svg", url).href;
   const sourceId = "xiaohongshu";
@@ -540,12 +540,11 @@ test("分阶段读取正文和头像，展开长评与楼中楼，分页去重",
   await page.route("**/navo/v1/feed?*", route => route.fulfill({ json: { sourceId, entries: [entry] } }));
   await page.route("**/navo/v1/detail", route => route.fulfill({ contentType: "application/x-ndjson",
     body: [JSON.stringify({ sourceId, entry: { ...entry, description: "正文" }, pendingComments: true }),
-      JSON.stringify({ sourceId, entry: { ...entry, description: "正文", comments: [main], nextCursor: "first" } })].join("\n") }));
+      JSON.stringify({ sourceId, entry: { ...entry, description: "正文", comments: [main], commentStatus: "partial" } })].join("\n") }));
   let calls = 0;
   await page.route("**/navo/v1/comments", route => {
     calls++;
-    expect(route.request().postDataJSON()).toEqual({ sourceId, id: "thread", cursor: "first" });
-    return route.fulfill({ json: { comments: [main, { id: "c2", content: "第二页" }] } });
+    return route.abort();
   });
   await page.goto(url);
   await openSources(page);
@@ -558,9 +557,9 @@ test("分阶段读取正文和头像，展开长评与楼中楼，分页去重",
   await comments.getByText("查看 1 条回复").click();
   await expectPage(comments.getByText("楼中楼回复")).toBeVisible();
   expect(calls).toBe(0);
-  await comments.getByText("加载更多评论").click();
-  await expectPage(comments.getByText("第二页")).toBeVisible();
-  await expectPage(comments.getByText("评论者", { exact: true })).toHaveCount(1);
-  await expectPage(comments.getByText("加载更多评论")).toBeHidden();
-  expect(calls).toBe(1);
+  const original = comments.getByRole("link", { name: "打开原帖查看更多评论" });
+  await expectPage(original).toHaveAttribute("href", entry.url);
+  await expectPage(original).toHaveAttribute("target", "_blank");
+  await expectPage(comments.getByRole("button", { name: "加载更多评论" })).toHaveCount(0);
+  expect(calls).toBe(0);
 });

@@ -45,6 +45,51 @@ function fakeSource(overrides: Partial<Source> = {}): Source {
 }
 
 describe("sources", () => {
+  it("shares active reads, detaches one caller and never logs search text", async () => {
+    const feed = vi.fn(async () => [note]);
+    const search = vi.fn(async () => [note]);
+    const report = vi.fn();
+    const service = createSources([fakeSource({ feed, search })], { report });
+    const cancel = new AbortController();
+    const first = service.search("fake", "private query", cancel.signal);
+    const second = service.search("fake", "private query", signal);
+    cancel.abort();
+    await expect(first).rejects.toBeDefined();
+    await expect(second).resolves.toMatchObject({ keyword: "private query" });
+    expect(search).toHaveBeenCalledTimes(1);
+    await service.search("fake", "private query", signal);
+    expect(search).toHaveBeenCalledTimes(2);
+    await Promise.all([service.feed("fake", signal), service.feed("fake", signal)]);
+    expect(feed).toHaveBeenCalledTimes(1);
+    expect(report.mock.calls.filter(([event]) => event.outcome === "joined")).toHaveLength(2);
+    expect(JSON.stringify(report.mock.calls)).not.toContain("private query");
+  });
+
+  it("does not share results across account changes", async () => {
+    const feed = vi.fn(async () => [note]);
+    const service = createSources([fakeSource({ feed, logout: async () => {}, login: async () => {} })]);
+    await Promise.all([service.feed("fake", signal), service.logout("fake"),
+      service.login("fake", signal), service.feed("fake", signal)]);
+    expect(feed).toHaveBeenCalledTimes(2);
+  });
+
+  it("blocks queued and future reads until disconnect after verification", async () => {
+    const feed = vi.fn(async () => []);
+    const error = new SourceError("source_verification_required");
+    const service = createSources([fakeSource({
+      feed, search: async () => { throw error; }, logout: async () => {},
+    })]);
+    await Promise.all([
+      expect(service.search("fake", "q", signal)).rejects.toBe(error),
+      expect(service.feed("fake", signal)).rejects.toMatchObject({ code: error.code }),
+    ]);
+    await expect(service.feed("fake", signal)).rejects.toMatchObject({ code: error.code });
+    expect(feed).not.toHaveBeenCalled();
+    await service.logout("fake");
+    await service.feed("fake", signal);
+    expect(feed).toHaveBeenCalledTimes(1);
+  });
+
   it("aggregates authorized search sources and keeps equal ids distinct", async () => {
     const connector = (id: string, authorized: boolean) => fakeSource({
       id,
@@ -301,6 +346,13 @@ it("reuses stored details by account and source, refreshes and clears on logout"
     expect(cache.read("fake", "A", "movie")).toBeUndefined();
     expect(cache.read("fake", "B", note.id)).toBeUndefined();
     expect(cache.read("other", "A", note.id)).toBeUndefined();
+    const legacy = { ...detail, sourceId: "fake", id: "legacy", nextCursor: "old",
+      comments: Array.from({ length: 12 }, (_, i) => ({ content: String(i) })) };
+    cache.write("A", { sourceId: "fake", fetchedAt: new Date().toISOString(), entry: legacy });
+    const restored = cache.read("fake", "A", "legacy")?.entry;
+    expect(restored?.comments).toHaveLength(10);
+    expect(restored?.commentStatus).toBe("partial");
+    expect(restored).not.toHaveProperty("nextCursor");
     expect((await second.detail("fake", note.id, undefined, signal)).entry.description).toBe("正文");
     expect(read).toHaveBeenCalledTimes(1);
     await second.detail("fake", note.id, undefined, signal, undefined, true);

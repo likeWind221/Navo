@@ -1,3 +1,4 @@
+import { Access } from "../access.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -41,8 +42,7 @@ export async function getPage({ skipMedia = false } = {}): Promise<Page> {
   const context = await getContext();
   const page = context.pages().find((candidate) => !candidate.isClosed()) ?? await context.newPage();
   collectionPage = page;
-  await page.unroute("**/*", skipMediaRequest);
-  if (skipMedia) await page.route("**/*", skipMediaRequest);
+  await configurePage(page, skipMedia);
   page.setDefaultTimeout(18_000);
   page.setDefaultNavigationTimeout(18_000);
   return page;
@@ -65,7 +65,7 @@ export function schedulePageSleep(): void {
         if (page.isClosed() && collectionPage === page) collectionPage = undefined;
         pageClosing = undefined;
       });
-  }, page.url().includes("/explore/") ? 180_000 : pageIdleMs).unref();
+  }, pageIdleMs).unref();
 }
 
 function cancelPageIdleTimer(): void {
@@ -73,12 +73,20 @@ function cancelPageIdleTimer(): void {
   pageIdleTimer = undefined;
 }
 
-function skipMediaRequest(route: Route): Promise<void> {
-  const resourceType = route.request().resourceType();
-  if (resourceType === "image" || resourceType === "media") {
+const filters = new WeakMap<Page, (route: Route) => Promise<void>>();
+
+export async function configurePage(page: Page, skipMedia: boolean) {
+  const previous = filters.get(page);
+  if (previous) await page.unroute("**/*", previous);
+  const access = Access.watch(page);
+  const filter = (route: Route) => {
+    const type = route.request().resourceType();
+    if (type !== "image" && !(skipMedia && type === "media")) return route.fallback();
+    if (access) access.counts.skipped++;
     return route.abort("blockedbyclient");
-  }
-  return route.fallback();
+  };
+  await page.route("**/*", filter);
+  filters.set(page, filter);
 }
 
 export async function closeBrowser(): Promise<void> {

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Bookmark, Copy, Heart, LoaderCircle, MessageCircle, RefreshCw, Share2 } from "lucide-react";
 import { copyText } from "../clipboard";
 import sourceLogo from "../assets/xiaohongshu.png";
 import { PostMedia } from "./PostMedia";
 import { Skeleton, useToast } from "@/ui";
 import type { FeedEntryV1 } from "../api/feed";
-import { getComments, readPost, type SourceComment, type SourceDetail } from "../api/sources";
+import { readPost, type SourceComment, type SourceDetail } from "../api/sources";
 import { externalHref } from "../link";
 import styles from "./Post.module.css";
 
@@ -117,7 +117,7 @@ export function Post({ entry, onBack }: { entry: FeedEntryV1; onBack: () => void
           </div>
         </footer>}
       </article>
-      <Comments sourceId={entry.sourceId ?? "xiaohongshu"} key={attempt} ownerAvatar={note?.author?.avatarUrl ?? entry.authorAvatarUrl} note={note} pending={pending} reload={reload} />
+      <Comments key={attempt} original={original} ownerAvatar={note?.author?.avatarUrl ?? entry.authorAvatarUrl} note={note} pending={pending} />
     </div>}
   </div>;
 }
@@ -129,39 +129,16 @@ function Avatar({ name, src }: { name: string; src: string | undefined }) {
   </span>;
 }
 
-function Comments({ sourceId, note, pending, reload, ownerAvatar }: { sourceId: string; ownerAvatar: string | undefined; note: Note | undefined; pending: boolean; reload: () => void }) {
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-  const [extra, setExtra] = useState<SourceComment[]>([]);
-  const [next, setNext] = useState<string | null>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const cursor = next === undefined ? note?.nextCursor : next;
-  async function loadMore() {
-    if (!note || !cursor || controller.current) return;
-    const request = new AbortController();
-    controller.current = request;
-    setBusy(true);
-    try {
-      const batch = await getComments(sourceId, note.id, cursor, request.signal);
-      if (request.signal.aborted) return;
-      const known = new Set(comments.map(commentKey));
-      setExtra([...extra, ...batch.comments.filter(item => {
-        const key = commentKey(item);
-        if (known.has(key)) return false;
-        known.add(key);
-        return true;
-      })]);
-      setNext(batch.nextCursor ?? null);
-    } catch {
-      if (!request.signal.aborted) setError(true);
-    } finally {
-      controller.current = null;
-      if (!request.signal.aborted) setBusy(false);
-    }
-  }
+function Comments({ original, note, pending, ownerAvatar }: {
+  original: string | null;
+  ownerAvatar: string | undefined;
+  note: Note | undefined;
+  pending: boolean;
+}) {
   const [sort, setSort] = useState<"推荐" | "最热" | "最新">("最热");
-  const comments = [...(note?.comments ?? []), ...extra];
+  const comments = note?.comments?.slice(0, 10) ?? [];
+  const more = note?.commentStatus === "partial" || (note?.stats?.comments ?? 0) > comments.length
+    || (note?.comments?.length ?? 0) > comments.length;
   const dated = comments.length > 0 && comments.every(item => Number.isFinite(Date.parse(item.publishedAt ?? "")));
   if (sort !== "推荐") comments.sort((a, b) => sort === "最新"
     ? Date.parse(b.publishedAt!) - Date.parse(a.publishedAt!)
@@ -182,11 +159,14 @@ function Comments({ sourceId, note, pending, reload, ownerAvatar }: { sourceId: 
     {pending || !note ? <div role="status" aria-label="正在加载评论"><Skeleton shape="text" lines={5} /></div> : !comments.length &&
       <p className={styles.hint}>{note.commentStatus === "empty" || note.stats?.comments === 0 ? "暂无评论" : "暂未获取到评论"}</p>}
     {!pending && comments.map(item => <Comment key={commentKey(item)} item={item} ownerAvatar={ownerAvatar} />)}
-    {!pending && (error || note?.commentStatus === "unavailable"
-      ? <button className={styles.more} onClick={reload}>{error ? "评论会话已中断，刷新详情" : "重新读取评论"}</button>
-      : cursor ? <button className={styles.more} disabled={busy} onClick={loadMore}>
-        {busy ? "正在加载…" : "加载更多评论"}
-      </button> : !!comments.length && <p className={styles.hint}>{!extra.length && note?.commentStatus === "partial" ? "仅展示首屏" : "已展示"} {comments.length} 条评论</p>)}
+    {!pending && note && (more || note.commentStatus === "unavailable"
+      ? <p className={styles.hint}>
+        {comments.length > 0 && `已展示 ${comments.length} 条评论，`}
+        {original ? <a className={styles.more} href={original} target="_blank" rel="noopener noreferrer">
+          {comments.length ? "打开原帖查看更多评论" : "打开原帖查看评论"}<ArrowUpRight size={14} />
+        </a> : "请在原帖查看评论"}
+      </p>
+      : !!comments.length && <p className={styles.hint}>已展示 {comments.length} 条评论</p>)}
   </section>;
 }
 

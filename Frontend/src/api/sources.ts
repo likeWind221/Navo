@@ -62,13 +62,6 @@ export async function readPost(input: SourceDetailRequest, signal: AbortSignal, 
   }
 }
 
-// 继续读取当前帖子已打开的评论会话。
-export async function getComments(sourceId: string, id: string, cursor: string, signal: AbortSignal): Promise<CommentPage> {
-  const { data } = await api.post<CommentPage>(paths.sources.comments, { sourceId, id, cursor }, { signal });
-  if (!Array.isArray(data.comments)) throw new Error("评论响应无效");
-  return data;
-}
-
 // 退出指定内容源的登录会话。
 export async function logoutSource(sourceId: string, signal?: AbortSignal): Promise<void> {
   const { data } = await api.post<{ sourceId: string }>(paths.sources.logout, { sourceId }, abortOptions(signal));
@@ -114,7 +107,6 @@ export interface SourceDetail {
   readonly fetchedAt: string;
   readonly entry: SourceEntry & {
     readonly description?: string;
-    readonly nextCursor?: string;
     readonly commentStatus?: "ready" | "partial" | "empty" | "unavailable";
     readonly videoDuration?: number;
     readonly videoWidth?: number;
@@ -125,11 +117,6 @@ export interface SourceDetail {
     readonly ipLocation?: string;
     readonly comments?: readonly SourceComment[];
   };
-}
-
-export interface CommentPage {
-  readonly comments: readonly SourceComment[];
-  readonly nextCursor?: string;
 }
 
 export interface SourceComment {

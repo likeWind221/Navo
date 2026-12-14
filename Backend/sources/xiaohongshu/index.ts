@@ -1,6 +1,6 @@
 import type { Source, SourceDescriptor, SourceDetail, SourceEntry } from "../contract.js";
 import { clearSession, clearSiteData, closeBrowser, readSessionAccount, readSessionStatus, schedulePageSleep } from "./browser.js";
-import { detailXiaohongshu, moreComments } from "./detail.js";
+import { detailXiaohongshu } from "./detail.js";
 import { feedXiaohongshu } from "./feed.js";
 import { loginXiaohongshu } from "./login.js";
 import { searchXiaohongshu } from "./search.js";
@@ -57,7 +57,6 @@ export function createXiaohongshuSource(): Source {
       if (entry.id === id) remember(entry, token);
       return publicDetail(entry);
     },
-    comments: moreComments,
     async login(signal): Promise<void> {
       if (await readSessionStatus() === "authorized") return;
       tokens.clear();
