@@ -19,7 +19,7 @@ export function browserTest(
 ) {
   return base.extend<{ web: { page: Page; url: string } }>({
     async web({ task }, runTest) {
-      const externalUrl = mode === "development" ? process.env.NAVO_QA_URL : undefined;
+      const externalUrl = mode === "development" ? process.env.NAVO_QA_URL : process.env.NAVO_QA_INTEGRATION_URL;
       const server = externalUrl
         ? undefined
         : await createServer({
@@ -49,7 +49,7 @@ export function browserTest(
             ] }],
           } }));
           if (mode === "integration" && !options.allowRealSources) {
-            await page.route(/\/navo\/v1\/(?:feed|search|detail|login|logout)(?:\?|$)/u, route => route.abort());
+            await page.route(/\/navo\/v1\/(?:feed|search|detail|comments|login|logout)(?:\?|$)/u, route => route.abort());
             await page.route("**/navo/v1/sources", route => route.fulfill({ json: { sources: [{
               id: "xiaohongshu",
               name: "小红书",

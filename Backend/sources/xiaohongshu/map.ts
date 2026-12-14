@@ -1,4 +1,4 @@
-import type { SourceDetail, SourceEntry, SourceStats } from "../contract.js";
+import type { SourceComment, SourceDetail, SourceEntry, SourceStats } from "../contract.js";
 
 type JsonObject = Record<string, unknown>;
 
@@ -70,6 +70,7 @@ export function mapDetail(value: unknown, id: string): SourceDetail | undefined 
 
   return {
     id: noteId,
+    ...(note.type === "video" ? videoFields(note.video, note.videoPlayInfo, note.playerUrl) : {}),
     title: text(note.title) ?? "",
     type: noteType(text(note.type)),
     url: noteUrl(noteId, text(note.xsecToken) ?? text(note.xsec_token)),
@@ -257,4 +258,82 @@ function text(value: unknown): string | undefined {
 
 function failure(message: string): SearchPayload {
   return { kind: "error", message };
+}
+
+function mediaUrl(value: unknown): string | undefined {
+  const url = text(value);
+  if (!url) return;
+  const normalized = url.startsWith("//") ? "https:" + url : url;
+  if (!URL.canParse(normalized) || !/^https?:\/\//i.test(normalized)) return;
+  return normalized;
+}
+
+function videoFields(value: unknown, playInfo: unknown, playerUrl: unknown) {
+  const video = record(value);
+  const media = record(video?.media);
+  let alternate = video?.mediaV2;
+  if (typeof alternate === "string") {
+    try { alternate = JSON.parse(alternate); } catch { alternate = undefined; }
+  }
+  const streams = [media, record(alternate), record(playInfo)].map(item => record(item?.stream));
+  const tracks = streams.flatMap(stream => Object.entries(stream ?? {}).flatMap(([group, list]) => {
+    if (!Array.isArray(list)) return [];
+    return list.flatMap(raw => {
+      const track = record(raw);
+      if (!track) return [];
+      const codec = String(track.videoCodec ?? track.video_codec ?? group).toLowerCase();
+      const rank = /h\.?264|avc|^ef4$/.test(codec) ? 0 : /av1|av01/.test(codec) ? 1 : /h\.?265|hevc|^ef5$/.test(codec) ? 2 : 3;
+      return [{ track, rank }];
+    });
+  }));
+  tracks.sort((a, b) => a.rank - b.rank);
+  for (const { track } of tracks) {
+    const backups = track?.backupUrls ?? track?.backup_urls;
+    const videoUrl = [track?.masterUrl, track?.master_url, ...(Array.isArray(backups) ? backups : [])]
+      .map(mediaUrl).find(Boolean);
+    if (!videoUrl) continue;
+    const width = track?.width;
+    const height = track?.height;
+    const duration = record(media?.video)?.duration;
+    return {
+      videoUrl,
+      ...(typeof width === "number" && width > 0 ? { videoWidth: width } : {}),
+      ...(typeof height === "number" && height > 0 ? { videoHeight: height } : {}),
+      ...(typeof duration === "number" && duration > 0 ? { videoDuration: duration } : {}),
+    };
+  }
+  const videoUrl = mediaUrl(playerUrl);
+  return videoUrl ? { videoUrl } : {};
+}
+
+export function mapComments(values: unknown[], nested = false): SourceComment[] {
+  return values.flatMap(value => {
+    const item = record(value);
+    const content = text(item?.content);
+    if (!item || !content) return [];
+    const user = record(item.user_info ?? item.userInfo);
+    const id = text(item.id);
+    const author = text(user?.nickname) ?? text(item.author);
+    const authorId = text(user?.user_id ?? user?.userId) ?? text(item.authorId);
+    const avatarUrl = [user?.image, user?.avatar, user?.avatar_url, user?.avatarUrl, item.avatarUrl]
+      .map(mediaUrl).find(Boolean);
+    const children = item.sub_comments ?? item.subComments ?? item.replies;
+    const replies = !nested && Array.isArray(children) ? mapComments(children, true) : [];
+    const replyCount = parseCount(item.sub_comment_count ?? item.subCommentCount ?? item.replyCount);
+    const likes = parseCount(item.like_count ?? item.likeCount ?? item.likes);
+    const publishedAt = firstIso(item.create_time, item.createTime, item.publishedAt);
+    const ipLocation = text(item.ip_location ?? item.ipLocation);
+    return [{
+      content,
+      ...(replies.length ? { replies } : {}),
+      ...(replyCount !== undefined ? { replyCount } : {}),
+      ...(id ? { id } : {}),
+      ...(author ? { author } : {}),
+      ...(authorId ? { authorId } : {}),
+      ...(avatarUrl ? { avatarUrl } : {}),
+      ...(publishedAt ? { publishedAt } : {}),
+      ...(ipLocation ? { ipLocation } : {}),
+      ...(likes !== undefined ? { likes } : {}),
+    }];
+  });
 }

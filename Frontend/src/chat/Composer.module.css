@@ -181,6 +181,12 @@
   outline-offset: -2px;
 }
 
+.tool > img {
+  border-radius: var(--radius-xs);
+  object-fit: contain;
+}
+
+.tool > img,
 .tool svg {
   width: 15px;
   height: 15px;

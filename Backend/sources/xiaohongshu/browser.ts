@@ -65,7 +65,7 @@ export function schedulePageSleep(): void {
         if (page.isClosed() && collectionPage === page) collectionPage = undefined;
         pageClosing = undefined;
       });
-  }, pageIdleMs).unref();
+  }, page.url().includes("/explore/") ? 180_000 : pageIdleMs).unref();
 }
 
 function cancelPageIdleTimer(): void {

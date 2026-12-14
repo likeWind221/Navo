@@ -1,3 +1,6 @@
+import type { Sources } from "../sources/index.js";
+import { references } from "./references.js";
+import { Candidates, sourceTools, type ChatSource } from "../mastra/tools/sources.js";
 import type { Agent } from "@mastra/core/agent";
 import { InvalidChoice, modelFailure, ModelNotConfigured, type modelSettings } from "../models/index.js";
 import { ModelKeyStorageError } from "../models/secrets.js";
@@ -5,11 +8,11 @@ import { saveTranscript, type ChatPart } from "./history.js";
 
 export type SelectModel = ReturnType<typeof modelSettings>["selection"];
 
-export function chatTurns(resource: string, selectModel?: SelectModel) {
+export function chatTurns(resource: string, selectModel?: SelectModel, sources?: Sources) {
   const active = new Map<string, { turnId: string; controller: AbortController }>();
 
   return {
-    send(agent: Agent, threadId: string, turnId: string, message: string, requestSignal: AbortSignal, choice?: Parameters<SelectModel>[0]) {
+    send(agent: Agent, threadId: string, turnId: string, message: string, requestSignal: AbortSignal, choice?: Parameters<SelectModel>[0], source: ChatSource = "none") {
       if (active.has(threadId)) return Response.json({ error: "thread_busy" }, { status: 409 });
 
       let selection: ReturnType<SelectModel> | undefined;
@@ -28,7 +31,7 @@ export function chatTurns(resource: string, selectModel?: SelectModel) {
       const signal = AbortSignal.any([controller.signal, requestSignal]);
       active.set(threadId, { turnId, controller });
 
-      const events = runTurn(agent, { resource, threadId, turnId, message, signal }, selection);
+      const events = runTurn(agent, { resource, threadId, turnId, message, signal }, selection, sources, source);
       const release = () => {
         if (active.get(threadId)?.controller === controller) active.delete(threadId);
       };
@@ -73,11 +76,15 @@ async function* runTurn(
   agent: Agent,
   input: { resource: string; threadId: string; turnId: string; message: string; signal: AbortSignal },
   selection: ReturnType<SelectModel> | undefined,
+  sources: Sources | undefined,
+  source: ChatSource,
 ) {
   const { resource, threadId, turnId, message, signal } = input;
   yield event("start", { threadId, turnId });
   try {
     signal.throwIfAborted();
+    const candidates = new Candidates();
+    const read = sources && source !== "none" ? references(candidates) : undefined;
     const output = await agent.stream({
       id: `${threadId}:${turnId}`,
       role: "user",
@@ -86,55 +93,65 @@ async function* runTurn(
       abortSignal: signal,
       memory: { resource, thread: threadId },
       maxSteps: 8,
+      ...(sources && source !== "none" && { toolsets: { discovery: sourceTools(sources, source, signal, candidates) } }),
       ...(selection && { ...selection, maxRetries: 0 }),
     });
 
     const parts: ChatPart[] = [];
     for await (const chunk of output.fullStream) {
-      let part: ChatPart;
+      let batch: ChatPart[] = [];
       switch (chunk.type) {
         case "reasoning-start":
           yield event("status", { status: "thinking" });
           continue;
         case "reasoning-delta":
           if (selection?.model.provider !== "deepseek.chat" || !chunk.payload.text) continue;
-          part = { type: "reasoning", text: chunk.payload.text };
+          batch = [{ type: "reasoning", text: chunk.payload.text }];
           break;
         case "reasoning-end":
           yield event("status", { status: "processing" });
           continue;
+        case "text-end":
+          batch = read?.("", true) ?? [];
+          break;
         case "text-delta":
-          part = { type: "text", text: chunk.payload.text };
+          batch = read ? read(chunk.payload.text) : [{ type: "text", text: chunk.payload.text }];
           break;
         case "tool-call":
-          part = { type: "tool-call", id: chunk.payload.toolCallId, name: chunk.payload.toolName, args: chunk.payload.args };
+          batch = [{ type: "tool-call", id: chunk.payload.toolCallId, name: chunk.payload.toolName, args: chunk.payload.args }];
           break;
         case "tool-result":
-          part = { type: "tool-result", id: chunk.payload.toolCallId, name: chunk.payload.toolName, result: chunk.payload.result };
+          batch = [{ type: "tool-result", id: chunk.payload.toolCallId, name: chunk.payload.toolName, result: chunk.payload.result }];
           break;
         case "error":
           throw chunk.payload.error;
         case "abort":
           yield event("end", { status: "cancelled" });
           return;
-        default:
-          continue;
       }
-      const { type, ...data } = part;
-      yield event(type, data);
-      const last = parts.at(-1);
-      if ("text" in part && last?.type === part.type) last.text += part.text;
-      else parts.push(part);
+      for (const part of batch) {
+        signal.throwIfAborted();
+        const last = parts.at(-1);
+        if ("text" in part && last?.type === part.type) last.text += part.text;
+        else parts.push(part);
+        if (part.type === "post") {
+          try {
+            await saveTranscript(agent, output.messageList, parts, true);
+          } catch {
+            yield event("end", historyFailure(signal));
+            return;
+          }
+        }
+        const { type, ...data } = part;
+        yield event(type, data);
+      }
     }
     const reason = await output.finishReason;
     if (!signal.aborted && reason === "stop") {
       try {
         await saveTranscript(agent, output.messageList, parts);
       } catch {
-        yield event("end", signal.aborted ? { status: "cancelled" } : {
-          status: "failed", error: "history_failed", code: "chat-history-failed",
-          message: "回复已生成，未能保存完整的对话内容。",
-        });
+        yield event("end", historyFailure(signal));
         return;
       }
     }
@@ -149,6 +166,13 @@ async function* runTurn(
       ? { status: "cancelled" }
       : { status: "failed", error: "agent_failed", ...modelFailure(error) });
   }
+}
+
+function historyFailure(signal: AbortSignal) {
+  return signal.aborted ? { status: "cancelled" } : {
+    status: "failed", error: "history_failed", code: "chat-history-failed",
+    message: "未能保存完整的对话内容。",
+  };
 }
 
 const encoder = new TextEncoder();

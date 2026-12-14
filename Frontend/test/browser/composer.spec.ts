@@ -31,15 +31,18 @@ test("输入框支持附件、内容源和模型选择", async ({ web: { page, u
   await expectPage(automatic).toHaveAttribute("aria-checked", "false");
   await expectPage(allSources).toHaveAttribute("aria-checked", "true");
   await expectPage(sourceMenu.getByRole("menuitemcheckbox", { name: "小红书" })).toHaveAttribute("aria-checked", "true");
+  await expectPage(sourceTrigger.locator("img")).toHaveCount(0);
   await expectPage(sourceMenu.getByText("待接入")).toHaveCount(3);
 
   await allSources.click();
   await expectPage(sourceTrigger).toHaveAttribute("aria-label", "选择内容源，当前 不指定来源");
   await expectPage(allSources).toHaveAttribute("aria-checked", "false");
   await sourceMenu.getByRole("menuitemcheckbox", { name: "小红书" }).click();
-  await expectPage(sourceTrigger).toHaveAttribute("aria-label", "选择内容源，当前 全部");
-
+  await expectPage(sourceTrigger).toHaveAttribute("aria-label", "选择内容源，当前 小红书");
+  const logo = sourceMenu.getByRole("menuitemcheckbox", { name: "小红书" }).locator("img");
+  await expectPage(sourceTrigger.locator("img")).toHaveAttribute("src", (await logo.getAttribute("src"))!);
   await automatic.click();
+  await expectPage(sourceTrigger.locator("img")).toHaveCount(0);
   await expectPage(sourceTrigger).toContainText("自动");
   await expectPage(sourceMenu.getByRole("menuitemcheckbox", { name: "小红书" })).toHaveAttribute("aria-checked", "false");
 

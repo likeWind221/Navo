@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { IconButton } from "@/ui";
-import { chatMessageLimit, type ChatModelChoice as ModelChoice } from "../api/chat";
+import { chatMessageLimit, type SourceScope, type ChatModelChoice as ModelChoice } from "../api/chat";
 import deepseekLogo from "../assets/deepseek.svg";
 import styles from "./Composer.module.css";
 
@@ -69,7 +69,7 @@ export function Composer({
   readonly reading: boolean;
   readonly exhausted: boolean;
   readonly sources: readonly ChatSource[];
-  readonly onSend: (choice: ModelChoice) => void;
+  readonly onSend: (choice: ModelChoice, source: SourceScope) => void;
   readonly onStop: () => void;
 }): React.JSX.Element {
   const sourceMenuId = useId();
@@ -134,7 +134,8 @@ export function Composer({
   const pendingSources = sources.filter(source => !source.connected);
   const selectedSources = connectedSources.filter(source => selection === "all" ||
     (selection !== "auto" && selection.includes(source.id)));
-  const allSelected = selectedSources.length > 0 && selectedSources.length === connectedSources.length;
+  const allSelected = selection === "all" && selectedSources.length > 0;
+  const sourceLogo = !allSelected && selectedSources.length === 1 ? selectedSources[0]?.logo : undefined;
   const sourceLabel = selection === "auto" ? "自动"
     : allSelected ? "全部"
     : selectedSources.length ? selectedSources.map(source => source.name).join("、")
@@ -189,7 +190,9 @@ export function Composer({
 
   function submit(): void {
     if (!choice || !canSend || sending) return;
-    onSend(choice);
+    const source = selection === "auto" ? "auto" : allSelected ? "all"
+      : selectedSources.some(item => item.id === "xiaohongshu") ? "xiaohongshu" : "none";
+    onSend(choice, source);
     setAttachments([]);
   }
 
@@ -259,7 +262,9 @@ export function Composer({
             aria-controls={sourceMenuId}
             onClick={() => setSourceOpen(open => !open)}
           >
-            {selection === "auto" ? <Sparkles aria-hidden="true" /> : <Layers3 aria-hidden="true" />}
+            {selection === "auto" ? <Sparkles aria-hidden="true" />
+              : sourceLogo ? <img src={sourceLogo} alt="" />
+              : <Layers3 aria-hidden="true" />}
             <span className={styles.toolLabel} data-empty={selection !== "auto" && selectedSources.length === 0 || undefined}>{sourceLabel}</span>
             <ChevronDown aria-hidden="true" className={styles.chevron} />
           </button>

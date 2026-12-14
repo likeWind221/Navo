@@ -1,6 +1,8 @@
 import { registerApiRoute, type ContextWithMastra } from "@mastra/core/server";
 import type { MastraMemory } from "@mastra/core/memory";
 import { modelChoice } from "../models/index.js";
+import type { Sources } from "../sources/index.js";
+import { chatSource } from "../mastra/tools/sources.js";
 import { z } from "zod";
 import { fromLocalPage } from "../mastra/origin.js";
 import { chatTurns, type SelectModel } from "./turn.js";
@@ -8,8 +10,8 @@ import { visibleMessages } from "./history.js";
 
 const resource = "navo-local";
 
-export function chatRoutes(selectModel: SelectModel) {
-  const turns = chatTurns(resource, selectModel);
+export function chatRoutes(selectModel: SelectModel, sources?: Sources) {
+  const turns = chatTurns(resource, selectModel, sources);
 
   return [
     // 新建会话。
@@ -36,6 +38,7 @@ export function chatRoutes(selectModel: SelectModel) {
 
 const createBody = z.object({ title: z.string().trim().min(1).max(160).optional() }).strict();
 const sendBody = z.object({
+  source: chatSource.optional(),
   choice: modelChoice.partial({ provider: true }).optional(),
   message: z.string().min(1).max(16_000).refine((message) => message.trim().length > 0),
 }).strict();
@@ -88,7 +91,7 @@ async function sendMessage(c: ContextWithMastra, turns: ReturnType<typeof chatTu
   const memory = await getMemory(agent);
   const threadId = c.req.param("threadId");
   if (!threadId || !await ownsThread(memory, threadId)) return c.json({ error: "thread_not_found" }, 404);
-  return turns.send(agent, threadId, turnId.data, input.data.message, c.req.raw.signal, input.data.choice);
+  return turns.send(agent, threadId, turnId.data, input.data.message, c.req.raw.signal, input.data.choice, input.data.source);
 }
 
 function cancelTurn(c: ContextWithMastra, turns: ReturnType<typeof chatTurns>) {

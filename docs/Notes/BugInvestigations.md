@@ -4,6 +4,12 @@
 
 当前缺陷状态和逐项关闭条件见 [Bug 跟踪](../Bugs.md)。
 
+- [BUG-060 视频仅显示封面](#bugfix-bug-060-video)
+
+- [BUG-059 小红书评论头像](#bugfix-bug-059-avatar)
+
+- [BUG-058 输入框来源图标](#bugfix-bug-058-logo)
+
 - [BUG-057 联调首页白屏](#bugfix-bug-057-composer)
 
 - [BUG-056 侧栏切换后提示气泡仍停留](#bugfix-bug-056-tooltip-dismissal)
@@ -2782,3 +2788,30 @@ Web 传输的默认实现通过 `globalThis.fetch(input, init)` 发起请求，�
 ### 2026-12-12 缓存追查
 
 旧服务直接返回的 Discover 模块引用 Sources.tsx?t=1797001531105，对应 12 月 11 日 23:05:31，与 Sources 写入时间一致。Discover 最后写入在 23:05:34。Vite 7.3.6 的 getCachedTransformResult 可直接返回内存结果，change 处理经 onFileChange 清理缓存。监听配置未排除 src。缺少旧进程事件日志，无法断定通知丢失或失效处理异常。仅排查，未修复。
+
+<a id="bugfix-bug-058-logo"></a>
+## BUG-058 输入框来源图标
+
+- 现象与复现：单选小红书，文字变化，图标仍为图层。见 [跟踪表](../Bugs.md)。
+- 已证实事实与根因假设：按钮只判断是否自动，其他模式固定显示图层。
+- 修复内容：单选复用菜单 Logo，全部、多选、空选及缺图时保留图层。
+- 验证结果与边界：Windows Frontend 执行 npm run test:browser -- test/browser/composer.spec.ts，3 项通过。截图确认小红书图标同步，未访问真实平台。
+- 后续：随 Search 集成后复验 CI。
+
+<a id="bugfix-bug-059-avatar"></a>
+## BUG-059 小红书评论头像
+
+- 现象与复现：用户截图中评论有昵称和属地，头像均为首字。见 [跟踪表](../Bugs.md)。
+- 已证实事实与根因假设：旧选择器漏掉 avatar-item。Windows 上用 tsx 和 Chromium 读取本地页面时，编译生成的 __name 在页面内不存在。真实笔记还可能缺少图片地址或加载失败，未确定唯一原因。
+- 修复内容：补充图片字段、嵌入评论和页面元素读取，移除浏览器闭包的编译辅助函数依赖。作者评论可复用帖子头像，缺图仍显示首字。
+- 验证结果与边界：Backend 的 tests/detail.spec.ts 和 tests/xiaohongshu.spec.ts 验证本地 Chromium 页面及评论映射。Frontend 的 test/browser/sources.spec.ts 验证图片成功解码。未访问真实小红书。
+- 后续：在原帖子刷新详情，核对头像实际显示和来源字段，再完成 CI 验收。
+
+<a id="bugfix-bug-060-video"></a>
+## BUG-060 视频仅显示封面
+
+- 现象与复现：小红书视频仅显示封面和原文入口。两条缓存缺少 videoUrl。见 [跟踪表](../Bugs.md)。
+- 已证实事实与根因假设：同一笔记返回过标准分组和 EF 分组。原映射忽略 EF，后续仅取首项又可能选到只有播放进度、无画面的 EF5。
+- 修复内容：遍历轨道，优先 AVC 和 EF4，补充同一页面响应及播放器地址，跳过缺地址视频缓存。无地址和加载错误均可手动重试。
+- 验证结果与边界：Windows 上 Backend 类型检查及 detail、sources、xiaohongshu 测试，Frontend 类型检查及 sources.spec.ts 视频用例通过。列表由本机缓存提供，实际详情经 5173 代理访问 4113，Chromium 验证真实视频画面。优先级调整后标准分组实测 720 像素、50 帧，另一轮详情未加载，EF4 优先级以离线测试覆盖。
+- 后续：复验真实 EF 分组及 CI，保留未关闭状态。
