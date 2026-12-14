@@ -1,38 +1,36 @@
-import type { DetailResult } from "./index.js";
+type Preview<T> = (result: T) => void;
+type Read<T> = (signal: AbortSignal, publish: Preview<T>) => Promise<T>;
 
-type Preview = (result: DetailResult) => void;
-type Read = (signal: AbortSignal, publish: Preview) => Promise<DetailResult>;
-
-interface Pending {
+interface Pending<T> {
   controller: AbortController;
-  listeners: Set<Preview>;
-  result: Promise<DetailResult>;
-  body?: DetailResult;
+  listeners: Set<Preview<T>>;
+  result: Promise<T>;
+  body?: T;
 }
 
-export function createDetailReads() {
-  const pending = new Map<string, Pending>();
+export function createReads<T>() {
+  const pending = new Map<string, Pending<T>>();
 
-  return function subscribe(key: string, signal: AbortSignal, preview: Preview | undefined, read: Read) {
+  return function subscribe(key: string, signal: AbortSignal, preview: Preview<T> | undefined, read: Read<T>, onJoin?: () => void) {
     signal.throwIfAborted();
     let current = pending.get(key);
     if (!current) {
       const controller = new AbortController();
-      const listeners = new Set<Preview>();
-      const result = Promise.resolve().then(() => read(controller.signal, body => {
+      const listeners = new Set<Preview<T>>();
+      const result = read(controller.signal, body => {
         job.body = body;
         for (const notify of listeners) notify(body);
-      })).finally(() => {
+      }).finally(() => {
         if (pending.get(key) === job) pending.delete(key);
       });
-      const job: Pending = { controller, listeners, result };
+      const job: Pending<T> = { controller, listeners, result };
       pending.set(key, job);
       current = job;
-    }
+    } else onJoin?.();
 
     const job = current;
-    return new Promise<DetailResult>((resolve, reject) => {
-      function notify(body: DetailResult) {
+    return new Promise<T>((resolve, reject) => {
+      function notify(body: T) {
         try { preview?.(body); }
         catch (error) { detach(); reject(error); }
       }

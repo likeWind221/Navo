@@ -13,6 +13,7 @@ describe("Navo Assistant", () => {
     const note = { id: "p1", title: "实住", type: "note" as const, url: "https://example.org/p1?xsec_token=secret" };
     const ids = Array.from({ length: 12 }, (_, index) => "p" + (index + 1));
     const calls: string[] = [];
+    const batches = new Set<string>();
     const sources = createSources([{
       id: "xiaohongshu",
       describe: async () => ({ id: "xiaohongshu", name: "小红书", capabilities: ["search", "detail"], status: "authorized" }),
@@ -25,7 +26,9 @@ describe("Navo Assistant", () => {
         calls.push(id + ":" + token);
         return { ...note, id, description: "周六480元" + id };
       },
-    }]);
+    }], { report: event => {
+      if (event.label === "detail" && event.callId) batches.add(event.callId);
+    } });
     const prompts: string[] = [];
     const assistant = registeredAssistant(mockModel(async ({ prompt }) => {
       prompts.push(JSON.stringify(prompt));
@@ -44,6 +47,7 @@ describe("Navo Assistant", () => {
     const thread = await (await assistant.getMemory())!.createThread({ resourceId: "local" });
     const response = chatTurns("local", undefined, sources).send(assistant, thread.id, "turn", "找民宿", signal, undefined, "all");
     const events = await response.text();
+    expect(batches.size).toBe(2);
     expect(calls).toEqual(["杭州", ...ids.slice(0, 10).map(id => id + ":secret")]);
     expect(prompts[2]).toContain("周六480元p8");
     expect(prompts[2]).toContain("unknown_candidate");
