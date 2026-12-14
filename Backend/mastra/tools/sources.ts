@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
+import { withSourceCall } from "../../sources/access.js";
 import { SourceError } from "../../sources/contract.js";
 import type { Detail, Entry, Sources } from "../../sources/index.js";
 
@@ -93,11 +94,11 @@ export function sourceTools(sources: Sources, scope: Exclude<ChatSource, "none">
     id: "search",
     description: "按关键词查找帖子。all 聚合所有已连接来源。用返回的 ref 阅读或展示帖子，同一会话内编号固定。",
     inputSchema: z.object({ source: sourceSchema, keyword: z.string().trim().min(1).max(200) }).strict(),
-    execute: async ({ source, keyword }) => run("search:" + keyword, async () => {
+    execute: async ({ source, keyword }) => withSourceCall(() => run("search:" + keyword, async () => {
       const entries = source === "all" ? await sources.searchAll(keyword, signal)
         : (await sources.search(source, keyword, signal)).entries;
       return entries.map(entry => ({ ...summary(entry), ref: candidates.add(entry) }));
-    }),
+    })),
   });
 
   async function readDetail(ref: string, refresh: boolean) {
@@ -124,7 +125,7 @@ export function sourceTools(sources: Sources, scope: Exclude<ChatSource, "none">
     id: "fetch",
     description: `每轮合计最多读取 ${fetchLimit} 篇，达到本地上限后请根据已有结果回答，不再调用 fetch。将会话中需要读取的 ref 合并到 refs 数组，如 ["P1","P3"]。优先复用已保存的工具结果，historical 表示历史内容。仅用户要求最新数据时设 refresh 为 true。遇到安全验证请停止检索。`,
     inputSchema: z.object({ refs: z.array(alias).min(1).max(100), refresh: z.boolean().optional() }).strict(),
-    execute: async ({ refs, refresh = false }) => {
+    execute: async ({ refs, refresh = false }) => withSourceCall(async () => {
       const results = [];
       for (const ref of new Set(refs)) {
         signal.throwIfAborted();
@@ -136,7 +137,7 @@ export function sourceTools(sources: Sources, scope: Exclude<ChatSource, "none">
         if (blocked) break;
       }
       return results;
-    },
+    }),
   });
 
   return { search, fetch };

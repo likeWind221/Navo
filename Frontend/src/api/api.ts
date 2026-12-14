@@ -18,7 +18,6 @@ export const paths = {
     feed: "/navo/v1/feed",
     search: "/navo/v1/search",
     detail: "/navo/v1/detail",
-    comments: "/navo/v1/comments",
     login: "/navo/v1/login",
     logout: "/navo/v1/logout",
   },

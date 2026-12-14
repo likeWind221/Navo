@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
 import type { Page, Response } from "playwright";
-import { SourceError, type CommentPage, type SourceComment, type SourceDetail } from "../contract.js";
+import { SourceError, type SourceComment, type SourceDetail } from "../contract.js";
 import { getPage } from "./browser.js";
 import { checkBlocked, confirmAuthorized } from "./guard.js";
 import { mapComments, mapDetail, noteUrl } from "./map.js";
@@ -21,7 +20,6 @@ export async function detailXiaohongshu(
   signal.addEventListener("abort", closePage, { once: true });
   signal.throwIfAborted();
 
-  sessions.delete(page);
   let captured: SourceComment[] = [];
   let responseVideo: SourceDetail | undefined;
   let hasMore = false;
@@ -70,18 +68,15 @@ export async function detailXiaohongshu(
               : detail.videoUrl,
           ]);
           const total = detail.stats?.comments;
-          const session: Session = {
-            id, owner: detail.author?.id, cursor: randomUUID(), seen: new Set(), pending: [],
-            more: hasMore || (!captured.length && total !== undefined && total > items.length),
-          };
-          const batch = take(session, items);
-          const commentStatus = batch.comments.length
-            ? batch.nextCursor || (total !== undefined && total > batch.comments.length) ? "partial" : "ready"
+          const unique = uniqueComments(items, detail.author?.id);
+          const comments = unique.slice(0, commentLimit);
+          const partial = hasMore || unique.length > comments.length || (total ?? 0) > comments.length;
+          const commentStatus = comments.length
+            ? partial ? "partial" : "ready"
             : total === 0 || (confirmedEmpty && total === undefined) ? "empty" : "unavailable";
           await checkBlocked(page);
-          if (batch.nextCursor) sessions.set(page, session);
           return finish(page, {
-            ...detail, ...(videoUrl ? { videoUrl } : {}), commentStatus, ...(batch.comments.length ? batch : {}),
+            ...detail, ...(videoUrl ? { videoUrl } : {}), commentStatus, ...(comments.length ? { comments } : {}),
           });
         }
       }
@@ -204,66 +199,21 @@ async function finish(page: Page, detail: SourceDetail): Promise<SourceDetail> {
   return detail;
 }
 
-interface Session {
-  id: string;
-  owner?: string;
-  cursor: string;
-  seen: Set<string>;
-  pending: SourceComment[];
-  more: boolean;
-}
-
-const sessions = new WeakMap<Page, Session>();
-
-function take(session: Session, items: SourceComment[]): CommentPage {
+function uniqueComments(items: SourceComment[], owner?: string) {
+  const seen = new Set<string>();
+  const comments: SourceComment[] = [];
   function mark(item: SourceComment): SourceComment {
     return {
       ...item,
-      ...(item.authorId && session.owner ? { isAuthor: item.authorId === session.owner } : {}),
+      ...(item.authorId && owner ? { isAuthor: item.authorId === owner } : {}),
       ...(item.replies ? { replies: item.replies.map(mark) } : {}),
     };
   }
   for (const item of items) {
     const key = item.id ?? JSON.stringify([item.authorId ?? item.author, item.content, item.publishedAt]);
-    if (session.seen.has(key)) continue;
-    session.seen.add(key);
-    session.pending.push(mark(item));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    comments.push(mark(item));
   }
-  const comments = session.pending.splice(0, commentLimit);
-  session.cursor = randomUUID();
-  return { comments, ...(session.pending.length || session.more ? { nextCursor: session.cursor } : {}) };
-}
-
-export async function moreComments(id: string, cursor: string, signal: AbortSignal): Promise<CommentPage> {
-  signal.throwIfAborted();
-  const page = await getPage();
-  const session = sessions.get(page);
-  if (!session || session.id !== id || session.cursor !== cursor ||
-      new URL(page.url()).pathname !== "/explore/" + id) throw new SourceError("source_unavailable");
-  await checkBlocked(page);
-  signal.throwIfAborted();
-  if (session.pending.length) return take(session, []);
-  const response = page.waitForResponse(res => {
-    const url = new URL(res.url());
-    return url.hostname.endsWith(".xiaohongshu.com") && url.pathname.endsWith("/comment/page")
-      && url.searchParams.get("note_id") === id;
-  }, { timeout: commentWaitMs }).then(res => res.json()).catch(() => undefined);
-  await page.evaluate(() => {
-    const doc = (globalThis as any).document;
-    const container = doc.querySelector(".comments-container");
-    const scroller = container?.closest(".note-scroller") ?? container?.parentElement;
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
-  });
-  const data = (await response)?.data;
-  signal.throwIfAborted();
-  await checkBlocked(page);
-  const items = Array.isArray(data?.comments) ? mapComments(data.comments) : await readCommentItems(page);
-  session.more = data?.has_more === true || !data;
-  const prior = session.cursor;
-  const batch = take(session, items);
-  if (!batch.comments.length && session.more) {
-    session.cursor = prior;
-    throw new SourceError("source_unavailable");
-  }
-  return batch;
+  return comments;
 }
