@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Agent, MessageList } from "@mastra/core/agent";
-import { postSchema } from "./references.js";
+import { alias, Candidates } from "../mastra/tools/sources.js";
+import { postSchema, snapshot } from "./references.js";
 import { z } from "zod";
 
 export type ChatPart = z.infer<typeof partSchema>;
@@ -21,31 +23,59 @@ const invocation = z.object({
   }),
 });
 
-export async function saveTranscript(agent: Agent, list: MessageList, parts: ChatPart[], checkpoint = false) {
-  if (!parts.some(part => part.type !== "text")) return;
+export async function saveTranscript(agent: Agent, list: MessageList, parts: ChatPart[], candidates: Candidates, checkpoint = false, pendingId?: string) {
+  if (!parts.length) return;
   const responses = list.get.response.db().filter(message => message.role === "assistant");
-  if (responses.length !== 1) throw new Error("Expected one assistant response");
-  const response = responses[0];
+  const input = list.get.input.db().filter(message => message.role === "user");
+  const question = input.at(-1);
+  if (responses.length > 1 || !question || (!responses.length && !checkpoint)) throw new Error("Invalid assistant response");
+  const response = responses[0] ?? {
+    ...question, role: "assistant" as const, id: question.id + ":partial", createdAt: new Date(),
+    content: { format: 2 as const, parts: [{ type: "text" as const, text: "[已中断]" }], metadata: {} },
+  };
   const { id, content } = response;
   const memory = await agent.getMemory();
   const store = await memory?.storage.getStore("memory");
   if (!store) throw new Error("Chat storage unavailable");
-  const saved = { ...content, metadata: { ...content.metadata, navoPartsV1: structuredClone(parts) } };
+  const bindings = [...candidates.changed].map(ref => {
+    const post = snapshot(candidates.get(ref)!, ref);
+    if (!post.success) throw new Error("Invalid candidate");
+    return { ref, entry: post.data.entry };
+  });
+  const saved = { ...content, metadata: {
+    ...content.metadata, navoPartsV1: structuredClone(parts), navoRefsV1: bindings,
+  } };
   if (checkpoint) {
-    const input = list.get.input.db().filter(message => message.role === "user");
     await store.saveMessages({ messages: [...input, { ...response, content: saved }] });
-    return;
+    if (!responses.length) return id;
+  } else {
+    const updated = await store.updateMessages({ messages: [{ id, content: saved }] });
+    if (!updated.some(message => message.id === id)) throw new Error("Assistant message missing");
   }
-  const updated = await store.updateMessages({ messages: [{ id, content: saved }] });
-  if (!updated.length) throw new Error("Assistant message missing");
+  if (pendingId === question.id + ":partial" && pendingId !== id) await store.deleteMessages([pendingId]);
+  return undefined;
 }
 
-export function visibleMessages(messages: {
+type HistoryRow = {
   id: string;
   role: string;
   content: string | StoredContent;
-}[]) {
-  return messages.flatMap(({ id, role, content }) => {
+};
+
+function distinctReplies<T extends HistoryRow>(messages: T[], following?: HistoryRow) {
+  return messages.filter((row, index) => {
+    if (row.role !== "assistant" || !row.id.endsWith(":partial") || typeof row.content === "string") return true;
+    const next = messages[index + 1] ?? following;
+    if (next?.role !== "assistant" || next.id.endsWith(":partial") || typeof next.content === "string") return true;
+    const partial = row.content.metadata?.navoPartsV1;
+    const complete = next.content.metadata?.navoPartsV1;
+    return !Array.isArray(partial) || !partial.length || !Array.isArray(complete)
+      || !isDeepStrictEqual(partial, complete.slice(0, partial.length));
+  });
+}
+
+export function visibleMessages(messages: HistoryRow[], following?: HistoryRow) {
+  return distinctReplies(messages, following).flatMap(({ id, role, content }) => {
     if (role !== "user" && role !== "assistant") return [];
     const parts = typeof content === "string"
       ? [{ type: "text" as const, text: content }]
@@ -83,4 +113,81 @@ function visibleParts(content: StoredContent, assistant: boolean) {
     parts.push({ type: "text", text: content.content });
   }
   return parts;
+}
+
+const bindingsSchema = z.array(postSchema.pick({ ref: true, entry: true }).required());
+const legacyResult = z.object({
+  ref: z.string(), sourceId: z.string(), id: z.string(), title: z.string(),
+  url: z.httpUrl(), type: postSchema.shape.entry.shape.type,
+  author: z.string().optional(), publishedAt: z.string().optional(),
+  stats: postSchema.shape.entry.shape.stats,
+});
+
+const fetched = z.object({
+  ref: alias, sourceId: z.string(), description: z.string().optional(), tags: z.array(z.string()).optional(),
+  comments: z.array(z.object({ author: z.string().optional(), content: z.string(), likes: z.number().optional() })).optional(),
+});
+
+export async function restoreCandidates(agent: Agent, threadId: string, resourceId: string, signal: AbortSignal) {
+  const candidates = new Candidates();
+  const memory = await agent.getMemory();
+  if (!memory) throw new Error("Missing memory");
+  const store = await memory.storage.getStore("memory");
+  const orders: string[][] = [];
+  function indexFetch(ref: string, messageId: string, callId: string, original: string) {
+    candidates.previous.set(ref, async () => {
+      const result = await store?.listMessagesById({ messageIds: [messageId] });
+      const message = result?.messages[0];
+      if (!message || message.threadId !== threadId || message.resourceId !== resourceId) return;
+      const part = visibleParts(message.content, true).find(p => p.type === "tool-result" && p.id === callId);
+      if (part?.type !== "tool-result" || !Array.isArray(part.result)) return;
+      const parsed = fetched.safeParse(part.result.find(item => item?.ref === original));
+      if (!parsed.success || parsed.data.sourceId !== candidates.get(ref)?.sourceId) return;
+      const { description, tags, comments } = parsed.data;
+      return { description, tags, comments };
+    });
+  }
+  let deferred: Awaited<ReturnType<typeof memory.recall>>["messages"][number] | undefined;
+  for (let page = 0; ; page++) {
+    signal.throwIfAborted();
+    const { messages, hasMore } = await memory.recall({
+      threadId, resourceId, page, perPage: 50, orderBy: { field: "createdAt", direction: "ASC" },
+    });
+    signal.throwIfAborted();
+    const rows = deferred ? [deferred, ...messages] : [...messages];
+    deferred = hasMore && rows.at(-1)?.id.endsWith(":partial") ? rows.pop() : undefined;
+    for (const message of distinctReplies(rows)) {
+      if (message.role !== "assistant") continue;
+      const bindings = message.content.metadata?.navoRefsV1;
+      if (bindings !== undefined) {
+        for (const { ref, entry } of bindingsSchema.parse(bindings)) candidates.restore(ref, entry);
+      }
+      const order: string[] = [];
+      for (const part of visibleParts(message.content, true)) {
+        if (part.type === "post") {
+          const ref = part.ref ?? candidates.add(part.entry);
+          candidates.restore(ref, part.entry);
+          if (part.display !== "inline") order.push(ref);
+        }
+        if (part.type !== "tool-result" || !["search", "fetch"].includes(part.name) || !Array.isArray(part.result)) continue;
+        for (const raw of part.result) {
+          if (!raw || raw.error || raw.historical || !alias.safeParse(raw.ref).success) continue;
+          let ref = raw.ref;
+          if (bindings === undefined) {
+            const parsed = legacyResult.safeParse(raw);
+            if (!parsed.success) continue;
+            const { author, ...entry } = parsed.data;
+            ref = candidates.add({ ...entry, author: author ? { name: author } : undefined });
+          }
+          if (part.name === "fetch" && (raw.description || raw.comments?.length) && candidates.get(ref)) {
+            indexFetch(ref, message.id, part.id, raw.ref);
+          }
+        }
+      }
+      if (order.length) orders.push(order);
+    }
+    if (!hasMore) break;
+  }
+  candidates.changed.clear();
+  return { candidates, orders: orders.slice(-3) };
 }

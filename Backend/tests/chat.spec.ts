@@ -4,6 +4,7 @@ import { Mastra } from "@mastra/core";
 import { InMemoryStore } from "@mastra/core/storage";
 import { describe, expect, it } from "vitest";
 import { createAssistant } from "../mastra/agents/agent.js";
+import { visibleMessages } from "../chat/history.js";
 import { chatTurns, type SelectModel } from "../chat/turn.js";
 import { ModelNotConfigured } from "../models/index.js";
 
@@ -64,6 +65,19 @@ describe("chat sessions", () => {
     expect(await reading).toContain('"status":"cancelled"');
     expect(seenSignal?.aborted).toBe(true);
     expect(app.turns.cancel(threadId, id)).toBe(false);
+  });
+
+  it("keeps visible text when the provider fails mid-answer", async () => {
+    const app = await session(model(async () => parts(
+      { type: "text-start", id: "a" }, { type: "text-delta", id: "a", delta: "already shown" },
+      { type: "error", error: new Error("provider failure") },
+    )));
+    const { id } = await app.memory.createThread({ resourceId: resource });
+    const wire = await app.send(id, question).text();
+    expect(wire).toContain('"status":"failed"');
+    expect(wire.match(/event: end/g)).toHaveLength(1);
+    const { messages } = await app.memory.recall({ threadId: id, resourceId: resource });
+    expect(visibleMessages(messages).at(-1)?.content.parts).toEqual([{ type: "text", text: "already shown" }]);
   });
 
   it("emits a terminal error and accepts a retry without duplicating the user message", async () => {

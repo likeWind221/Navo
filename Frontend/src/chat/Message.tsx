@@ -2,7 +2,6 @@ import type { FeedEntryV1 } from "../api/feed";
 import { memo, useState } from "react";
 import { Brain, ChevronRight, Wrench } from "lucide-react";
 import type { ChatMessage, ChatPart } from "../api/chat";
-import { EntryCard } from "../discover/Entry";
 import { Markdown } from "./Markdown";
 import styles from "./style.module.css";
 
@@ -19,8 +18,9 @@ function Thought({ text, active, label }: { text: string; active: boolean; label
 
 type Result = Extract<ChatPart, { type: "tool-result" }>;
 
-export const Message = memo(function Message({ message, streaming, onOpen }: {
+export const Message = memo(function Message({ message, previous, streaming, onOpen }: {
   message: ChatMessage;
+  previous: ChatMessage | undefined;
   streaming: boolean;
   onOpen: (entry: FeedEntryV1, trigger: HTMLButtonElement) => void;
 }) {
@@ -29,6 +29,10 @@ export const Message = memo(function Message({ message, streaming, onOpen }: {
     {parts.map(part => part.type === "text" ? part.text : "")}
   </p>;
   if (!parts.length) return null;
+  const posts = new Map<string, Extract<ChatPart, { type: "post" }>>();
+  for (const part of [...(previous?.parts ?? []), ...parts]) {
+    if (part.type === "post" && part.ref) posts.set(part.ref, part);
+  }
   const results = new Map<string, Result>();
   const calls = new Set<string>();
   for (const part of parts) {
@@ -37,12 +41,19 @@ export const Message = memo(function Message({ message, streaming, onOpen }: {
   }
   return <div className={styles.reply} aria-busy={streaming}>
     {parts.map((part, index) => {
-      if (part.type === "post") {
-        const { sourceId } = part.entry;
-        return <EntryCard key={index} entry={part.entry} variant="compact" onOpen={trigger => onOpen(part.entry, trigger)}
-          source={{ name: sourceId === "xiaohongshu" ? "小红书" : sourceId, mode: "connected" }} />;
+      if (part.type === "post" || part.type === "text") {
+        const last = parts[index - 1];
+        if (last?.type === "post" || last?.type === "text") return null;
+        const refs: Extract<ChatPart, { type: "post" }>[] = [];
+        let text = "";
+        for (let i = index; i < parts.length; i++) {
+          const item = parts[i]!;
+          if (item.type === "text") text += item.text.replaceAll("\uE000", "");
+          else if (item.type === "post") text += "\uE000" + (refs.push(item) - 1) + "\uE001";
+          else break;
+        }
+        return <Markdown key={index} text={text} refs={refs} posts={posts} onOpen={onOpen} />;
       }
-      if (part.type === "text") return <Markdown key={index} text={part.text} />;
       if ("text" in part) {
         const label = part.type === "summary" ? "思考摘要" : part.elapsed === undefined ? "思考过程"
           : part.elapsed < 1000 ? "思考用时不足 1 秒" : `已思考 ${Math.round(part.elapsed / 1000)} 秒`;

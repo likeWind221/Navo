@@ -201,11 +201,14 @@ browserTest("integration")("推荐卡片在流式回复与窄屏历史中保持�
     },
   };
   const parts = [
-    { type: "text", text: "候选记录\n\n".repeat(24) + "这两篇都有实际入住记录。" },
-    { ...post, entry: { ...post.entry, summary: "从酒店走到西湖只要五分钟，早上沿着湖边散步，路过一家开了很多年的小面馆。房间朝向小院，晚上很安静，周末两人入住一晚花了三百多元。" } },
-    { ...post, entry: { ...post.entry, id: "p2", title: "灵隐附近的周末民宿", type: "video",
+    { type: "text", text: "候选记录\n\n".repeat(24) + "这两篇都有实际入住记录。\n\n**1）" },
+    { ...post, ref: "P12", entry: { ...post.entry, summary: "从酒店走到西湖只要五分钟，早上沿着湖边散步，路过一家开了很多年的小面馆。房间朝向小院，晚上很安静，周末两人入住一晚花了三百多元。" } },
+    { type: "text", text: "**\n推荐理由：离湖很近。\n\n**2）" },
+    { ...post, ref: "P3", entry: { ...post.entry, id: "p2", title: "灵隐附近的周末民宿", type: "video",
       cover: "https://example.org/broken", url: "https://example.org/2", author: { name: "周末旅行日记".repeat(8) } } },
-    { type: "text", text: "第一篇列出了住宿费用，第二篇可以看到房间实景。" + "\n\n路线说明".repeat(28) },
+    { type: "text", text: "**\n推荐理由：环境好。\n\n- P12 是逐时段路线。\n- P3 更适合慢游。\n\n我推荐 **" },
+    { ...post, ref: "P12", display: "inline" },
+    { type: "text", text: "**。\n\n只有 P12 有：湖景。用 P3 的票价。ThinkPad P3 型号，停车场 P12。\n\n`P12 是代码` 和 [P3 是链接](https://example.org)。\n\n第一篇列出了住宿费用，第二篇可以看到房间实景。" + "\n\n路线说明".repeat(28) },
   ];
   await page.route("**/navo/v1/sources", route => route.fulfill({ json: { sources: [] } }));
   const requests: string[] = [];
@@ -247,7 +250,17 @@ browserTest("integration")("推荐卡片在流式回复与窄屏历史中保持�
     }
     const cards = transcript.getByRole("article");
     await expectPage(cards).toHaveCount(2);
+    await expectPage(transcript).not.toContainText(/P12 是逐|P3 更|只有 P12|用 P3|\[\[post:/u);
+    await expectPage(transcript).toContainText("ThinkPad P3 型号，停车场 P12。");
+    await expectPage(transcript.locator("code")).toHaveText("P12 是代码");
+    await expectPage(transcript.getByRole("link", { name: "P3 是链接" })).toBeVisible();
     await expectPage(transcript).toHaveText(/实际入住记录。.*西湖边.*灵隐附近.*房间实景。/su);
+    await expectPage(transcript).not.toContainText("**");
+    await expectPage(transcript.locator("strong").filter({ hasText: "1）" })).toHaveCount(1);
+    await expectPage(transcript.locator("strong article, p article")).toHaveCount(0);
+    await expectPage(transcript.locator("li button")).toHaveCount(2);
+    const inline = transcript.locator("strong button");
+    await expectPage(inline).toHaveText(post.entry.title);
     await expectPage(cards.first()).toContainText("小红书");
     await expectPage(cards.first()).toContainText("阿七的旅行日记");
     await expectPage(cards.first()).toContainText("1,268 次点赞");
@@ -260,7 +273,10 @@ browserTest("integration")("推荐卡片在流式回复与窄屏历史中保持�
     await composer.fill("还有附近的餐厅吗");
     await cards.first().evaluate(node => node.scrollIntoView({ block: "center" }));
     await transcript.screenshot({ animations: "disabled", path: artifactPath("recommendations-" + mode + ".png") });
-    const trigger = cards.first().getByRole("button", { name: post.entry.title });
+    await inline.evaluate(node => node.scrollIntoView({ block: "center" }));
+    await transcript.screenshot({ animations: "disabled", path: artifactPath("inline-" + mode + ".png") });
+    await cards.first().evaluate(node => node.scrollIntoView({ block: "center" }));
+    const trigger = mode === "history" ? inline : cards.first().getByRole("button", { name: post.entry.title });
     await trigger.focus();
     const top = await transcript.evaluate(node => node.scrollTop);
     expect(top).toBeGreaterThan(0);

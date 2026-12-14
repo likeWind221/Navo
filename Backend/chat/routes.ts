@@ -77,7 +77,10 @@ async function listMessages(c: ContextWithMastra) {
     page: page.data,
     perPage: 50,
   });
-  return c.json({ ...history, messages: visibleMessages(history.messages) });
+  const following = page.data > 0 && history.messages.at(-1)?.id.endsWith(":partial")
+    ? (await memory.recall({ threadId, resourceId: resource, page: page.data - 1, perPage: 50 })).messages[0]
+    : undefined;
+  return c.json({ ...history, messages: visibleMessages(history.messages, following) });
 }
 
 async function sendMessage(c: ContextWithMastra, turns: ReturnType<typeof chatTurns>) {
