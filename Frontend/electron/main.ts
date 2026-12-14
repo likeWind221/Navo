@@ -1,5 +1,6 @@
 import { app, BrowserWindow, shell } from "electron";
 import { resolve } from "node:path";
+import { connectAccount } from "./account.js";
 import { pathToFileURL } from "node:url";
 import { externalHref } from "../src/link.js";
 
@@ -11,8 +12,12 @@ function createWindow(page: URL): void {
     minHeight: 640,
     show: false,
     backgroundColor: "#faf9f7",
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      preload: resolve(import.meta.dirname, "../preload/index.cjs"),
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+    },
   });
+  connectAccount(window, page);
   window.on("ready-to-show", () => window.show());
   window.webContents.setWindowOpenHandler(({ url }) => {
     const href = externalHref(url);

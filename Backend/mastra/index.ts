@@ -1,4 +1,6 @@
 import { openDetailCache } from "../sources/cache.js";
+import { hostIdentity } from "./identity.js";
+import { identityRoute } from "./identityRoutes.js";
 import { Mastra } from "@mastra/core";
 import { chatRoutes } from "../chat/routes.js";
 import { modelSettings } from "../models/index.js";
@@ -10,13 +12,14 @@ import { chatStorage } from "./storage.js";
 
 const sources = createSources(undefined, { cache: openDetailCache(), intervalMs: 3000, detailIntervalMs: 1500 });
 const models = modelSettings();
+const stopIdentity = hostIdentity.start();
 
 export const mastra = new Mastra({
   agents: { assistant: createAssistant(configuredModel) },
   storage: chatStorage(),
   server: {
     host: "127.0.0.1",
-    apiRoutes: [...chatRoutes(models.selection, sources), ...modelRoutes(models), ...sourceRoutes(sources)],
+    apiRoutes: [identityRoute, ...chatRoutes(models.selection, sources), ...modelRoutes(models), ...sourceRoutes(sources)],
   },
 });
 
@@ -25,6 +28,7 @@ let closing = false;
 async function shutdown() {
   if (closing) return;
   closing = true;
+  stopIdentity?.();
   await sources.close();
   process.exit(0);
 }

@@ -13,6 +13,12 @@ export default defineConfig({
       },
     },
   },
+  preload: {
+    build: { rollupOptions: {
+      input: { index: resolve("electron/preload.ts") },
+      output: { format: "cjs", entryFileNames: "[name].cjs" },
+    } },
+  },
   renderer: {
     root: resolve("."),
     server: {

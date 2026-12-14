@@ -339,3 +339,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+.provider[data-compact] {
+  padding: 0;
+  gap: var(--space-3);
+  box-shadow: none;
+  border: none;
+  background: transparent;
+}
+
+.provider[data-compact] .providerDesc,
+.provider[data-compact] .fieldRow > :first-child { display: none; }
+.provider[data-compact] .fieldRow { grid-template-columns: minmax(0, 1fr); }
+.provider[data-compact] .actions { flex-wrap: wrap; }
+
+@media (max-width: 440px) {
+  .nav { padding-inline: var(--space-1); }
+  .navItem { flex: 1; justify-content: center; padding-inline: 2px; }
+  .navItem svg { display: none; }
+}

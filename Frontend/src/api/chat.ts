@@ -1,3 +1,4 @@
+import { chatHeaders } from "./hostIdentity";
 import { api, HttpError, parseFailure, paths } from "./api";
 import { mapSourceEntry, type FeedEntryV1 } from "./feed";
 import { readEvents } from "./stream";
@@ -26,7 +27,7 @@ interface StoredMessage {
 
 export async function listChatThreads(page: number, signal: AbortSignal) {
   const { data } = await api.get<{ threads: ChatThread[]; hasMore: boolean }>(paths.chat.threads, {
-    params: { page },
+    headers: chatHeaders(), params: { page },
     signal,
   });
   return data;
@@ -34,7 +35,7 @@ export async function listChatThreads(page: number, signal: AbortSignal) {
 
 export async function readChatMessages(threadId: string, page: number, signal: AbortSignal) {
   const { data } = await api.get<{ messages: StoredMessage[]; hasMore: boolean }>(paths.chat.messages(threadId), {
-    params: { page },
+    headers: chatHeaders(), params: { page },
     signal,
   });
   const messages = data.messages.flatMap(({ id, role, content }): ChatMessage[] => {
@@ -57,7 +58,7 @@ export async function readChatMessages(threadId: string, page: number, signal: A
 
 export async function createChatThread(prompt: string, signal: AbortSignal): Promise<string> {
   const title = Array.from(prompt).slice(0, 48).join("");
-  const { data } = await api.post<{ id?: unknown }>(paths.chat.threads, { title }, { signal });
+  const { data } = await api.post<{ id?: unknown }>(paths.chat.threads, { title }, { headers: chatHeaders(), signal });
   if (typeof data?.id !== "string" || !data.id) throw new Error("Invalid chat thread");
   return data.id;
 }
@@ -83,7 +84,7 @@ export async function streamChatTurn(
   const response = await api.post<ReadableStream<Uint8Array<ArrayBuffer>> | null>(
     paths.chat.turn(threadId, turnId),
     { message, choice, source },
-    { responseType: "stream", signal },
+    { headers: chatHeaders(), responseType: "stream", signal },
   );
   for await (const { event, data } of readEvents<{ text?: unknown; status?: unknown }>(response, signal)) {
     if (event === "status" && (data?.status === "thinking" || data?.status === "processing")) {

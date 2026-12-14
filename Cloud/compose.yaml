@@ -1,0 +1,30 @@
+name: navo-wt8
+services:
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    ports: ["127.0.0.1:51028:1025", "127.0.0.1:58028:8025"]
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: local_admin
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/001.sql:ro
+    ports: ["127.0.0.1:55438:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  core:
+    image: registry.supertokens.io/supertokens/supertokens-postgresql@sha256:71dc4c940fc60dfb7f6eebd4d1bbba3b04fffc3394aef5dea0fef1a90183f41e
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRESQL_CONNECTION_URI: postgresql://tokens:local_tokens@db:5432/tokens
+      DISABLE_TELEMETRY: "true"
+      API_KEYS: local-wt8-development-only-123456
+    ports: ["127.0.0.1:53568:3567"]
+volumes:
+  data:

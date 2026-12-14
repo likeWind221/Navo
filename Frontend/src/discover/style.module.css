@@ -175,6 +175,7 @@
 }
 
 .profileName {
+  overflow-wrap: anywhere;
   min-width: 0;
   color: var(--fg);
   font-size: var(--text-sm);

@@ -1,3 +1,4 @@
+import { useCatalog } from "./Catalog";
 import { Message } from "./Message";
 import { Post } from "../discover/Post";
 import type { FeedEntryV1 } from "../api/feed";
@@ -7,11 +8,13 @@ import { Composer, type ChatSource } from "./Composer";
 import type { useChat } from "./state";
 import styles from "./style.module.css";
 
-export function Chat({ hidden, chat, sources }: {
+export function Chat({ hidden, chat, sources, onSettings }: {
+  readonly onSettings: () => void;
   readonly hidden: boolean;
   readonly chat: ReturnType<typeof useChat>;
   readonly sources: readonly ChatSource[];
 }): React.JSX.Element {
+  const { catalog, failed, ready } = useCatalog();
   const transcript = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const previousStart = useRef<{ threadId: string | undefined; messageId: string | undefined }>(undefined);
@@ -49,6 +52,12 @@ export function Chat({ hidden, chat, sources }: {
     }
   }, [hidden, messages, threadId, post]);
 
+  const empty = messages.length === 0 && !reading && notice === null;
+  const setup = !ready && (catalog || failed) && <div className={styles.setup}>
+    <p>{failed ? "无法加载模型列表，请重试。" : "接入模型后即可发送消息，已有对话仍可查看。"}</p>
+    <Button onClick={onSettings}>配置模型</Button>
+  </div>;
+
   return <>
     {post && <main className={styles.chat} aria-label="推荐帖子">
       <Post entry={post.entry} onBack={() => {
@@ -61,9 +70,9 @@ export function Chat({ hidden, chat, sources }: {
         if (post) return;
         following.current = area.scrollHeight - area.scrollTop - area.clientHeight < 48;
       }} className={styles.transcript} aria-label="对话消息" tabIndex={messages.length ? 0 : undefined}>
-        {messages.length === 0 && !reading && notice === null ? <div className={styles.empty}>
-          <h2>今天想找什么？</h2>
-          <p>描述你感兴趣的主题，和 Agent 一起整理搜索关键词。</p>
+        {empty ? <div className={styles.empty}>
+          <h2>{setup ? "开始聊天前，先接入模型" : "今天想找什么？"}</h2>
+          {setup || <p>描述你感兴趣的主题，和 Agent 一起整理搜索关键词。</p>}
         </div> : <div className={styles.messages}>
           {reading && <p className={styles.status} role="status">正在读取消息…</p>}
           {nextHistoryPage !== null && !reading && (nextHistoryPage > 0 || notice === "history-failed") && (
@@ -83,6 +92,7 @@ export function Chat({ hidden, chat, sources }: {
           </p>}
         </div>}
       </div>
+      {!empty && setup}
       <Composer
         draft={draft}
         onDraftChange={chat.setDraft}

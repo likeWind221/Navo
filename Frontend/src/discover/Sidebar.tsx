@@ -1,22 +1,24 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { CircleHelp, Layers3, LogOut, MessageCircle, Settings as SettingsIcon, UserRound } from "lucide-react";
+import { CircleHelp, Layers3, MessageCircle, Settings as SettingsIcon } from "lucide-react";
 import { IconButton, Tooltip } from "@/ui";
-import { Settings } from "./Settings";
+import { useAuth } from "./Auth";
+import { Avatar } from "./Profile";
 import styles from "./style.module.css";
 
-export function Sidebar({ id, open, chatSelected, example, onChat, onSources, children }: {
+export function Sidebar({ id, open, chatSelected, example, onSettings, onChat, onSources, children }: {
   readonly id: string;
   readonly open: boolean;
   readonly chatSelected: boolean;
   readonly example: boolean;
+  readonly onSettings: () => void;
   readonly onChat: () => void;
   readonly onSources: () => void;
   readonly children: ReactNode;
 }): React.JSX.Element {
+  const { user, busy, run, offline, message } = useAuth();
   const panelId = useId();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const profile = useRef<HTMLButtonElement>(null);
   const menuArea = useRef<HTMLDivElement>(null);
 
@@ -45,13 +47,8 @@ export function Sidebar({ id, open, chatSelected, example, onChat, onSources, ch
   }
 
   function openSettings(): void {
-    setMenuOpen(false);
-    setSettingsOpen(true);
-  }
-
-  function changeSettings(open: boolean): void {
-    setSettingsOpen(open);
-    if (!open) profile.current?.focus();
+    closeMenu();
+    onSettings();
   }
 
   return <aside id={id} className={styles.sidebar} aria-label="侧边栏" data-open={open}>
@@ -94,16 +91,16 @@ export function Sidebar({ id, open, chatSelected, example, onChat, onSources, ch
             aria-expanded={menuOpen}
             aria-controls={menuId}
             onClick={() => setMenuOpen(value => !value)}
-          >N</button>
+          ><Avatar /></button>
           {menuOpen && <div id={menuId} className={styles.profileMenu} role="menu" aria-label="使用者菜单">
             <div className={styles.profileMenuHeader}>
-              <span className={styles.menuAvatar} aria-hidden="true">N</span>
-              <span className={styles.profileName}>当前使用者</span>
+              <span className={styles.menuAvatar} aria-hidden="true"><Avatar /></span>
+              <span className={styles.profileName}>{user ? <>{user.nickname}<br />{user.email}</>
+                : offline ? "离线 · 本机使用" : "访客 · 本机使用"}</span>
             </div>
-            <button type="button" role="menuitem" className={styles.profileMenuItem} onClick={closeMenu}>
-              <UserRound aria-hidden="true" />
-              <span>个人资料</span>
-            </button>
+            {user && <button type="button" role="menuitem" className={styles.profileMenuItem}
+              disabled={busy} onClick={() => void run("logout")}>退出登录</button>}
+            {user && message && <span role="alert">{message}</span>}
             <button type="button" role="menuitem" className={styles.profileMenuItem} onClick={openSettings}>
               <SettingsIcon aria-hidden="true" />
               <span>设置</span>
@@ -113,15 +110,10 @@ export function Sidebar({ id, open, chatSelected, example, onChat, onSources, ch
               <CircleHelp aria-hidden="true" />
               <span>帮助</span>
             </button>
-            <button type="button" role="menuitem" className={styles.profileMenuItem} onClick={closeMenu}>
-              <LogOut aria-hidden="true" />
-              <span>退出登录</span>
-            </button>
           </div>}
         </div>
       </div>
     </nav>
-    <Settings open={settingsOpen} onOpenChange={changeSettings} />
     <div id={panelId} className={styles.panel} data-open={open} inert={!open}>
       <div className={styles.panelInner}>
         <p className={styles.panelTitle}>{chatSelected ? "会话记录" : "内容源"}</p>

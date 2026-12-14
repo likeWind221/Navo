@@ -1,6 +1,6 @@
 import { useCatalog } from "../chat/Catalog";
 import { useEffect, useId, useRef, useState } from "react";
-import { BrainCircuit, ExternalLink, Eye, EyeOff, Info, X } from "lucide-react";
+import { BookOpen, UserRound, BrainCircuit, ExternalLink, Eye, EyeOff, Info, X } from "lucide-react";
 import { Badge, Button, Dialog, DialogClose, DialogContent, Input, Select, useToast } from "@/ui";
 import { requestFailure } from "../api/api";
 import {
@@ -8,6 +8,7 @@ import {
   type ModelId, type ModelSettings,
 } from "../api/model";
 import deepseekLogo from "../assets/deepseek.svg";
+import { Account } from "./Account";
 import styles from "./Settings.module.css";
 
 const legacyStorageKey = "navo:model:deepseek:v1";
@@ -26,22 +27,67 @@ function legacyKey(): string {
   }
 }
 
-export function Settings({ open, onOpenChange }: {
+export function Settings({ open, onGuide, onOpenChange }: {
+  readonly onGuide: () => void;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    {open && <ModelSettingsForm />}
+    {open && <SettingsPanel onGuide={onGuide} />}
   </Dialog>;
 }
 
-function ModelSettingsForm(): React.JSX.Element {
+function SettingsPanel({ onGuide }: { onGuide: () => void }): React.JSX.Element {
+  const [account, setAccount] = useState(false);
+  const titleId = useId();
+  const formId = useId();
+  return <DialogContent size="lg" className={styles.settingsDialog} labelledBy={titleId}>
+      <div className={styles.frame}>
+        <header className={styles.header}>
+          <h2 id={titleId}>设置</h2>
+          <DialogClose className={styles.close} aria-label="关闭设置">
+            <X aria-hidden="true" />
+          </DialogClose>
+        </header>
+        <div className={styles.body}>
+          <nav className={styles.nav} aria-label="设置分类">
+            <button type="button" className={styles.navItem} onClick={onGuide}>
+              <BookOpen aria-hidden="true" />
+              <span>使用引导</span>
+            </button>
+            <button type="button" className={styles.navItem} aria-current={account ? "page" : undefined}
+              onClick={() => setAccount(true)}>
+              <UserRound aria-hidden="true" />
+              <span>账号管理</span>
+            </button>
+            <button type="button" className={styles.navItem} aria-current={!account ? "page" : undefined}
+              onClick={() => setAccount(false)}>
+              <BrainCircuit aria-hidden="true" />
+              <span>模型接入</span>
+            </button>
+          </nav>
+          <section className={styles.content} aria-labelledby={`${formId}-heading`}>
+            <div className={styles.contentInner}>
+              <div className={styles.heading}>
+                <span className={styles.eyebrow}>设置 / {account ? "账号管理" : "模型接入"}</span>
+                <h3 id={`${formId}-heading`}>{account ? "账号管理" : "模型接入"}</h3>
+                <p className={styles.lead}>{account ? "Navo 账号与小红书登录相互独立。" : "配置 Agent 聊天使用的模型服务。"}</p>
+              </div>
+
+              {account ? <Account settings /> : <ModelForm />}
+            </div>
+          </section>
+        </div>
+      </div>
+  </DialogContent>;
+}
+
+export function ModelForm({ compact = false } = {}) {
   const { catalog, update } = useCatalog();
   const [providerId, setProviderId] = useState(catalog?.current.provider ?? "");
   const provider = catalog?.providers.find(item => item.id === providerId);
   const modelOptions = provider?.models
     .map(item => ({ value: item.id, label: item.name })) ?? [];
-  const titleId = useId();
   const formId = useId();
   const { toast } = useToast();
   const [config, setConfig] = useState<ModelSettings | null>(null);
@@ -108,131 +154,103 @@ function ModelSettingsForm(): React.JSX.Element {
   const configured = config?.provider === providerId && config.hasApiKey;
   const selectedModel = modelOptions.some(item => item.value === model) ? model : modelOptions[0]?.value ?? "";
   const canUseKey = selectedModel && (configured || apiKey.trim() !== "");
-  return <DialogContent size="lg" className={styles.settingsDialog} labelledBy={titleId}>
-      <div className={styles.frame}>
-        <header className={styles.header}>
-          <h2 id={titleId}>设置</h2>
-          <DialogClose className={styles.close} aria-label="关闭设置">
-            <X aria-hidden="true" />
-          </DialogClose>
-        </header>
-        <div className={styles.body}>
-          <nav className={styles.nav} aria-label="设置分类">
-            <button type="button" className={styles.navItem} aria-current="page">
-              <BrainCircuit aria-hidden="true" />
-              <span>模型接入</span>
-            </button>
-          </nav>
-          <section className={styles.content} aria-labelledby={`${formId}-heading`}>
-            <div className={styles.contentInner}>
-              <div className={styles.heading}>
-                <span className={styles.eyebrow}>设置 / 模型接入</span>
-                <h3 id={`${formId}-heading`}>模型接入</h3>
-                <p className={styles.lead}>配置 Agent 聊天使用的模型服务。</p>
-              </div>
+  return <div className={styles.provider} data-compact={compact || undefined}>
+    <div className={styles.providerHead}>
+      {catalog && catalog.providers.length > 1
+        ? <Select
+            label="提供商"
+            size="md"
+            options={catalog.providers.map(item => ({ value: item.id, label: item.name }))}
+            value={providerId}
+            disabled={disabled}
+            onValueChange={id => {
+              setProviderId(id);
+              setApiKey("");
+              setRevealed(false);
+              setModel(id === config?.provider ? config.model : "");
+            }}
+          />
+        : providerId === "deepseek" ? <img className={styles.logo} src={deepseekLogo} alt="DeepSeek" /> : provider?.name}
+      <Badge variant={configured ? "success" : "outline"}>
+        {config ? (configured ? "已配置" : "未配置") : (readError ? "无法读取" : "读取中")}
+      </Badge>
+    </div>
+    <p className={styles.providerDesc}>通过 {provider?.name ?? providerId} 官方 API 为 Agent 提供推理能力。</p>
 
-              <div className={styles.provider}>
-                <div className={styles.providerHead}>
-                  {catalog && catalog.providers.length > 1
-                    ? <Select
-                        label="提供商"
-                        size="md"
-                        options={catalog.providers.map(item => ({ value: item.id, label: item.name }))}
-                        value={providerId}
-                        disabled={disabled}
-                        onValueChange={id => {
-                          setProviderId(id);
-                          setApiKey("");
-                          setRevealed(false);
-                          setModel(id === config?.provider ? config.model : "");
-                        }}
-                      />
-                    : providerId === "deepseek" ? <img className={styles.logo} src={deepseekLogo} alt="DeepSeek" /> : provider?.name}
-                  <Badge variant={configured ? "success" : "outline"}>
-                    {config ? (configured ? "已配置" : "未配置") : (readError ? "无法读取" : "读取中")}
-                  </Badge>
-                </div>
-                <p className={styles.providerDesc}>通过 {provider?.name ?? providerId} 官方 API 为 Agent 提供推理能力。</p>
+    <div className={styles.fields}>
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor={`${formId}-key`}>API Key</label>
+        <div className={styles.secret}>
+          <Input
+            id={`${formId}-key`}
+            className={styles.keyInput}
+            type={revealed ? "text" : "password"}
+            value={apiKey}
+            placeholder={configured ? "••••••••" : "sk-…"}
+            disabled={disabled}
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby={`${formId}-key-hint`}
+            onChange={event => setApiKey(event.target.value)}
+          />
+          <button
+            type="button"
+            className={styles.reveal}
+            aria-label={revealed ? "隐藏 API Key" : "显示 API Key"}
+            aria-pressed={revealed}
+            disabled={disabled || apiKey === ""}
+            onClick={() => setRevealed(value => !value)}
+          >{revealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button>
+        </div>
+        <p className={styles.hint} id={`${formId}-key-hint`}>
+          {providerId === "deepseek" && <>在
+          <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">
+            DeepSeek 开放平台
+            <ExternalLink aria-hidden="true" />
+          </a>
+          创建。</>}密钥由本机 Host 加密保存。{configured ? "留空会保留已保存的 Key。" : ""}
+        </p>
+      </div>
 
-                <div className={styles.fields}>
-                  <div className={styles.field}>
-                    <label className={styles.label} htmlFor={`${formId}-key`}>API Key</label>
-                    <div className={styles.secret}>
-                      <Input
-                        id={`${formId}-key`}
-                        className={styles.keyInput}
-                        type={revealed ? "text" : "password"}
-                        value={apiKey}
-                        placeholder={configured ? "••••••••" : "sk-…"}
-                        disabled={disabled}
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-describedby={`${formId}-key-hint`}
-                        onChange={event => setApiKey(event.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className={styles.reveal}
-                        aria-label={revealed ? "隐藏 API Key" : "显示 API Key"}
-                        aria-pressed={revealed}
-                        disabled={disabled || apiKey === ""}
-                        onClick={() => setRevealed(value => !value)}
-                      >{revealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button>
-                    </div>
-                    <p className={styles.hint} id={`${formId}-key-hint`}>
-                      {providerId === "deepseek" && <>在
-                      <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">
-                        DeepSeek 开放平台
-                        <ExternalLink aria-hidden="true" />
-                      </a>
-                      创建。</>}密钥由本机 Host 加密保存。{configured ? "留空会保留已保存的 Key。" : ""}
-                    </p>
-                  </div>
-
-                  <div className={styles.fieldRow}>
-                    <div className={styles.field}>
-                      <label className={styles.label} htmlFor={`${formId}-base`}>API 地址</label>
-                      <Input
-                        id={`${formId}-base`}
-                        value={provider?.baseUrl ?? (config?.provider === providerId ? config.baseUrl : "")}
-                        readOnly
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <span className={styles.label}>模型</span>
-                      <Select
-                        label="模型"
-                        size="md"
-                        className={styles.modelSelect}
-                        value={selectedModel}
-                        options={modelOptions}
-                        disabled={disabled}
-                        onValueChange={setModel}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <p className={styles.note}>
-                  <Info aria-hidden="true" />
-                  <span>{readError ?? "保存后从下一条聊天消息起生效。测试连接会发送一次短请求。"}</span>
-                </p>
-
-                <div className={styles.actions}>
-                  <Button variant="ghost" disabled={disabled} onClick={() => void submit("clear")}>
-                    {pending === "clear" ? "清除中…" : "清除配置"}
-                  </Button>
-                  <Button variant="ghost" disabled={disabled || !canUseKey} onClick={() => void submit("test")}>
-                    {pending === "test" ? "测试中…" : "测试连接"}
-                  </Button>
-                  <Button disabled={disabled || !canUseKey} onClick={() => void submit("save")}>
-                    {pending === "save" ? "保存中…" : "保存配置"}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </section>
+      <div className={styles.fieldRow}>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor={`${formId}-base`}>API 地址</label>
+          <Input
+            id={`${formId}-base`}
+            value={provider?.baseUrl ?? (config?.provider === providerId ? config.baseUrl : "")}
+            readOnly
+          />
+        </div>
+        <div className={styles.field}>
+          <span className={styles.label}>模型</span>
+          <Select
+            label="模型"
+            size="md"
+            className={styles.modelSelect}
+            value={selectedModel}
+            options={modelOptions}
+            disabled={disabled}
+            onValueChange={setModel}
+          />
         </div>
       </div>
-  </DialogContent>;
+    </div>
+
+    <p className={styles.note}>
+      <Info aria-hidden="true" />
+      <span>{readError ?? "保存后从下一条聊天消息起生效。测试连接会发送一次短请求。"}</span>
+    </p>
+
+    <div className={styles.actions}>
+      <Button variant="ghost" disabled={disabled} onClick={() => void submit("clear")}>
+        {pending === "clear" ? "清除中…" : "清除配置"}
+      </Button>
+      <Button variant="ghost" disabled={disabled || !canUseKey} onClick={() => void submit("test")}>
+        {pending === "test" ? "测试中…" : "测试连接"}
+      </Button>
+      <Button disabled={disabled || !canUseKey} onClick={() => void submit("save")}>
+        {pending === "save" ? "保存中…" : "保存配置"}
+      </Button>
+    </div>
+  </div>;
 }
