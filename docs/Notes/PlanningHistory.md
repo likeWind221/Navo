@@ -2,11 +2,22 @@
 
 [文档入口](../README.md) · [当前待办](../Plan.md)
 
-以下保留 Research Workspace 和 Agent Core 的历史计划及验收标准。
+以下保留 Research Workspace 和 Agent Core 的历史计划及验收标准，以及 Discover 计划调整记录。
 
+- [2026-12-14 Discover 计划调整：取消 WT-2](#discover-plan-2026-12-14)
 - [2026-12-08 Research Workspace 旧计划](#research-workspace-plan-archive)
 - [Navo 后端与 Agent Core 开发计划](#backend-plan)
 - [Navo 前端开发计划](#frontend-plan)
+
+<a name="discover-plan-2026-12-14"></a>
+
+## 2026-12-14 Discover 计划调整：取消 WT-2
+
+用户重新评估后决定停止 WT-2「内容缓存与离线浏览」：发现页不需要离线可用，断网或来源失败时直接提示不可访问，不需要缓存回退、本地缓存浏览、关键词缓存查询或详情失败回退；搜索历史也不需要。来源连接状态已由现有来源接口和 Discover 侧栏覆盖，采集状态无需专门建设。WT-3 聊天记录回放保持原样。
+
+- 第一批计划移除 WT-2，WT-3 和 F1.1 不再等待其联调；WT-4 改为直接复用[公共数据契约](../specs/DiscoverContracts.md)的内容标识。
+- 现有[短期详情缓存](../../Backend/sources/cache.ts)（聊天与详情复用）、前端示例模式的本地缓存入口和 WT-3.4 的会话回放快照保持现状，不属于 WT-2 交付范围。
+- `wt-2-cache` 工作区未产生提交，终端已停止并标记完成；相关公共文档已同步去除离线缓存、缓存清理和搜索历史计划。
 
 <a name="research-workspace-plan-archive"></a>
 
